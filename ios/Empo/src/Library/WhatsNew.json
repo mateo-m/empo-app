@@ -1,5 +1,16 @@
 [
   {
+    "version": 6,
+    "appVersion": "0.12.6",
+    "items": [
+      {
+        "symbol": "photo.on.rectangle",
+        "title": "RPG Maker RTP support",
+        "detail": "Some RPG Maker XP, VX, and VX Ace games need the RTP to show pictures and play sounds. Get the RTP in Settings > RPG Maker files."
+      }
+    ]
+  },
+  {
     "version": 5,
     "appVersion": "0.11.0",
     "items": [
