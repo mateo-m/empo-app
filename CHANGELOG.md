@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 - 2026-11-28
+
+### Features
+
+- Import the rpg maker rtp from the official downloads or a windows folder (#344) ([`9c956c4`](https://github.com/mateo-m/empo-app/commit/9c956c461a65b4b33f865bf18429689f8ffd60f6))
+- Announce the rpg maker files in what's new (#345) ([`051d987`](https://github.com/mateo-m/empo-app/commit/051d987e8c397e451b6b65651f6f889bfc65d3e5))
+
 ## 0.12.5 - 2026-11-28
 
 ### Bug Fixes
