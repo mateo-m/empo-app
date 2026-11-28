@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.13.0",
+          "buildVersion": "933",
+          "date": "2026-11-28",
+          "localizedDescription": "New\n• Import the rpg maker rtp from the official downloads or a windows folder\n• Announce the rpg maker files in what's new",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.13.0/Empo-ios.ipa",
+          "size": 102246083,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.12.5",
           "buildVersion": "929",
           "date": "2026-11-28",
