@@ -19,6 +19,11 @@ enum ErrorReports {
             guard !SentrySDK.isEnabled else { return }
             SentrySDK.start { options in
                 options.dsn = dsn
+                // Sideload tools sign each copy with a new bundle ID, such
+                // as sh.mateo.empo.KSUHBJHX67. The SDK puts the bundle ID in
+                // the release, so Sentry saw one release for each copy and
+                // could not tell an old version from a new one.
+                options.releaseName = "sh.mateo.empo@\(AppInfo.version)+\(AppInfo.build)"
                 #if DEBUG
                 options.environment = "development"
                 #endif
