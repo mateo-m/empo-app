@@ -112,18 +112,18 @@ final class GameImportValidatorTests: XCTestCase {
     }
 
     func testADesktopMVReleaseImportsItsWwwFolderWithTheGameTitle() throws {
-        let picked = scratch.appendingPathComponent("Sorcery of Truth 1.0", isDirectory: true)
+        let picked = scratch.appendingPathComponent("Desktop Release 1.0", isDirectory: true)
         let www = picked.appendingPathComponent("www", isDirectory: true)
         try FileManager.default.createDirectory(
             at: www.appendingPathComponent("data", isDirectory: true), withIntermediateDirectories: true)
         try Data("MZ".utf8).write(to: picked.appendingPathComponent("Game.exe"))
         try Data("<html>".utf8).write(to: www.appendingPathComponent("index.html"))
-        try Data(#"{"gameTitle":"Sorcery of Truth"}"#.utf8)
+        try Data(#"{"gameTitle":"Desktop Release"}"#.utf8)
             .write(to: www.appendingPathComponent("data/System.json"))
 
         let choices = try GameImportValidator.importRootChoices(for: picked).choices
 
-        XCTAssertEqual(choices.map(\.title), ["Sorcery of Truth"])
+        XCTAssertEqual(choices.map(\.title), ["Desktop Release"])
         XCTAssertEqual(choices.map(\.relativePath), ["www"])
         XCTAssertNoThrow(try GameImportValidator.validate(picked))
     }
