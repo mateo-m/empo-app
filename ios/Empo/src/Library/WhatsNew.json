@@ -5,8 +5,8 @@
     "items": [
       {
         "symbol": "photo.on.rectangle",
-        "title": "RPG Maker files",
-        "detail": "Some RPG Maker XP, VX, and VX Ace games need shared files to show pictures and play sounds. Add them in Settings > RPG Maker files."
+        "title": "RPG Maker RTP support",
+        "detail": "Games that need the RTP of RPG Maker XP, VX, or VX Ace can now show all their pictures and play all their sounds. Get the RTP in Settings > RPG Maker files."
       }
     ]
   },
