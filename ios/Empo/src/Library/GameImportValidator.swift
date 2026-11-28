@@ -411,10 +411,10 @@ enum GameImportValidator {
     /// not a game to import alone.
     private static func keepOutermostRoots(_ choices: [ImportRootChoice]) -> [ImportRootChoice] {
         choices.filter { choice in
-            let path = choice.relativePath.lowercased()
-            return !choices.contains { other in
-                let outer = other.relativePath.lowercased()
-                return outer != path && (outer.isEmpty || path.hasPrefix(outer + "/"))
+            !choices.contains { other in
+                let outer = other.relativePath
+                return outer != choice.relativePath
+                    && (outer.isEmpty || choice.relativePath.hasPrefix(outer + "/"))
             }
         }
     }
