@@ -456,9 +456,10 @@ enum GameImportValidator {
 
     private static func normalizedRelativePath(_ relativePath: String?) -> String {
         guard let relativePath else { return "" }
-        let normalized = relativePath.replacingOccurrences(of: "\\", with: "/")
-        if normalized == "." { return "" }
-        return normalized.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return relativePath.replacingOccurrences(of: "\\", with: "/")
+            .split(separator: "/")
+            .filter { $0 != "." }
+            .joined(separator: "/")
     }
 
     private static func relativePath(from baseURL: URL, to targetURL: URL) -> String {

@@ -101,6 +101,16 @@ final class GameImportValidatorTests: XCTestCase {
         XCTAssertEqual(choices.map(\.relativePath), ["Release"])
     }
 
+    func testAGameInASubfolderOfAnotherGameInAnArchiveWithDotPathsStaysInIt() throws {
+        let archive = try XCTUnwrap(
+            Bundle(for: Self.self).url(
+                forResource: "launcher-with-inner-game-dot-paths", withExtension: "zip"))
+
+        let choices = try GameImportValidator.importRootChoices(for: archive).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Release"])
+    }
+
     func testADesktopMVReleaseImportsItsWwwFolderWithTheGameTitle() throws {
         let picked = scratch.appendingPathComponent("Sorcery of Truth 1.0", isDirectory: true)
         let www = picked.appendingPathComponent("www", isDirectory: true)
