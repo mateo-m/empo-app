@@ -1284,12 +1284,7 @@ extension GameLibrary {
                 }
 
                 checkCancellations()
-                let moveOrder = active.sorted {
-                    $0.relativePath.split(separator: "/").count
-                        > $1.relativePath.split(separator: "/").count
-                }
-
-                for sel in moveOrder {
+                for sel in active {
                     checkCancellations()
                     guard active.contains(where: { $0.importID == sel.importID }) else { continue }
                     guard let container = containers[sel.importID] else { continue }

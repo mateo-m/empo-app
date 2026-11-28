@@ -6,11 +6,10 @@ import XCTest
 @testable import Empo
 
 final class GameImportValidatorTests: XCTestCase {
-    private var scratch: URL!
+    private let scratch = FileManager.default.temporaryDirectory
+        .appendingPathComponent("GameImportValidatorTests-\(UUID().uuidString)", isDirectory: true)
 
     override func setUpWithError() throws {
-        scratch = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GameImportValidatorTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     }
 
@@ -81,19 +80,75 @@ final class GameImportValidatorTests: XCTestCase {
         XCTAssertEqual(choices.map(\.title), ["Alpha Quest"])
     }
 
+    /// The launcher starts the inner game from its own subfolder, so an
+    /// import of the inner game alone breaks both games.
+    func testAGameInASubfolderOfAnotherGameStaysInIt() throws {
+        let picked = scratch.appendingPathComponent("Release", isDirectory: true)
+        try makeRPGMakerGame(at: picked, named: "Launcher")
+        try makeRPGMakerGame(at: picked.appendingPathComponent("Story", isDirectory: true))
+
+        let choices = try GameImportValidator.importRootChoices(for: picked).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), [""])
+    }
+
+    /// An earlier Empo imported both games of this pair, and named the
+    /// outer one after its folder. A new import must keep that name to
+    /// update the same game.
+    func testAWrappedGameWithAnotherGameInItsSubfolderKeepsItsFolderName() throws {
+        let picked = scratch.appendingPathComponent("Release", isDirectory: true)
+        let app = picked.appendingPathComponent("app", isDirectory: true)
+        try makePsdkGame(at: app)
+        try makeRPGMakerGame(at: app.appendingPathComponent("Story", isDirectory: true))
+
+        let choices = try GameImportValidator.importRootChoices(for: picked).choices
+
+        XCTAssertEqual(choices.map(\.title), ["app"])
+        XCTAssertEqual(choices.map(\.relativePath), ["app"])
+    }
+
+    func testAGameInASubfolderOfAnotherGameInAnArchiveStaysInIt() throws {
+        let archive = try XCTUnwrap(
+            Bundle(for: Self.self).url(forResource: "launcher-with-inner-game", withExtension: "zip"))
+
+        let choices = try GameImportValidator.importRootChoices(for: archive).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Release"])
+    }
+
+    func testAGameInASubfolderOfAnotherGameInAnArchiveWithDotPathsStaysInIt() throws {
+        let archive = try XCTUnwrap(
+            Bundle(for: Self.self).url(
+                forResource: "launcher-with-inner-game-dot-paths", withExtension: "zip"))
+
+        let choices = try GameImportValidator.importRootChoices(for: archive).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Release"])
+    }
+
+    func testAGameFolderWithTwoSpellingsInAnArchiveIsOneGame() throws {
+        let archive = try XCTUnwrap(
+            Bundle(for: Self.self).url(
+                forResource: "game-with-two-path-spellings", withExtension: "zip"))
+
+        let choices = try GameImportValidator.importRootChoices(for: archive).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Release"])
+    }
+
     func testADesktopMVReleaseImportsItsWwwFolderWithTheGameTitle() throws {
-        let picked = scratch.appendingPathComponent("Sorcery of Truth 1.0", isDirectory: true)
+        let picked = scratch.appendingPathComponent("Desktop Release 1.0", isDirectory: true)
         let www = picked.appendingPathComponent("www", isDirectory: true)
         try FileManager.default.createDirectory(
             at: www.appendingPathComponent("data", isDirectory: true), withIntermediateDirectories: true)
         try Data("MZ".utf8).write(to: picked.appendingPathComponent("Game.exe"))
         try Data("<html>".utf8).write(to: www.appendingPathComponent("index.html"))
-        try Data(#"{"gameTitle":"Sorcery of Truth"}"#.utf8)
+        try Data(#"{"gameTitle":"Desktop Release"}"#.utf8)
             .write(to: www.appendingPathComponent("data/System.json"))
 
         let choices = try GameImportValidator.importRootChoices(for: picked).choices
 
-        XCTAssertEqual(choices.map(\.title), ["Sorcery of Truth"])
+        XCTAssertEqual(choices.map(\.title), ["Desktop Release"])
         XCTAssertEqual(choices.map(\.relativePath), ["www"])
         XCTAssertNoThrow(try GameImportValidator.validate(picked))
     }
@@ -145,9 +200,9 @@ final class GameImportValidatorTests: XCTestCase {
 
     /// An RGSS archive is proof enough for `validate`, and RGSS1 runs on
     /// every core build, so the mask check passes either way.
-    private func makeRPGMakerGame(at url: URL) throws {
+    private func makeRPGMakerGame(at url: URL, named name: String = "Game") throws {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        try Data("RGSSAD".utf8).write(to: url.appendingPathComponent("Game.rgssad"))
+        try Data("RGSSAD".utf8).write(to: url.appendingPathComponent("\(name).rgssad"))
     }
 
     /// The PSDK core takes a Game.rb next to a Game.yarb that Ruby 3.0

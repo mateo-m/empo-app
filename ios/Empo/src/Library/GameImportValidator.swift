@@ -87,8 +87,8 @@ enum GameImportValidator {
             scratchDir: nil
         )
         return ArchiveProbeResult(
-            choices: nameLoneRootAfterSource(
-                choices, fallbackRootName: sourceURL.lastPathComponent),
+            choices: keepOutermostRoots(
+                nameLoneRootAfterSource(choices, fallbackRootName: sourceURL.lastPathComponent)),
             inventory: nil
         )
     }
@@ -230,7 +230,9 @@ enum GameImportValidator {
                     case .skip: continue
                     case .extract: return true
                     case .markRoot:
-                        markedRoots[entry.parentPath] = (core, entry.lowercaseName)
+                        markedRoots[Self.normalizedRelativePath(entry.parentPath)] = (
+                            core, entry.lowercaseName
+                        )
                         return false
                     }
                 }
@@ -259,8 +261,7 @@ enum GameImportValidator {
         }
 
         let existing = Set(choices.map(\.relativePath))
-        for (relativePath, mark) in markedRoots
-        where !existing.contains(normalizedRelativePath(relativePath)) {
+        for (relativePath, mark) in markedRoots where !existing.contains(relativePath) {
             do {
                 try mark.core.validateMarkedRoot(marker: mark.marker)
             } catch {
@@ -272,16 +273,15 @@ enum GameImportValidator {
                 continue
             }
 
-            let normalized = normalizedRelativePath(relativePath)
             let title =
-                normalized.isEmpty
+                relativePath.isEmpty
                 ? archiveURL.deletingPathExtension().lastPathComponent
-                : (normalized as NSString).lastPathComponent
-            let subtitle = normalized.isEmpty ? "/" : normalized
-            let artwork = previewArtwork(at: scratchDir, relativePath: normalized, core: mark.core)
+                : (relativePath as NSString).lastPathComponent
+            let subtitle = relativePath.isEmpty ? "/" : relativePath
+            let artwork = previewArtwork(at: scratchDir, relativePath: relativePath, core: mark.core)
             choices.append(
                 ImportRootChoice(
-                    relativePath: normalized,
+                    relativePath: relativePath,
                     title: title,
                     subtitle: subtitle,
                     artwork: artwork,
@@ -295,9 +295,11 @@ enum GameImportValidator {
         }
         return ArchiveProbeResult(
             choices: sortImportRootChoices(
-                nameLoneRootAfterSource(
-                    choices,
-                    fallbackRootName: archiveURL.deletingPathExtension().lastPathComponent
+                keepOutermostRoots(
+                    nameLoneRootAfterSource(
+                        choices,
+                        fallbackRootName: archiveURL.deletingPathExtension().lastPathComponent
+                    )
                 )
             ),
             inventory: inventory
@@ -406,6 +408,19 @@ enum GameImportValidator {
         ]
     }
 
+    /// A launcher game can start a second game from a subfolder of its
+    /// own folder. The second game must stay in that subfolder, so it is
+    /// not a game to import alone.
+    private static func keepOutermostRoots(_ choices: [ImportRootChoice]) -> [ImportRootChoice] {
+        choices.filter { choice in
+            !choices.contains { other in
+                let outer = other.relativePath
+                return outer != choice.relativePath
+                    && (outer.isEmpty || choice.relativePath.hasPrefix(outer + "/"))
+            }
+        }
+    }
+
     private static func sortImportRootChoices(_ choices: [ImportRootChoice]) -> [ImportRootChoice] {
         choices.sorted { lhs, rhs in
             let lhsDepth = lhs.relativePath.isEmpty ? 0 : lhs.relativePath.split(separator: "/").count
@@ -443,9 +458,10 @@ enum GameImportValidator {
 
     private static func normalizedRelativePath(_ relativePath: String?) -> String {
         guard let relativePath else { return "" }
-        let normalized = relativePath.replacingOccurrences(of: "\\", with: "/")
-        if normalized == "." { return "" }
-        return normalized.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return relativePath.replacingOccurrences(of: "\\", with: "/")
+            .split(separator: "/")
+            .filter { $0 != "." }
+            .joined(separator: "/")
     }
 
     private static func relativePath(from baseURL: URL, to targetURL: URL) -> String {
