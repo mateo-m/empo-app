@@ -1381,62 +1381,62 @@
         }
       }
     },
-    "Games that need the RTP of RPG Maker XP, VX, or VX Ace can now show all their pictures and play all their sounds. Get the RTP in Settings > RPG Maker files." : {
+    "Some RPG Maker XP, VX, and VX Ace games need the RTP to show pictures and play sounds. Get the RTP in Settings > RPG Maker files." : {
       "comment" : "Text of an item in the What's new sheet after an update.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spiele, die das RTP von RPG Maker XP, VX oder VX Ace brauchen, können jetzt alle Bilder zeigen und alle Sounds abspielen. Hol dir das RTP unter Einstellungen > RPG-Maker-Dateien."
+            "value" : "Manche Spiele für RPG Maker XP, VX und VX Ace brauchen das RTP für Bilder und Sounds. Hol dir das RTP unter Einstellungen > RPG-Maker-Dateien."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los juegos que necesitan el RTP de RPG Maker XP, VX o VX Ace ahora pueden mostrar todas sus imágenes y reproducir todos sus sonidos. Consigue el RTP en Ajustes > Archivos de RPG Maker."
+            "value" : "Algunos juegos de RPG Maker XP, VX y VX Ace necesitan el RTP para mostrar imágenes y reproducir sonidos. Consigue el RTP en Ajustes > Archivos de RPG Maker."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les jeux qui ont besoin du RTP de RPG Maker XP, VX ou VX Ace peuvent maintenant afficher toutes leurs images et jouer tous leurs sons. Récupère le RTP dans Réglages > Fichiers RPG Maker."
+            "value" : "Certains jeux RPG Maker XP, VX et VX Ace ont besoin du RTP pour afficher les images et jouer les sons. Récupère le RTP dans Réglages > Fichiers RPG Maker."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I giochi che hanno bisogno dell'RTP di RPG Maker XP, VX o VX Ace ora possono mostrare tutte le immagini e riprodurre tutti i suoni. Ottieni l'RTP in Impostazioni > File di RPG Maker."
+            "value" : "Alcuni giochi di RPG Maker XP, VX e VX Ace hanno bisogno dell'RTP per mostrare immagini e riprodurre suoni. Ottieni l'RTP in Impostazioni > File di RPG Maker."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RPG Maker XP、VX、VX AceのRTPが必要なゲームで、画像と音をすべて出せるようになりました。RTPは「設定」>「RPG Makerのファイル」で入手できます。"
+            "value" : "RPG Maker XP、VX、VX Aceのゲームには、画像や音を出すためにRTPが必要なものがあります。RTPは「設定」>「RPG Makerのファイル」で入手できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RPG Maker XP, VX, VX Ace의 RTP가 필요한 게임에서 이제 모든 그림과 소리를 낼 수 있어요. 설정 > RPG Maker 파일에서 RTP를 받으세요."
+            "value" : "일부 RPG Maker XP, VX, VX Ace 게임은 그림을 보여 주고 소리를 내려면 RTP가 필요해요. 설정 > RPG Maker 파일에서 RTP를 받으세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jogos que precisam do RTP do RPG Maker XP, VX ou VX Ace agora podem mostrar todas as imagens e tocar todos os sons. Obtenha o RTP em Ajustes > Arquivos do RPG Maker."
+            "value" : "Alguns jogos do RPG Maker XP, VX e VX Ace precisam do RTP para mostrar imagens e tocar sons. Obtenha o RTP em Ajustes > Arquivos do RPG Maker."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Игры, которым нужен RTP от RPG Maker XP, VX или VX Ace, теперь могут показывать все картинки и играть все звуки. Получите RTP в «Настройки» > «Файлы RPG Maker»."
+            "value" : "Некоторым играм RPG Maker XP, VX и VX Ace нужен RTP для картинок и звуков. Получите RTP в «Настройки» > «Файлы RPG Maker»."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要 RPG Maker XP、VX 或 VX Ace RTP 的游戏现在可以显示全部图片、播放全部声音。可以在“设置”>“RPG Maker 文件”中获取 RTP。"
+            "value" : "部分 RPG Maker XP、VX 和 VX Ace 游戏需要 RTP 来显示图片和播放声音。可以在“设置”>“RPG Maker 文件”中获取 RTP。"
           }
         }
       }
