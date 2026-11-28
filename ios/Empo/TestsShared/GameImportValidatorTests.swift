@@ -126,6 +126,16 @@ final class GameImportValidatorTests: XCTestCase {
         XCTAssertEqual(choices.map(\.relativePath), ["Release"])
     }
 
+    func testAGameFolderWithTwoSpellingsInAnArchiveIsOneGame() throws {
+        let archive = try XCTUnwrap(
+            Bundle(for: Self.self).url(
+                forResource: "game-with-two-path-spellings", withExtension: "zip"))
+
+        let choices = try GameImportValidator.importRootChoices(for: archive).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Release"])
+    }
+
     func testADesktopMVReleaseImportsItsWwwFolderWithTheGameTitle() throws {
         let picked = scratch.appendingPathComponent("Desktop Release 1.0", isDirectory: true)
         let www = picked.appendingPathComponent("www", isDirectory: true)

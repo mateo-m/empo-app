@@ -230,7 +230,9 @@ enum GameImportValidator {
                     case .skip: continue
                     case .extract: return true
                     case .markRoot:
-                        markedRoots[entry.parentPath] = (core, entry.lowercaseName)
+                        markedRoots[Self.normalizedRelativePath(entry.parentPath)] = (
+                            core, entry.lowercaseName
+                        )
                         return false
                     }
                 }
@@ -259,8 +261,7 @@ enum GameImportValidator {
         }
 
         let existing = Set(choices.map(\.relativePath))
-        for (relativePath, mark) in markedRoots
-        where !existing.contains(normalizedRelativePath(relativePath)) {
+        for (relativePath, mark) in markedRoots where !existing.contains(relativePath) {
             do {
                 try mark.core.validateMarkedRoot(marker: mark.marker)
             } catch {
@@ -272,16 +273,15 @@ enum GameImportValidator {
                 continue
             }
 
-            let normalized = normalizedRelativePath(relativePath)
             let title =
-                normalized.isEmpty
+                relativePath.isEmpty
                 ? archiveURL.deletingPathExtension().lastPathComponent
-                : (normalized as NSString).lastPathComponent
-            let subtitle = normalized.isEmpty ? "/" : normalized
-            let artwork = previewArtwork(at: scratchDir, relativePath: normalized, core: mark.core)
+                : (relativePath as NSString).lastPathComponent
+            let subtitle = relativePath.isEmpty ? "/" : relativePath
+            let artwork = previewArtwork(at: scratchDir, relativePath: relativePath, core: mark.core)
             choices.append(
                 ImportRootChoice(
-                    relativePath: normalized,
+                    relativePath: relativePath,
                     title: title,
                     subtitle: subtitle,
                     artwork: artwork,
