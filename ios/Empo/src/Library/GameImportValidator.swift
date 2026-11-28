@@ -87,8 +87,8 @@ enum GameImportValidator {
             scratchDir: nil
         )
         return ArchiveProbeResult(
-            choices: nameLoneRootAfterSource(
-                keepOutermostRoots(choices), fallbackRootName: sourceURL.lastPathComponent),
+            choices: keepOutermostRoots(
+                nameLoneRootAfterSource(choices, fallbackRootName: sourceURL.lastPathComponent)),
             inventory: nil
         )
     }
@@ -295,9 +295,11 @@ enum GameImportValidator {
         }
         return ArchiveProbeResult(
             choices: sortImportRootChoices(
-                nameLoneRootAfterSource(
-                    keepOutermostRoots(choices),
-                    fallbackRootName: archiveURL.deletingPathExtension().lastPathComponent
+                keepOutermostRoots(
+                    nameLoneRootAfterSource(
+                        choices,
+                        fallbackRootName: archiveURL.deletingPathExtension().lastPathComponent
+                    )
                 )
             ),
             inventory: inventory

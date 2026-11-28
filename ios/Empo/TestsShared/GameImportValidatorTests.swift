@@ -92,6 +92,21 @@ final class GameImportValidatorTests: XCTestCase {
         XCTAssertEqual(choices.map(\.relativePath), [""])
     }
 
+    /// An earlier Empo imported both games of this pair, and named the
+    /// outer one after its folder. A new import must keep that name to
+    /// update the same game.
+    func testAWrappedGameWithAnotherGameInItsSubfolderKeepsItsFolderName() throws {
+        let picked = scratch.appendingPathComponent("Release", isDirectory: true)
+        let app = picked.appendingPathComponent("app", isDirectory: true)
+        try makePsdkGame(at: app)
+        try makeRPGMakerGame(at: app.appendingPathComponent("Story", isDirectory: true))
+
+        let choices = try GameImportValidator.importRootChoices(for: picked).choices
+
+        XCTAssertEqual(choices.map(\.title), ["app"])
+        XCTAssertEqual(choices.map(\.relativePath), ["app"])
+    }
+
     func testAGameInASubfolderOfAnotherGameInAnArchiveStaysInIt() throws {
         let archive = try XCTUnwrap(
             Bundle(for: Self.self).url(forResource: "launcher-with-inner-game", withExtension: "zip"))
