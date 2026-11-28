@@ -88,7 +88,7 @@ enum GameImportValidator {
         )
         return ArchiveProbeResult(
             choices: nameLoneRootAfterSource(
-                choices, fallbackRootName: sourceURL.lastPathComponent),
+                keepOutermostRoots(choices), fallbackRootName: sourceURL.lastPathComponent),
             inventory: nil
         )
     }
@@ -296,7 +296,7 @@ enum GameImportValidator {
         return ArchiveProbeResult(
             choices: sortImportRootChoices(
                 nameLoneRootAfterSource(
-                    choices,
+                    keepOutermostRoots(choices),
                     fallbackRootName: archiveURL.deletingPathExtension().lastPathComponent
                 )
             ),
@@ -404,6 +404,19 @@ enum GameImportValidator {
                 canTakeTheSourceName: false
             )
         ]
+    }
+
+    /// A launcher game can start a second game from a subfolder of its
+    /// own folder. The second game must stay in that subfolder, so it is
+    /// not a game to import alone.
+    private static func keepOutermostRoots(_ choices: [ImportRootChoice]) -> [ImportRootChoice] {
+        choices.filter { choice in
+            let path = choice.relativePath.lowercased()
+            return !choices.contains { other in
+                let outer = other.relativePath.lowercased()
+                return outer != path && (outer.isEmpty || path.hasPrefix(outer + "/"))
+            }
+        }
     }
 
     private static func sortImportRootChoices(_ choices: [ImportRootChoice]) -> [ImportRootChoice] {
