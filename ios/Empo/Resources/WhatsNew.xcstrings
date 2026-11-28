@@ -1320,6 +1320,126 @@
           }
         }
       }
+    },
+    "RPG Maker files" : {
+      "comment" : "Title of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG-Maker-Dateien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos de RPG Maker"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichiers RPG Maker"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File di RPG Maker"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Makerのファイル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 파일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos do RPG Maker"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы RPG Maker"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 文件"
+          }
+        }
+      }
+    },
+    "Some RPG Maker XP, VX, and VX Ace games need shared files to show pictures and play sounds. Add them in Settings > RPG Maker files." : {
+      "comment" : "Text of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche Spiele für RPG Maker XP, VX und VX Ace brauchen gemeinsame Dateien für Bilder und Sounds. Füge sie unter Einstellungen > RPG-Maker-Dateien hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos juegos de RPG Maker XP, VX y VX Ace necesitan archivos compartidos para mostrar imágenes y reproducir sonidos. Añádelos en Ajustes > Archivos de RPG Maker."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains jeux RPG Maker XP, VX et VX Ace ont besoin de fichiers partagés pour afficher les images et jouer les sons. Ajoute-les dans Réglages > Fichiers RPG Maker."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni giochi di RPG Maker XP, VX e VX Ace hanno bisogno di file comuni per mostrare immagini e riprodurre suoni. Aggiungili in Impostazioni > File di RPG Maker."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker XP、VX、VX Aceのゲームには、画像や音を出すために共通ファイルが必要なものがあります。「設定」>「RPG Makerのファイル」で追加してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 RPG Maker XP, VX, VX Ace 게임은 그림을 보여 주고 소리를 내려면 공용 파일이 필요해요. 설정 > RPG Maker 파일에서 추가하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns jogos do RPG Maker XP, VX e VX Ace precisam de arquivos compartilhados para mostrar imagens e tocar sons. Adicione-os em Ajustes > Arquivos do RPG Maker."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Некоторым играм RPG Maker XP, VX и VX Ace нужны общие файлы для картинок и звуков. Добавьте их в «Настройки» > «Файлы RPG Maker»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分 RPG Maker XP、VX 和 VX Ace 游戏需要公共文件来显示图片和播放声音。可以在“设置”>“RPG Maker 文件”中添加。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
