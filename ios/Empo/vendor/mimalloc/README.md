@@ -8,7 +8,7 @@ the app lends it (`GameProcess/AppMemoryHeap.c`). Only `src/static.c`
 compiles, and it includes the other sources.
 
 Only `include/`, `src/` and `LICENSE` are kept. The Windows, WASI and
-Emscripten folders of `src/prim/` are left out.
+Emscripten folders of `src/prim/` and the `readme.md` files are left out.
 
 To upgrade, copy the same folders from the new tag and update the
 version above.
