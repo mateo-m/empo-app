@@ -63,5 +63,7 @@ enum PlayerMessage: Codable {
     case saveLoaded
     /// The engine repaired a save. The detail is "<file name>: <fault>".
     case saveRepaired(String)
+    /// The name is "<library>:<function>".
+    case windowsFunctionMissing(String)
     case gameRestarted(atTitle: Bool, stop: String)
 }

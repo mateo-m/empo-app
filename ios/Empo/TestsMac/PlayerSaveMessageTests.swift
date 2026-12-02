@@ -32,4 +32,12 @@ final class PlayerSaveMessageTests: XCTestCase {
         XCTAssertTrue(atTitle)
         XCTAssertEqual(stop, "the web content process stopped")
     }
+
+    func testWindowsFunctionMissingLineKeepsTheName() throws {
+        let line = #"{"windowsFunctionMissing":{"_0":"amutils:GetSecurityCode"}}"#
+        guard case .windowsFunctionMissing(let name) = try decode(line) else {
+            return XCTFail("not a missing Windows function")
+        }
+        XCTAssertEqual(name, "amutils:GetSecurityCode")
+    }
 }

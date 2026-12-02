@@ -543,6 +543,10 @@ extension AppState: EngineSessionCoordinatorDelegate {
         ErrorReports.saveRepaired(detail, game: reportedGame, saveLoad: saveLoad)
     }
 
+    func coordinatorWindowsFunctionMissing(_ name: String) {
+        ErrorReports.windowsFunctionMissing(name, game: reportedGame)
+    }
+
     func coordinatorGameRestarted(atTitle: Bool, stop: String) {
         session.note(
             "The game started again \(atTitle ? "at its title screen" : "at its resume point"): \(stop)")

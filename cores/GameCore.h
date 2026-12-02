@@ -141,6 +141,10 @@ typedef enum {
     // the game again at its title screen. The detail is the log line of
     // the stop.
     GAMECORE_SAVE_TITLE_AFTER_STOP = 3,
+    // The game called a Windows function that the core has no copy of,
+    // once for each function in a session. The detail is
+    // "<library>:<function>", such as "amutils:GetSecurityCode".
+    GAMECORE_WINDOWS_FUNCTION_MISSING = 4,
 } GameCoreSaveEvent;
 
 typedef void (*gamecore_SaveEventCallback)(GameCoreSaveEvent event, const char *detail, void *userdata);

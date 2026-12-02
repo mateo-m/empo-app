@@ -24,6 +24,7 @@ protocol EngineSessionCoordinatorDelegate: AnyObject {
     func coordinatorDidReportEngineInfo(_ message: String)
     func coordinatorSaveLoaded()
     func coordinatorDidRepairSave(_ detail: String)
+    func coordinatorWindowsFunctionMissing(_ name: String)
     func coordinatorGameRestarted(atTitle: Bool, stop: String)
     func coordinatorEngineDidPause(snapshot: UIImage?)
     func coordinatorPausedGameStopped()
@@ -350,6 +351,7 @@ final class EngineSessionCoordinator {
                     switch event {
                     case GAMECORE_SAVE_LOAD: delegate.coordinatorSaveLoaded()
                     case GAMECORE_SAVE_REPAIRED: delegate.coordinatorDidRepairSave(detail)
+                    case GAMECORE_WINDOWS_FUNCTION_MISSING: delegate.coordinatorWindowsFunctionMissing(detail)
                     case GAMECORE_SAVE_RESUMED_AFTER_STOP, GAMECORE_SAVE_TITLE_AFTER_STOP:
                         delegate.coordinatorGameRestarted(
                             atTitle: event == GAMECORE_SAVE_TITLE_AFTER_STOP, stop: detail)

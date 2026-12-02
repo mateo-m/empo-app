@@ -98,6 +98,14 @@ enum ErrorReports {
             game: game, saveLoad: saveLoad)
     }
 
+    /// One issue for each function, so the list of issues ranks the
+    /// functions by the number of game sessions that called them.
+    static func windowsFunctionMissing(_ name: String, game: Game?) {
+        send(
+            "The game called a Windows function that Empo does not have: \(name)", level: .info,
+            fingerprint: ["windows-function-missing", name], game: game, saveLoad: nil)
+    }
+
     /// The file name goes: a report holds file names only in the log that
     /// Debug logs adds, and the saves of all players group as one issue
     /// for each fault. A file name can hold ": ", and the fault cannot.
