@@ -164,6 +164,8 @@ void gamecore_setInfoMessageCallback(gamecore_InfoMessageCallback cb, void *user
 
 _Static_assert((int)GAMECORE_SAVE_LOAD == (int)MKXP_SAVE_LOAD, "save events differ");
 _Static_assert((int)GAMECORE_SAVE_REPAIRED == (int)MKXP_SAVE_REPAIRED, "save events differ");
+_Static_assert((int)GAMECORE_WINDOWS_FUNCTION_MISSING == (int)MKXP_WINDOWS_FUNCTION_MISSING,
+               "save events differ");
 
 void gamecore_setSaveEventCallback(gamecore_SaveEventCallback cb, void *userdata) {
     mkxp_setSaveEventCallback((mkxp_SaveEventCallback)cb, userdata);

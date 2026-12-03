@@ -237,6 +237,8 @@ final class GameLauncher {
         case .saveRepaired(let detail):
             session.logger.note("The engine repaired a save: \(detail)")
             ErrorReports.saveRepaired(detail, game: session.reportedGame, saveLoad: session.saveLoad)
+        case .windowsFunctionMissing(let name):
+            ErrorReports.windowsFunctionMissing(name, game: session.reportedGame)
         case .gameRestarted(let atTitle, let stop):
             session.logger.note(
                 "The game started again \(atTitle ? "at its title screen" : "at its resume point"): \(stop)")

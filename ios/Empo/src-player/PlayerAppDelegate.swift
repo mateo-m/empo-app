@@ -186,6 +186,8 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
                 switch event {
                 case GAMECORE_SAVE_LOAD: PlayerAppDelegate.delegate(context)?.send(.saveLoaded)
                 case GAMECORE_SAVE_REPAIRED: PlayerAppDelegate.delegate(context)?.send(.saveRepaired(text))
+                case GAMECORE_WINDOWS_FUNCTION_MISSING:
+                    PlayerAppDelegate.delegate(context)?.send(.windowsFunctionMissing(text))
                 case GAMECORE_SAVE_RESUMED_AFTER_STOP, GAMECORE_SAVE_TITLE_AFTER_STOP:
                     let atTitle = event == GAMECORE_SAVE_TITLE_AFTER_STOP
                     PlayerAppDelegate.delegate(context)?.send(.gameRestarted(atTitle: atTitle, stop: text))
