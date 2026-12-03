@@ -534,6 +534,8 @@ final class GameScriptProfileTests: XCTestCase {
             "new_code = <<~A\r\n  x = 1\r\nA",
             "rest = key[1 ..]",
             "return %i[a b]",
+            "def names; yield %i[a b]; end",
+            "next %i[a b]",
             "list = %i|a b|",
             "text = <<-DOC\n#{key[1..]}\nDOC",
             "text = \"hello\n__END__\nworld\"\nrest = key[1..]",

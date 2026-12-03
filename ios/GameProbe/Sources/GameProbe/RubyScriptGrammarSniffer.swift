@@ -877,7 +877,8 @@ public enum RubyScriptGrammarSniffer {
             start -= 1
         }
         let keywords: Set<String> = [
-            "if", "elsif", "unless", "when", "while", "until", "and", "or", "not", "return", "then",
+            "if", "elsif", "else", "unless", "when", "while", "until", "and", "or", "not", "return", "then",
+            "yield", "super", "break", "next",
         ]
         // `@then` and `:if` are names, not keywords.
         let sigil = start > 0 && "@$:".contains(chars[start - 1])
