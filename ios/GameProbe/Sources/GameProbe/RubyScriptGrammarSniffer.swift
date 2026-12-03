@@ -410,7 +410,7 @@ public enum RubyScriptGrammarSniffer {
     /// An endless range (2.6). Ruby 1.8 and 1.9 stop on it with a syntax
     /// error, so one line in code is enough.
     private static let endlessRange = try? NSRegularExpression(
-        pattern: #"(?<=[\w)\]"'`][ \t]{0,8})\.\.\.?[ \t]*[\])]"#)
+        pattern: #"(?<=[\w)\]"'`][ \t]{0,8})\.\.\.?[ \t]*[\]);]"#)
 
     /// A `%i` symbol array (2.0), where a value can start. After a name,
     /// as in `n %i[0]`, Ruby reads a modulo when `n` is a local variable.
@@ -556,7 +556,7 @@ public enum RubyScriptGrammarSniffer {
             lastIndentlessLine[String(withoutIndent(line))] = number
         }
         var inBlockComment = false
-        var heredocs: [(end: String, indented: Bool, interpolates: Bool)] = []
+        var heredocs: [(end: String, indented: Bool, interpolates: Bool, opensInCode: Bool)] = []
         var bodyStack = heredocBody
         var openLiteral: [Scope] = []
         var ended = false
@@ -572,7 +572,8 @@ public enum RubyScriptGrammarSniffer {
                 }
                 let code = open.interpolates ? codeMask(units, stack: &bodyStack) : noCode
                 return ScannedLine(
-                    text: line, units: units, code: code, kind: .heredocBody, codeAcrossLines: code)
+                    text: line, units: units, code: code, kind: .heredocBody,
+                    codeAcrossLines: open.opensInCode ? code : noCode)
             }
             if startsDirective(line, "=begin") { inBlockComment = true }
             if inBlockComment {
@@ -598,7 +599,7 @@ public enum RubyScriptGrammarSniffer {
                 let end = String(group(3))
                 let indented = !group(1).isEmpty
                 if ((indented ? lastIndentlessLine[end] : lastLine[end]) ?? -1) > number {
-                    heredocs.append((end, indented, group(2) != "'"))
+                    heredocs.append((end, indented, group(2) != "'", codeAcrossLines[match.range.location]))
                     squiggly = squiggly || (group(1) == "~" && codeAcrossLines[match.range.location])
                 }
             }
