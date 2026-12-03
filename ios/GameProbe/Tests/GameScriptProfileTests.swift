@@ -532,6 +532,11 @@ final class GameScriptProfileTests: XCTestCase {
             "list = %I[a b]",
             "new_code = <<~'RUBY'\n  x = 1\nRUBY",
             "new_code = <<~A\r\n  x = 1\r\nA",
+            "rest = key[1 ..]",
+            "return %i[a b]",
+            "list = %i|a b|",
+            "text = <<-DOC\n#{key[1..]}\nDOC",
+            "text = \"hello\n__END__\nworld\"\nrest = key[1..]",
         ] {
             let dir = try gameWithCorrection("list.each do |hwnd = 0|\nend\n\(line)\n")
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -549,6 +554,11 @@ final class GameScriptProfileTests: XCTestCase {
             "c = (1..n)",
             "d = n %i[0]",
             "e = n % i[0]",
+            "e = n.%i[0]",
+            "e = n          %i[0]",
+            "e = @n %i[0]",
+            "e = @then %i[0]",
+            "text = <<-'DOC'\n#{key[1..]}\nDOC",
             "f = x << ~mask",
             "flags <<~mask",
             "puts '%i[a] key[1..] <<~A'",

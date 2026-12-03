@@ -407,18 +407,26 @@ public enum RubyScriptGrammarSniffer {
         return scripts.contains(where: callsRuby19Methods) ? .mixed : .legacy
     }
 
-    /// A `%i` symbol array (2.0) or an endless range (2.6). Ruby 1.8 and
-    /// 1.9 stop on each with a syntax error, so one line in code is
-    /// enough. After a value, `n %i[0]` is a modulo.
-    private static let ruby2Syntax = try? NSRegularExpression(
-        pattern: #"%(?<![\w)\]}"'`]%)(?<![\w)\]}"'`][ \t]{1,8}%)[iI][\[({<]|[\w)\]]\.\.\.?[ \t]*[\])]"#)
+    /// An endless range (2.6). Ruby 1.8 and 1.9 stop on it with a syntax
+    /// error, so one line in code is enough.
+    private static let endlessRange = try? NSRegularExpression(pattern: #"[\w)\]][ \t]*\.\.\.?[ \t]*[\])]"#)
+
+    /// A `%i` symbol array (2.0), where a value can start. After a name,
+    /// as in `n %i[0]`, Ruby reads a modulo when `n` is a local variable.
+    private static let symbolArray = try? NSRegularExpression(pattern: #"%[iI][^\w\s]"#)
 
     /// A squiggly heredoc (2.3) also stops Ruby 1.8 and 1.9.
     private static func hasRuby2Syntax(_ line: ScannedLine) -> Bool {
-        guard line.kind == .code else { return false }
+        guard line.kind != .skipped else { return false }
         if line.opensSquigglyHeredoc { return true }
-        return ruby2Syntax?.matches(in: line.text, range: NSRange(line.text.startIndex..., in: line.text))
-            .contains { line.code[$0.range.location] && line.codeAcrossLines[$0.range.location] } ?? false
+        let range = NSRange(line.text.startIndex..., in: line.text)
+        func inCode(_ match: NSTextCheckingResult) -> Bool {
+            line.code[match.range.location] && line.codeAcrossLines[match.range.location]
+        }
+        return endlessRange?.matches(in: line.text, range: range).contains(where: inCode) ?? false
+            || symbolArray?.matches(in: line.text, range: range).contains {
+                inCode($0) && startsValue(line.units, at: $0.range.location, callArgument: false)
+            } ?? false
     }
 
     private static let defParameterList = try? NSRegularExpression(
@@ -558,7 +566,8 @@ public enum RubyScriptGrammarSniffer {
                     return ScannedLine(text: line, units: units, code: noCode, kind: .skipped)
                 }
                 let code = open.interpolates ? codeMask(units, stack: &bodyStack) : noCode
-                return ScannedLine(text: line, units: units, code: code, kind: .heredocBody)
+                return ScannedLine(
+                    text: line, units: units, code: code, kind: .heredocBody, codeAcrossLines: code)
             }
             if startsDirective(line, "=begin") { inBlockComment = true }
             if inBlockComment {
@@ -567,7 +576,7 @@ public enum RubyScriptGrammarSniffer {
                 return ScannedLine(text: line, units: units, code: noCode, kind: .skipped)
             }
             // Ruby also stops an `eval` at this line.
-            if line == "__END__" {
+            if line == "__END__" && openLiteral.isEmpty {
                 ended = true
                 return ScannedLine(text: line, units: units, code: noCode, kind: .skipped)
             }
@@ -846,12 +855,19 @@ public enum RubyScriptGrammarSniffer {
     /// a local variable, so with no closing `/` on the line it divides:
     /// `width /3`.
     private static func startsRegex(_ chars: [Character], before slash: Int) -> Bool {
-        var cursor = slash
-        while cursor > 0, chars[cursor - 1] == " " || chars[cursor - 1] == "\t" { cursor -= 1 }
         let next: Character = slash + 1 < chars.count ? chars[slash + 1] : " "
+        let spaced = slash > 0 && (chars[slash - 1] == " " || chars[slash - 1] == "\t")
         let callArgument =
-            cursor < slash && !next.isWhitespace && next != "="
+            spaced && !next.isWhitespace && next != "="
             && closesRegex(chars, after: slash)
+        return startsValue(chars, at: slash, callArgument: callArgument)
+    }
+
+    /// After a name, a value starts only after a keyword, or when the
+    /// name is a call that takes it as an argument.
+    private static func startsValue(_ chars: [Character], at position: Int, callArgument: Bool) -> Bool {
+        var cursor = position
+        while cursor > 0, chars[cursor - 1] == " " || chars[cursor - 1] == "\t" { cursor -= 1 }
         guard cursor > 0 else { return true }
         let previous = chars[cursor - 1]
         if "(,=!~|&{[;?:+-*<>^".contains(previous) { return true }
@@ -863,7 +879,9 @@ public enum RubyScriptGrammarSniffer {
         let keywords: Set<String> = [
             "if", "elsif", "unless", "when", "while", "until", "and", "or", "not", "return", "then",
         ]
-        return callArgument || keywords.contains(String(chars[start..<cursor]))
+        // `@then` and `:if` are names, not keywords.
+        let sigil = start > 0 && "@$:".contains(chars[start - 1])
+        return callArgument || (!sigil && keywords.contains(String(chars[start..<cursor])))
     }
 
     private static func closesRegex(_ chars: [Character], after slash: Int) -> Bool {
