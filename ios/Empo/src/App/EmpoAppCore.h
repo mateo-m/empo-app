@@ -29,13 +29,13 @@ extern "C" {
 void EmpoCoreUseGameProcess(bool use);
 
 // Opens the core at binaryPath in the app, which is the Mach-O file
-// inside the framework bundle, not the bundle. Returns 1 on success and
-// 0 when dlopen fails, after it writes the reason to stderr. A second
+// inside the framework bundle, not the bundle. Returns NULL on success,
+// else the reason, which stays valid until the next call. A second
 // call for the open core succeeds and changes nothing. A call for any
-// other core returns 0 until EmpoCoreKillSession ran, because two
+// other core fails until EmpoCoreKillSession ran, because two
 // engines that both hold a game share the working directory, the
 // signal handlers, the audio device and the main thread.
-int EmpoCoreOpen(const char *binaryPath);
+const char *EmpoCoreOpen(const char *binaryPath);
 
 // True when a game process runs, after EmpoCoreUseGameProcess(true).
 // Else true once the app opened a core.
