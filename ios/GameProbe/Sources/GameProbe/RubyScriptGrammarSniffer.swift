@@ -383,7 +383,9 @@ public enum RubyScriptGrammarSniffer {
         // keeps a Windows file as one line.
         let scripts = scripts.map { $0.replacingOccurrences(of: "\r\n", with: "\n") }
         // Each script ends its own heredocs.
-        let code = scripts.map(codeOnly).joined(separator: "\n")
+        let scanned = scripts.map(scanLines)
+        if scanned.joined().contains(where: hasRuby2Syntax) { return .modern }
+        let code = scanned.map(codeOnly).joined(separator: "\n")
         var hits = scripts.filter(startsFrozen).count + keywordParameterCount(in: code)
         let range = NSRange(code.startIndex..., in: code)
         for pattern in modernTokens {
@@ -399,6 +401,20 @@ public enum RubyScriptGrammarSniffer {
         if hits >= modernThreshold { return .modern }
         if blockParameterDefault?.firstMatch(in: code, range: range) != nil { return .mixed }
         return scripts.contains(where: callsRuby19Methods) ? .mixed : .legacy
+    }
+
+    /// A `%i` symbol array (2.0) or an endless range (2.6). Ruby 1.8 and
+    /// 1.9 stop on each with a syntax error, so one line in code is
+    /// enough. After a value, `n %i[0]` is a modulo.
+    private static let ruby2Syntax = try? NSRegularExpression(
+        pattern: #"%(?<![\w)\]}"'`]%)(?<![\w)\]}"'`][ \t]{1,8}%)[iI][\[({<]|[\w)\]]\.\.\.?[ \t]*[\])]"#)
+
+    /// A squiggly heredoc (2.3) also stops Ruby 1.8 and 1.9.
+    private static func hasRuby2Syntax(_ line: ScannedLine) -> Bool {
+        guard line.kind == .code else { return false }
+        if line.opensSquigglyHeredoc { return true }
+        return ruby2Syntax?.matches(in: line.text, range: NSRange(line.text.startIndex..., in: line.text))
+            .contains { line.code[$0.range.location] } ?? false
     }
 
     private static let defParameterList = try? NSRegularExpression(
@@ -483,8 +499,8 @@ public enum RubyScriptGrammarSniffer {
     /// string over several lines stays code, because one misread quote
     /// would hide the rest of every script. For the same reason, a
     /// heredoc counts only when its end line exists.
-    private static func codeOnly(_ source: String) -> String {
-        scanLines(source).map { line in
+    private static func codeOnly(_ lines: [ScannedLine]) -> String {
+        lines.map { line in
             line.kind == .skipped
                 ? "" : String(line.units.indices.map { line.code[$0] ? line.units[$0] : " " })
         }.joined(separator: "\n")
@@ -503,6 +519,7 @@ public enum RubyScriptGrammarSniffer {
         /// True at each UTF-16 unit that Ruby reads as code.
         let code: [Bool]
         let kind: LineKind
+        var opensSquigglyHeredoc = false
     }
 
     /// Splits a script into lines and follows its block comments and
@@ -540,6 +557,7 @@ public enum RubyScriptGrammarSniffer {
             }
             let code = codeMask(units)
             let range = NSRange(line.startIndex..., in: line)
+            var squiggly = false
             for match in heredocStart?.matches(in: line, range: range) ?? [] where code[match.range.location]
             {
                 func group(_ number: Int) -> Substring {
@@ -549,9 +567,11 @@ public enum RubyScriptGrammarSniffer {
                 let indented = !group(1).isEmpty
                 if ((indented ? lastIndentlessLine[end] : lastLine[end]) ?? -1) > number {
                     heredocs.append((end, indented, group(2) != "'"))
+                    squiggly = squiggly || group(1) == "~"
                 }
             }
-            return ScannedLine(text: line, units: units, code: code, kind: .code)
+            return ScannedLine(
+                text: line, units: units, code: code, kind: .code, opensSquigglyHeredoc: squiggly)
         }
     }
 

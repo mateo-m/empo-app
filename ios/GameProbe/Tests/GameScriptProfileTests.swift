@@ -340,7 +340,7 @@ final class GameScriptProfileTests: XCTestCase {
             list.filter_map { |e| e&.name }
             =end
             puts "a&.b x:, h.except(:k)"
-            text = <<~DOC
+            text = <<-DOC
               a&.b x:, h.except(:k)
             DOC
             puts "# frozen_string_literal: true", "# frozen_string_literal: true"
@@ -352,7 +352,7 @@ final class GameScriptProfileTests: XCTestCase {
             # frozen_string_literal: true
             # frozen_string_literal: true_or_false
             # frozen_string_literal: true, says the old doc
-            raw = <<~'RAW'
+            raw = <<-'RAW'
               #{a&.b} #{c&.d} #{e&.f}
             RAW
             =begin
@@ -362,12 +362,12 @@ final class GameScriptProfileTests: XCTestCase {
             system `a&.b x:, h.except(:k)`
             list = %w(a&.b x:, h.except(:k))
             puts %(a&.b x:, h.except(:k))
-            puts <<~A, <<~B
+            puts <<-A, <<-B
               one
             A
               a&.b x:, h.except(:k)
             B
-            puts <<~C
+            puts <<-C
             C\u{20}
               a&.b x:, h.except(:k)
             C
@@ -402,7 +402,7 @@ final class GameScriptProfileTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
 
         try """
-            text = <<~DOC
+            text = <<-DOC
               #{a&.name} and #{
                 b&.name } and #{c&.name}
             DOC
@@ -418,7 +418,7 @@ final class GameScriptProfileTests: XCTestCase {
         try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        try "text = <<~DOC\r\n  a&.b x:, h.except(:k)\r\nDOC\r\nputs text\r\n".write(
+        try "text = <<-DOC\r\n  a&.b x:, h.except(:k)\r\nDOC\r\nputs text\r\n".write(
             to: scripts.appendingPathComponent("Main.rb"), atomically: true, encoding: .utf8)
 
         XCTAssertEqual(GameScriptProfile.analyze(gameDirectory: dir).grammar, .legacy)
@@ -523,6 +523,63 @@ final class GameScriptProfileTests: XCTestCase {
 
     /// Sentry EMPO-APP-54: Pokemon Dark Light stops on Ruby 1.8 with
     /// "undefined method `prepend' for Scene_Jukebox:Class".
+    /// Sentry EMPO-APP-81: VX Ace copies whose `Correction.rb` stops Ruby
+    /// 1.9 with a syntax error. One such line is enough, because Ruby 1.9
+    /// cannot parse it.
+    func testRuby2SyntaxInAConfigPreloadScriptRoutesToModernRuby31() throws {
+        for line in [
+            "return 0x70 + key[1..].to_i - 1",
+            "names = (2..)",
+            "%i[load_header_without_rescue load_header].each { |name| }",
+            "list = %I[a b]",
+            "new_code = <<~'RUBY'\n  x = 1\nRUBY",
+        ] {
+            let dir = try vxAceGame(correction: "list.each do |hwnd = 0|\nend\n\(line)\n")
+            defer { try? FileManager.default.removeItem(at: dir) }
+
+            let profile = GameScriptProfile.analyze(gameDirectory: dir)
+            XCTAssertEqual(profile.grammar, .modern, line)
+            XCTAssertEqual(profile.ruby, .ruby31(convertLegacy: false), line)
+        }
+    }
+
+    func testRuby19LinesThatLookLikeRuby2SyntaxStayOnRuby19() throws {
+        for line in [
+            "a = list[1..-1]",
+            "b = list[1...n]",
+            "c = (1..n)",
+            "d = n %i[0]",
+            "e = n % i[0]",
+            "f = x << ~mask",
+            "flags <<~mask",
+            "puts '%i[a] key[1..] <<~A'",
+            "# %i[a] key[1..] <<~A",
+            "text = <<-A\n  %i[a] key[1..]\nA",
+        ] {
+            let dir = try vxAceGame(correction: "list.each do |hwnd = 0|\nend\n\(line)\n")
+            defer { try? FileManager.default.removeItem(at: dir) }
+
+            let profile = GameScriptProfile.analyze(gameDirectory: dir)
+            XCTAssertEqual(profile.grammar, .mixed, line)
+            XCTAssertEqual(profile.ruby, .ruby19, line)
+        }
+    }
+
+    private func vxAceGame(correction: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("Data"), withIntermediateDirectories: true)
+        try "[Game]\nLibrary=System\\RGSS301.dll\nScripts=Data\\Scripts.rvdata2\n".write(
+            to: dir.appendingPathComponent("Game.ini"), atomically: true, encoding: .utf8)
+        try compiledScripts(["class Game_System\n  def initialize\n  end\nend\n"])
+            .write(to: dir.appendingPathComponent("Data/Scripts.rvdata2"))
+        try "{\n  \"preloadScript\": [\"Correction.rb\"],\n}\n".write(
+            to: dir.appendingPathComponent("mkxp.json"), atomically: true, encoding: .utf8)
+        try correction.write(to: dir.appendingPathComponent("Correction.rb"), atomically: true, encoding: .utf8)
+        return dir
+    }
+
     func testModulePrependInAConfigPreloadScriptRoutesToRuby31Legacy() throws {
         for call in [
             "Scene_Jukebox.prepend(Module.new do\n  def update; end\nend)",
@@ -1050,7 +1107,7 @@ final class GameScriptProfileTests: XCTestCase {
             at: dir.appendingPathComponent("Data"), withIntermediateDirectories: true)
         try Data().write(to: dir.appendingPathComponent("Data/Scripts.rxdata"))
         try """
-        message = <<~TEXT
+        message = <<-TEXT
           Name: #{value.force_encoding("UTF-8")}
         TEXT
 
