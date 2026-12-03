@@ -409,10 +409,12 @@ public enum RubyScriptGrammarSniffer {
 
     /// An endless range (2.6). Ruby 1.8 and 1.9 stop on it with a syntax
     /// error, so one line in code is enough.
-    private static let endlessRange = try? NSRegularExpression(pattern: #"[\w)\]][ \t]*\.\.\.?[ \t]*[\])]"#)
+    private static let endlessRange = try? NSRegularExpression(
+        pattern: #"(?<=[\w)\]"'`][ \t]{0,8})\.\.\.?[ \t]*[\])]"#)
 
     /// A `%i` symbol array (2.0), where a value can start. After a name,
     /// as in `n %i[0]`, Ruby reads a modulo when `n` is a local variable.
+    /// A name after a dot is a method, so `list.concat %i[a]` passes one.
     private static let symbolArray = try? NSRegularExpression(pattern: #"%[iI][^\w\s]"#)
 
     /// A squiggly heredoc (2.3) also stops Ruby 1.8 and 1.9.
@@ -425,7 +427,10 @@ public enum RubyScriptGrammarSniffer {
         }
         return endlessRange?.matches(in: line.text, range: range).contains(where: inCode) ?? false
             || symbolArray?.matches(in: line.text, range: range).contains {
-                inCode($0) && startsValue(line.units, at: $0.range.location, callArgument: false)
+                inCode($0)
+                    && startsValue(
+                        line.units, at: $0.range.location,
+                        callArgument: followsMethodName(line.units, at: $0.range.location))
             } ?? false
     }
 
@@ -861,6 +866,16 @@ public enum RubyScriptGrammarSniffer {
             spaced && !next.isWhitespace && next != "="
             && closesRegex(chars, after: slash)
         return startsValue(chars, at: slash, callArgument: callArgument)
+    }
+
+    private static func followsMethodName(_ chars: [Character], at position: Int) -> Bool {
+        var cursor = position
+        while cursor > 0, chars[cursor - 1] == " " || chars[cursor - 1] == "\t" { cursor -= 1 }
+        var start = cursor
+        while start > 0, chars[start - 1].isLetter || chars[start - 1].isNumber || chars[start - 1] == "_" {
+            start -= 1
+        }
+        return cursor < position && start < cursor && start > 0 && chars[start - 1] == "."
     }
 
     /// After a name, a value starts only after a keyword, or when the
