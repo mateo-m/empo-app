@@ -106,7 +106,9 @@ enum ErrorReports {
             fingerprint: ["windows-function-missing", name], game: game, saveLoad: nil)
     }
 
+    /// The bundle path holds an ID that stays the same for each install.
     static func coreDidNotOpen(_ framework: String, reason: String) {
+        let reason = reason.replacingOccurrences(of: Bundle.main.bundlePath, with: "Empo.app")
         send(
             "\(framework) did not open: \(reason)", level: .error,
             fingerprint: ["core-did-not-open", framework],

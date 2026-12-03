@@ -32,12 +32,12 @@ protocol EngineSessionCoordinatorDelegate: AnyObject {
 }
 
 struct CoreOpenFailure: LocalizedError {
-    let core: any GameCore
+    let coreName: String
 
     var errorDescription: String? {
         String(
             localized:
-                "Empo can't load the \(core.displayName) for this game. Install Empo again without deleting it first. Deleting Empo also deletes your games and saves.",
+                "Empo can't load the \(coreName) that this game needs. Install Empo again without deleting it first. Deleting Empo also deletes your games and saves.",
             comment: "The placeholder is a game core name, such as PSDK core for Ruby 3.0.")
     }
 }
@@ -118,7 +118,7 @@ final class EngineSessionCoordinator {
             let reason = String(cString: error)
             NSLog("[empo] %@", reason)
             ErrorReports.coreDidNotOpen(core.framework, reason: reason)
-            throw CoreOpenFailure(core: core)
+            throw CoreOpenFailure(coreName: core.displayName)
         }
         self.runner = runner
         EmpoCoreUseGameProcess(runner == .gameProcess)
@@ -185,7 +185,7 @@ final class EngineSessionCoordinator {
         return (Self.crashMessage, crashTracker.consumeRecovery())
     }
 
-    /// Call `openCore` first.
+    /// Call `openCore` first: it sets the runner and the core that this calls.
     func configureEngine(_ input: GameSession.LaunchInput) {
         GameSession.configureEngine(
             input,

@@ -25,7 +25,7 @@ void EmpoCoreUseGameProcess(bool use) {
 }
 
 const char *EmpoCoreOpen(const char *binaryPath) {
-    static char error[1024];
+    static char error[4096];
     if (gCore != NULL && strcmp(gCorePath, binaryPath) == 0) {
         gSessionKilled = 0;
         return NULL;
@@ -44,7 +44,7 @@ const char *EmpoCoreOpen(const char *binaryPath) {
     // game, and scripts/audit-ipa.sh keeps its class names its own.
     void *core = dlopen(binaryPath, RTLD_NOW | RTLD_LOCAL);
     if (core == NULL) {
-        snprintf(error, sizeof(error), "cannot open %s: %s", binaryPath, dlerror());
+        snprintf(error, sizeof(error), "%s", dlerror());
         return error;
     }
     gCore = core;
