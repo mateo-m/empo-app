@@ -60,9 +60,12 @@ public enum GameScriptProfile {
         /// A keyword parameter after a nested default or a line break
         /// reads as modern grammar.
         case multilineKeywordParameter = "multiline-keyword-parameter"
+        /// One squiggly heredoc, `%i` symbol array, or endless range
+        /// reads as modern grammar.
+        case ruby2Syntax = "ruby2-syntax"
     }
 
-    public static let currentSchema: Schema = .multilineKeywordParameter
+    public static let currentSchema: Schema = .ruby2Syntax
 
     /// The Ruby that runs the game. Only Ruby 3.1 has the syntax
     /// transform, so only Ruby 3.1 has a legacy or modern mode.
