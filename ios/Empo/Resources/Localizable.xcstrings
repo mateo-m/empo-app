@@ -23420,6 +23420,65 @@
         }
       }
     },
+    "Empo can't load the %@ for this game. Install Empo again without deleting it first. Deleting Empo also deletes your games and saves." : {
+      "comment" : "The placeholder is a game core name, such as PSDK core for Ruby 3.0.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo kann den %@ nicht laden, den dieses Spiel braucht. Installiere Empo erneut, ohne es vorher zu löschen. Wenn du Empo löschst, löschst du auch deine Spiele und Spielstände."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo no puede cargar el núcleo que necesita este juego: “%@”. Vuelve a instalar Empo sin borrarlo antes. Si borras Empo, también se borran tus juegos y partidas guardadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo ne peut pas charger le cœur dont ce jeu a besoin : %@. Réinstalle Empo sans le supprimer avant. Si tu supprimes Empo, tu supprimes aussi tes jeux et tes sauvegardes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo non riesce a caricare %@ per questo gioco. Reinstalla Empo senza eliminarlo prima. Se elimini Empo, elimini anche i tuoi giochi e salvataggi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empoはこのゲームの%@を読み込めません。Empoを削除せずに、もう一度インストールしてください。Empoを削除すると、ゲームとセーブデータも削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo가 이 게임의 %@를 불러올 수 없어요. Empo를 삭제하지 말고 다시 설치하세요. Empo를 삭제하면 게임과 저장 파일도 함께 삭제돼요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Empo não consegue carregar o núcleo deste jogo: %@. Instale o Empo de novo sem apagá-lo antes. Se você apagar o Empo, também apaga seus jogos e saves."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo не может загрузить %@ для этой игры. Установите Empo заново, не удаляя его. Если удалить Empo, удалятся и ваши игры, и сохранения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo 无法加载这个游戏的 %@。请直接重新安装 Empo，不要先删除它。删除 Empo 会同时删除你的游戏和存档。"
+          }
+        }
+      }
+    },
     "Empo can't read that address. Check it, then try again." : {
       "extractionState" : "manual",
       "localizations" : {

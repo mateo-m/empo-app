@@ -24,16 +24,17 @@ void EmpoCoreUseGameProcess(bool use) {
     gUseGameProcess = use;
 }
 
-int EmpoCoreOpen(const char *binaryPath) {
+const char *EmpoCoreOpen(const char *binaryPath) {
+    static char error[1024];
     if (gCore != NULL && strcmp(gCorePath, binaryPath) == 0) {
         gSessionKilled = 0;
-        return 1;
+        return NULL;
     }
     if (gCore != NULL && !gSessionKilled) {
         // The open core still holds a game, and its threads, globals
         // and working directory would run next to the new engine.
-        fprintf(stderr, "EmpoCore: %s holds a game, refusing %s\n", gCorePath, binaryPath);
-        return 0;
+        snprintf(error, sizeof(error), "%s holds a game, so %s cannot open", gCorePath, binaryPath);
+        return error;
     }
     // RTLD_LOCAL keeps the core's names out of the global namespace.
     // Every name below reaches this image through its own handle.
@@ -43,14 +44,14 @@ int EmpoCoreOpen(const char *binaryPath) {
     // game, and scripts/audit-ipa.sh keeps its class names its own.
     void *core = dlopen(binaryPath, RTLD_NOW | RTLD_LOCAL);
     if (core == NULL) {
-        fprintf(stderr, "EmpoCore: cannot open %s: %s\n", binaryPath, dlerror());
-        return 0;
+        snprintf(error, sizeof(error), "cannot open %s: %s", binaryPath, dlerror());
+        return error;
     }
     gCore = core;
     gCoreGeneration++;
     gSessionKilled = 0;
     snprintf(gCorePath, sizeof(gCorePath), "%s", binaryPath);
-    return 1;
+    return NULL;
 }
 
 void EmpoCoreKillSession(void) {
