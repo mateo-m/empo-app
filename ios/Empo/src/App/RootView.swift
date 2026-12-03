@@ -171,7 +171,10 @@ struct RootView: View {
             Button("Got it") {
                 closeErrorAlert()
             }
-            if let report = GameReport.last, report.isShareable {
+            // A game that did not start has no log yet, and the last log
+            // is the log of the game before it.
+            if appState.shownError?.gameDidNotStart != true, let report = GameReport.last, report.isShareable
+            {
                 Button("Share Report") {
                     closeErrorAlert()
                     sharedReport = report
