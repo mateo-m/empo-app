@@ -521,8 +521,6 @@ final class GameScriptProfileTests: XCTestCase {
         XCTAssertEqual(profile.ruby, .ruby31(convertLegacy: true))
     }
 
-    /// Sentry EMPO-APP-54: Pokemon Dark Light stops on Ruby 1.8 with
-    /// "undefined method `prepend' for Scene_Jukebox:Class".
     /// Sentry EMPO-APP-81: VX Ace copies whose `Correction.rb` stops Ruby
     /// 1.9 with a syntax error. One such line is enough, because Ruby 1.9
     /// cannot parse it.
@@ -533,8 +531,9 @@ final class GameScriptProfileTests: XCTestCase {
             "%i[load_header_without_rescue load_header].each { |name| }",
             "list = %I[a b]",
             "new_code = <<~'RUBY'\n  x = 1\nRUBY",
+            "new_code = <<~A\r\n  x = 1\r\nA",
         ] {
-            let dir = try vxAceGame(correction: "list.each do |hwnd = 0|\nend\n\(line)\n")
+            let dir = try gameWithCorrection("list.each do |hwnd = 0|\nend\n\(line)\n")
             defer { try? FileManager.default.removeItem(at: dir) }
 
             let profile = GameScriptProfile.analyze(gameDirectory: dir)
@@ -543,7 +542,7 @@ final class GameScriptProfileTests: XCTestCase {
         }
     }
 
-    func testRuby19LinesThatLookLikeRuby2SyntaxStayOnRuby19() throws {
+    func testLinesThatLookLikeRuby2SyntaxKeepRuby18And19() throws {
         for line in [
             "a = list[1..-1]",
             "b = list[1...n]",
@@ -555,31 +554,51 @@ final class GameScriptProfileTests: XCTestCase {
             "puts '%i[a] key[1..] <<~A'",
             "# %i[a] key[1..] <<~A",
             "text = <<-A\n  %i[a] key[1..]\nA",
+            "help = \"Hello\n(thinking...)\n\"",
+            "help = 'Hello\nkey[1..] here\n'",
+            "help = %q{\n  Use key[1..] (wait...)\n}",
+            "words = %w(\n  a..]\n)",
+            "g = %q(key[1..]) + %w[a b..].join",
+            "i = text =~ /a..]/",
+            "__END__\nkey[1..] %i[a]",
         ] {
-            let dir = try vxAceGame(correction: "list.each do |hwnd = 0|\nend\n\(line)\n")
-            defer { try? FileManager.default.removeItem(at: dir) }
+            let vxAce = try gameWithCorrection("list.each do |hwnd = 0|\nend\n\(line)\n")
+            let xp = try gameWithCorrection(
+                "\(line)\n", library: "RGSS104E.dll", scripts: "Data\\Scripts.rxdata")
+            defer {
+                try? FileManager.default.removeItem(at: vxAce)
+                try? FileManager.default.removeItem(at: xp)
+            }
 
-            let profile = GameScriptProfile.analyze(gameDirectory: dir)
-            XCTAssertEqual(profile.grammar, .mixed, line)
-            XCTAssertEqual(profile.ruby, .ruby19, line)
+            let vxAceProfile = GameScriptProfile.analyze(gameDirectory: vxAce)
+            XCTAssertEqual(vxAceProfile.grammar, .mixed, line)
+            XCTAssertEqual(vxAceProfile.ruby, .ruby19, line)
+            let xpProfile = GameScriptProfile.analyze(gameDirectory: xp)
+            XCTAssertEqual(xpProfile.grammar, .legacy, line)
+            XCTAssertEqual(xpProfile.ruby, .ruby18, line)
         }
     }
 
-    private func vxAceGame(correction: String) throws -> URL {
+    private func gameWithCorrection(
+        _ correction: String, library: String = "System\\RGSS301.dll",
+        scripts: String = "Data\\Scripts.rvdata2"
+    ) throws -> URL {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(
             at: dir.appendingPathComponent("Data"), withIntermediateDirectories: true)
-        try "[Game]\nLibrary=System\\RGSS301.dll\nScripts=Data\\Scripts.rvdata2\n".write(
+        try "[Game]\nLibrary=\(library)\nScripts=\(scripts)\n".write(
             to: dir.appendingPathComponent("Game.ini"), atomically: true, encoding: .utf8)
         try compiledScripts(["class Game_System\n  def initialize\n  end\nend\n"])
-            .write(to: dir.appendingPathComponent("Data/Scripts.rvdata2"))
+            .write(to: dir.appendingPathComponent(scripts.replacingOccurrences(of: "\\", with: "/")))
         try "{\n  \"preloadScript\": [\"Correction.rb\"],\n}\n".write(
             to: dir.appendingPathComponent("mkxp.json"), atomically: true, encoding: .utf8)
         try correction.write(to: dir.appendingPathComponent("Correction.rb"), atomically: true, encoding: .utf8)
         return dir
     }
 
+    /// Sentry EMPO-APP-54: Pokemon Dark Light stops on Ruby 1.8 with
+    /// "undefined method `prepend' for Scene_Jukebox:Class".
     func testModulePrependInAConfigPreloadScriptRoutesToRuby31Legacy() throws {
         for call in [
             "Scene_Jukebox.prepend(Module.new do\n  def update; end\nend)",

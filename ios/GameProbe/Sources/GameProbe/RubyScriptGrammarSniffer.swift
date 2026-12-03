@@ -383,9 +383,13 @@ public enum RubyScriptGrammarSniffer {
         // keeps a Windows file as one line.
         let scripts = scripts.map { $0.replacingOccurrences(of: "\r\n", with: "\n") }
         // Each script ends its own heredocs.
-        let scanned = scripts.map(scanLines)
-        if scanned.joined().contains(where: hasRuby2Syntax) { return .modern }
-        let code = scanned.map(codeOnly).joined(separator: "\n")
+        var parts: [String] = []
+        for script in scripts {
+            let lines = scanLines(script)
+            if lines.contains(where: hasRuby2Syntax) { return .modern }
+            parts.append(codeOnly(lines))
+        }
+        let code = parts.joined(separator: "\n")
         var hits = scripts.filter(startsFrozen).count + keywordParameterCount(in: code)
         let range = NSRange(code.startIndex..., in: code)
         for pattern in modernTokens {
@@ -414,7 +418,7 @@ public enum RubyScriptGrammarSniffer {
         guard line.kind == .code else { return false }
         if line.opensSquigglyHeredoc { return true }
         return ruby2Syntax?.matches(in: line.text, range: NSRange(line.text.startIndex..., in: line.text))
-            .contains { line.code[$0.range.location] } ?? false
+            .contains { line.code[$0.range.location] && line.codeAcrossLines[$0.range.location] } ?? false
     }
 
     private static let defParameterList = try? NSRegularExpression(
@@ -519,6 +523,10 @@ public enum RubyScriptGrammarSniffer {
         /// True at each UTF-16 unit that Ruby reads as code.
         let code: [Bool]
         let kind: LineKind
+        /// As `code`, but a string from an earlier line stays open. One
+        /// misread quote can turn every later line inside out, so only
+        /// a scan that must not read text as code also needs this mask.
+        var codeAcrossLines: [Bool] = []
         var opensSquigglyHeredoc = false
     }
 
@@ -537,9 +545,12 @@ public enum RubyScriptGrammarSniffer {
         var inBlockComment = false
         var heredocs: [(end: String, indented: Bool, interpolates: Bool)] = []
         var bodyStack = heredocBody
+        var openLiteral: [Scope] = []
+        var ended = false
         return lines.enumerated().map { number, line in
             let units = line.utf16.map { Character(Unicode.Scalar($0) ?? "\u{FFFD}") }
             let noCode = [Bool](repeating: false, count: units.count + 1)
+            if ended { return ScannedLine(text: line, units: units, code: noCode, kind: .skipped) }
             if let open = heredocs.first {
                 if (open.indented ? withoutIndent(line) : line[...]) == open.end {
                     heredocs.removeFirst()
@@ -555,7 +566,14 @@ public enum RubyScriptGrammarSniffer {
                 if startsDirective(line, "=end") { inBlockComment = false }
                 return ScannedLine(text: line, units: units, code: noCode, kind: .skipped)
             }
-            let code = codeMask(units)
+            // Ruby also stops an `eval` at this line.
+            if line == "__END__" {
+                ended = true
+                return ScannedLine(text: line, units: units, code: noCode, kind: .skipped)
+            }
+            let continuesLiteral = !openLiteral.isEmpty
+            let codeAcrossLines = codeMask(units, stack: &openLiteral)
+            let code = continuesLiteral ? codeMask(units) : codeAcrossLines
             let range = NSRange(line.startIndex..., in: line)
             var squiggly = false
             for match in heredocStart?.matches(in: line, range: range) ?? [] where code[match.range.location]
@@ -567,11 +585,12 @@ public enum RubyScriptGrammarSniffer {
                 let indented = !group(1).isEmpty
                 if ((indented ? lastIndentlessLine[end] : lastLine[end]) ?? -1) > number {
                     heredocs.append((end, indented, group(2) != "'"))
-                    squiggly = squiggly || group(1) == "~"
+                    squiggly = squiggly || (group(1) == "~" && codeAcrossLines[match.range.location])
                 }
             }
             return ScannedLine(
-                text: line, units: units, code: code, kind: .code, opensSquigglyHeredoc: squiggly)
+                text: line, units: units, code: code, kind: .code, codeAcrossLines: codeAcrossLines,
+                opensSquigglyHeredoc: squiggly)
         }
     }
 
