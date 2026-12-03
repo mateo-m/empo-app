@@ -122,6 +122,7 @@ class AppState {
         let start: GameStart
         do {
             start = try GameStart(game: game)
+            try session.openCore(start.core, binary: start.coreBinaryURL)
         } catch {
             shownError = ShownError(message: error.localizedDescription, gameDidNotStart: true)
             return

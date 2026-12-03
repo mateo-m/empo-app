@@ -31,6 +31,17 @@ protocol EngineSessionCoordinatorDelegate: AnyObject {
     func coordinatorGameEndedInBackground(_ session: BackgroundSession)
 }
 
+struct CoreOpenFailure: LocalizedError {
+    let coreName: String
+
+    var errorDescription: String? {
+        String(
+            localized:
+                "Empo can't load the \(coreName) that this game needs. Install Empo again without deleting it first. Deleting Empo also deletes your games and saves.",
+            comment: "The placeholder is a game core name, such as PSDK core for Ruby 3.0.")
+    }
+}
+
 @MainActor
 final class EngineSessionCoordinator {
     static let shared = EngineSessionCoordinator()
@@ -101,19 +112,20 @@ final class EngineSessionCoordinator {
     ///
     /// A game starts only after `killSession` ended the one before it
     /// (`AppState.killPausedGame`).
-    func openCore(_ core: any GameCore) {
-        runner = core.canKillSession ? .app : AppSettings.rubyGameRunnerThisLaunch
+    func openCore(_ core: any GameCore, binary: URL) throws(CoreOpenFailure) {
+        let runner: GameRunner = core.canKillSession ? .app : AppSettings.rubyGameRunnerThisLaunch
+        if runner == .app, let error = EmpoCoreOpen(binary.path) {
+            let reason = String(cString: error)
+            NSLog("[empo] %@", reason)
+            ErrorReports.coreDidNotOpen(core.framework, reason: reason)
+            throw CoreOpenFailure(coreName: core.displayName)
+        }
+        self.runner = runner
         EmpoCoreUseGameProcess(runner == .gameProcess)
         switch runner {
         case .gameProcess:
             GameProcessHost.start(framework: core.framework)
         case .app:
-            // AppState.selectGame refuses a game whose core this build
-            // does not carry, so a failed open is a broken bundle or a
-            // game that was not killed.
-            guard let binary = core.binaryURL, EmpoCoreOpen(binary.path) != 0 else {
-                fatalError("\(core.framework) cannot open. The log says why.")
-            }
             if let openedCore, openedCore.framework == core.framework { return }
         }
         openedCore = core
@@ -173,8 +185,8 @@ final class EngineSessionCoordinator {
         return (Self.crashMessage, crashTracker.consumeRecovery())
     }
 
+    /// Call `openCore` first: it sets the runner and the core that this calls.
     func configureEngine(_ input: GameSession.LaunchInput) {
-        openCore(input.core)
         GameSession.configureEngine(
             input,
             crashTracker: crashTracker,

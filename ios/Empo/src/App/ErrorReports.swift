@@ -106,6 +106,15 @@ enum ErrorReports {
             fingerprint: ["windows-function-missing", name], game: game, saveLoad: nil)
     }
 
+    /// The bundle path holds an ID that stays the same for each install.
+    static func coreDidNotOpen(_ framework: String, reason: String) {
+        let reason = reason.replacingOccurrences(of: Bundle.main.bundlePath, with: "Empo.app")
+        send(
+            "\(framework) did not open: \(reason)", level: .error,
+            fingerprint: ["core-did-not-open", framework],
+            game: nil, saveLoad: nil)
+    }
+
     /// The file name goes: a report holds file names only in the log that
     /// Debug logs adds, and the saves of all players group as one issue
     /// for each fault. A file name can hold ": ", and the fault cannot.
