@@ -87,11 +87,15 @@ public enum SnapshotDiff {
     ///
     /// The test is the entry set: a new hash, a path that arrived,
     /// or a path that left. A file whose mtime moved while its bytes
-    /// stayed the same earns nothing, because content decides.
+    /// stayed the same earns nothing, because content decides. An
+    /// empty folder that arrived or left also earns one, so a backup
+    /// from before the empty folders gets them on the next run.
     public static func earnsSnapshot(
-        entries: [SnapshotManifest.Entry], previous: SnapshotManifest?
+        entries: [SnapshotManifest.Entry], emptyDirectories: [String],
+        previous: SnapshotManifest?
     ) -> Bool {
-        guard let previous else { return !entries.isEmpty }
+        guard let previous else { return !entries.isEmpty || !emptyDirectories.isEmpty }
+        guard previous.emptyDirectories == emptyDirectories else { return true }
         var before: [String: SnapshotManifest.Entry] = [:]
         for entry in previous.entries {
             before[key(root: entry.root, path: entry.path)] = entry

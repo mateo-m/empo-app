@@ -53,6 +53,7 @@ public struct PackagePlan: Sendable {
         public var versionMarker: SnapshotManifest.VersionMarker
         public var sharedDataDirectory: String?
         public var rescuedSavesBuckets: [String]
+        public var emptyDirectories: [String]
         public var members: [BackupSetMember]
         public var source: MemberSource
 
@@ -65,6 +66,7 @@ public struct PackagePlan: Sendable {
             versionMarker: SnapshotManifest.VersionMarker,
             sharedDataDirectory: String? = nil,
             rescuedSavesBuckets: [String],
+            emptyDirectories: [String],
             members: [BackupSetMember],
             source: MemberSource
         ) {
@@ -76,6 +78,7 @@ public struct PackagePlan: Sendable {
             self.versionMarker = versionMarker
             self.sharedDataDirectory = sharedDataDirectory
             self.rescuedSavesBuckets = rescuedSavesBuckets
+            self.emptyDirectories = emptyDirectories
             self.members = members
             self.source = source
         }
@@ -132,7 +135,8 @@ public struct PackagePlan: Sendable {
                     title: planned.gameName,
                     versionMarker: planned.versionMarker,
                     sharedDataDirectory: planned.sharedDataDirectory,
-                    rescuedSavesBuckets: planned.rescuedSavesBuckets)
+                    rescuedSavesBuckets: planned.rescuedSavesBuckets,
+                    emptyDirectories: planned.emptyDirectories)
 
                 for member in planned.members {
                     try Task.checkCancellation()

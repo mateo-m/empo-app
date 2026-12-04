@@ -111,40 +111,59 @@ final class SnapshotDiffTests: XCTestCase {
         let previous = manifest([entry("save1.dat", hash: "aa")])
         let entries = [entry("save1.dat", at: stamp.addingTimeInterval(90), hash: "aa")]
 
-        XCTAssertFalse(SnapshotDiff.earnsSnapshot(entries: entries, previous: previous))
+        XCTAssertFalse(SnapshotDiff.earnsSnapshot(entries: entries, emptyDirectories: [], previous: previous))
     }
 
     func testANewHashEarnsASnapshot() {
         XCTAssertTrue(
             SnapshotDiff.earnsSnapshot(
                 entries: [entry("save1.dat", hash: "bb")],
-                previous: manifest([entry("save1.dat", hash: "aa")])))
+                emptyDirectories: [], previous: manifest([entry("save1.dat", hash: "aa")])))
     }
 
     func testAPathThatArrivedEarnsASnapshot() {
         XCTAssertTrue(
             SnapshotDiff.earnsSnapshot(
                 entries: [entry("save1.dat"), entry("save2.dat")],
-                previous: manifest([entry("save1.dat")])))
+                emptyDirectories: [], previous: manifest([entry("save1.dat")])))
     }
 
     func testAPathThatLeftEarnsASnapshot() {
         XCTAssertTrue(
             SnapshotDiff.earnsSnapshot(
                 entries: [entry("save1.dat")],
-                previous: manifest([entry("save1.dat"), entry("save2.dat")])))
+                emptyDirectories: [], previous: manifest([entry("save1.dat"), entry("save2.dat")])))
     }
 
     func testAPathThatStoppedBeingPartialEarnsASnapshot() {
         XCTAssertTrue(
             SnapshotDiff.earnsSnapshot(
                 entries: [entry("save1.dat", partial: false)],
-                previous: manifest([entry("save1.dat", partial: true)])))
+                emptyDirectories: [], previous: manifest([entry("save1.dat", partial: true)])))
     }
 
     func testTheFirstSnapshotOfANonEmptySetIsEarned() {
-        XCTAssertTrue(SnapshotDiff.earnsSnapshot(entries: [entry("save1.dat")], previous: nil))
-        XCTAssertFalse(SnapshotDiff.earnsSnapshot(entries: [], previous: nil))
+        XCTAssertTrue(
+            SnapshotDiff.earnsSnapshot(entries: [entry("save1.dat")], emptyDirectories: [], previous: nil))
+        XCTAssertFalse(SnapshotDiff.earnsSnapshot(entries: [], emptyDirectories: [], previous: nil))
+    }
+
+    func testAnEmptyFolderThatArrivedOrLeftEarnsASnapshot() {
+        let previous = manifest([entry("save1.dat")])
+        XCTAssertTrue(
+            SnapshotDiff.earnsSnapshot(
+                entries: [entry("save1.dat")], emptyDirectories: ["Game/Patch/Audio/BGM"],
+                previous: previous))
+
+        var withTheFolder = previous
+        withTheFolder.emptyDirectories = ["Game/Patch/Audio/BGM"]
+        XCTAssertTrue(
+            SnapshotDiff.earnsSnapshot(
+                entries: [entry("save1.dat")], emptyDirectories: [], previous: withTheFolder))
+        XCTAssertFalse(
+            SnapshotDiff.earnsSnapshot(
+                entries: [entry("save1.dat")], emptyDirectories: ["Game/Patch/Audio/BGM"],
+                previous: withTheFolder))
     }
 
     func testTwoRootsWithTheSamePathDoNotCollide() {

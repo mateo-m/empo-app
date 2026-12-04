@@ -50,17 +50,22 @@ public struct GameBackupSet: Equatable, Sendable {
     public var sharedDataDirectory: String?
     /// The Rescued Saves buckets that match this game, per 4.5.
     public var rescuedSavesBuckets: [String]
+    /// The container folders that hold no member, sorted. Only a
+    /// full-mode set has them.
+    public var emptyDirectories: [String]
 
     public init(
         mode: BackupMode,
         members: [BackupSetMember] = [],
         sharedDataDirectory: String? = nil,
-        rescuedSavesBuckets: [String] = []
+        rescuedSavesBuckets: [String] = [],
+        emptyDirectories: [String] = []
     ) {
         self.mode = mode
         self.members = members
         self.sharedDataDirectory = sharedDataDirectory
         self.rescuedSavesBuckets = rescuedSavesBuckets
+        self.emptyDirectories = emptyDirectories
     }
 
     public var totalSize: Int64 {

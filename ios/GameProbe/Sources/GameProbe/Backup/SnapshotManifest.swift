@@ -197,6 +197,10 @@ public struct SnapshotManifest: Codable, Equatable, Sendable {
     public var sharedDataDirectory: String?
     /// The `Rescued Saves` buckets that match this game, per 4.5.
     public var rescuedSavesBuckets: [String]
+    /// The container folders that hold no entry, relative to the
+    /// container. A game can need a folder that is empty, and an
+    /// entry is always a file.
+    public var emptyDirectories: [String]
     public var entries: [Entry]
 
     public init(
@@ -208,6 +212,7 @@ public struct SnapshotManifest: Codable, Equatable, Sendable {
         versionMarker: VersionMarker = VersionMarker(),
         sharedDataDirectory: String? = nil,
         rescuedSavesBuckets: [String] = [],
+        emptyDirectories: [String] = [],
         entries: [Entry] = []
     ) {
         self.formatVersion = formatVersion
@@ -218,7 +223,46 @@ public struct SnapshotManifest: Codable, Equatable, Sendable {
         self.versionMarker = versionMarker
         self.sharedDataDirectory = sharedDataDirectory
         self.rescuedSavesBuckets = rescuedSavesBuckets
+        self.emptyDirectories = emptyDirectories
         self.entries = entries
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case formatVersion, mode, containerFolderName, identityAlias, title, versionMarker
+        case sharedDataDirectory, rescuedSavesBuckets, emptyDirectories, entries
+    }
+
+    /// A manifest from before `emptyDirectories` has no such key, and
+    /// a release from before it ignores the key.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try values.decode(Int.self, forKey: .formatVersion)
+        mode = try values.decode(BackupMode.self, forKey: .mode)
+        containerFolderName = try values.decode(String.self, forKey: .containerFolderName)
+        identityAlias = try values.decodeIfPresent(String.self, forKey: .identityAlias)
+        title = try values.decodeIfPresent(String.self, forKey: .title)
+        versionMarker = try values.decode(VersionMarker.self, forKey: .versionMarker)
+        sharedDataDirectory = try values.decodeIfPresent(String.self, forKey: .sharedDataDirectory)
+        rescuedSavesBuckets = try values.decode([String].self, forKey: .rescuedSavesBuckets)
+        emptyDirectories =
+            try values.decodeIfPresent([String].self, forKey: .emptyDirectories) ?? []
+        entries = try values.decode([Entry].self, forKey: .entries)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(formatVersion, forKey: .formatVersion)
+        try values.encode(mode, forKey: .mode)
+        try values.encode(containerFolderName, forKey: .containerFolderName)
+        try values.encodeIfPresent(identityAlias, forKey: .identityAlias)
+        try values.encodeIfPresent(title, forKey: .title)
+        try values.encode(versionMarker, forKey: .versionMarker)
+        try values.encodeIfPresent(sharedDataDirectory, forKey: .sharedDataDirectory)
+        try values.encode(rescuedSavesBuckets, forKey: .rescuedSavesBuckets)
+        if !emptyDirectories.isEmpty {
+            try values.encode(emptyDirectories, forKey: .emptyDirectories)
+        }
+        try values.encode(entries, forKey: .entries)
     }
 
     /// The key of the game's folder under `games/`, per 5.2.

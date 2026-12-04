@@ -281,6 +281,34 @@ final class BackupSetResolverTests: XCTestCase {
         XCTAssertTrue(set.members.isEmpty)
     }
 
+    // MARK: - Empty folders
+
+    func testFullModeListsTheDeepestFoldersThatHoldNoMember() throws {
+        let fm = FileManager.default
+        let tree = fm.temporaryDirectory.appendingPathComponent(
+            "BackupSetResolverTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: tree) }
+        for folder in [
+            "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE", "Game/Data", "Game/Fonts/Old",
+            "Logs/2026", "Game/Links", "Game/Cache",
+        ] {
+            try fm.createDirectory(
+                at: tree.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        try Data("x".utf8).write(to: tree.appendingPathComponent("Game/Data/Map001.rxdata"))
+        try Data("x".utf8).write(to: tree.appendingPathComponent("Game/Cache/game.log"))
+        try fm.createSymbolicLink(
+            at: tree.appendingPathComponent("Game/Links/Data"),
+            withDestinationURL: tree.appendingPathComponent("Game/Data"))
+
+        let full = BackupSetResolver.resolve(GameBackupSetRequest(containerURL: tree, mode: .full))
+        XCTAssertEqual(
+            full.emptyDirectories, ["Game/Links", "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE"])
+
+        let slim = BackupSetResolver.resolve(GameBackupSetRequest(containerURL: tree, mode: .slim))
+        XCTAssertEqual(slim.emptyDirectories, [])
+    }
+
     // MARK: - The size of the set
 
     func testTheTotalSizeAddsEveryMember() {

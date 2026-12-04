@@ -2104,6 +2104,183 @@ final class SnapshotEngineTests: XCTestCase {
         XCTAssertEqual(try gameText("save1.dat"), "slot one of \(gameName)")
     }
 
+    // MARK: - Empty folders
+
+    private let emptyFolder = "Game/Patch/Audio/BGM"
+
+    private func isFolder(_ url: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        return fm.fileExists(atPath: url.path, isDirectory: &isDirectory) && isDirectory.boolValue
+    }
+
+    /// A full backup of the fixture game with one empty folder, and
+    /// the id of its snapshot.
+    private func backUpAGameWithAnEmptyFolder(on target: FakeBackupTarget) async throws -> String {
+        let root = try makeGameTree(gameName)
+        try fm.createDirectory(
+            at: root.appendingPathComponent(emptyFolder), withIntermediateDirectories: true)
+        let backup = try await makeEngine(target).run(
+            request(games: [game(gameName, isOneOff: true)]))
+        return try snapshotId(of: backup, stream: key(gameName))
+    }
+
+    private func restoreIntoANewDevice(
+        _ snapshotId: String, from target: FakeBackupTarget, scope: RestoreScope = .wholeGame
+    ) async throws -> (outcome: RestoreOutcome, container: URL) {
+        let newDevice = tempRoot.appendingPathComponent("new device/\(gameName)", isDirectory: true)
+        try fm.createDirectory(at: newDevice, withIntermediateDirectories: true)
+        let outcome = await RestoreEngine(
+            provider: target, store: try BackupStateStore(url: nil), localRoot: localRoot
+        ).run(
+            RestoreRequest(
+                targetId: targetId,
+                root: "",
+                namespaceId: namespaceId,
+                stream: BackupStream(key: key(gameName)),
+                snapshotId: snapshotId,
+                choice: .restore(scope),
+                destination: MemberSource(container: newDevice),
+                freeSpaceBytes: .max))
+        return (outcome, newDevice)
+    }
+
+    /// A game that changes into an empty folder at start, such as the
+    /// `Dir.chdir("Patch/Audio/BGM/")` of Hydro Bliss, fails when a
+    /// restore leaves that folder out.
+    func testARestoreOnANewDeviceKeepsTheEmptyFoldersOfTheGame() async throws {
+        let target = makeTarget()
+        let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
+
+        let restore = try await restoreIntoANewDevice(snapshotId, from: target)
+
+        guard case .finished = restore.outcome else {
+            return XCTFail("the restore did not finish: \(restore.outcome)")
+        }
+        XCTAssertTrue(isFolder(restore.container.appendingPathComponent(emptyFolder)))
+    }
+
+    func testASavesOnlyRestoreMakesNoEmptyFolder() async throws {
+        let target = makeTarget()
+        let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
+
+        let restore = try await restoreIntoANewDevice(
+            snapshotId, from: target, scope: .savesAndSettings)
+
+        guard case .finished = restore.outcome else {
+            return XCTFail("the restore did not finish: \(restore.outcome)")
+        }
+        XCTAssertFalse(fm.fileExists(atPath: restore.container.appendingPathComponent("Game/Patch").path))
+    }
+
+    func testAFileAtTheNameOfAnEmptyFolderMovesAside() async throws {
+        let target = makeTarget()
+        let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
+        let folder = container(gameName).appendingPathComponent(emptyFolder)
+        try fm.removeItem(at: folder)
+        try write("not a folder", to: folder)
+
+        let outcome = await RestoreEngine(
+            provider: target, store: try BackupStateStore(url: nil), localRoot: localRoot
+        ).run(
+            RestoreRequest(
+                targetId: targetId,
+                root: "",
+                namespaceId: namespaceId,
+                stream: BackupStream(key: key(gameName)),
+                snapshotId: snapshotId,
+                choice: .restore(.wholeGame),
+                destination: MemberSource(container: container(gameName)),
+                localFiles: try localFiles(of: gameName),
+                freeSpaceBytes: .max))
+
+        guard case .finished(let result) = outcome else {
+            return XCTFail("the restore did not finish: \(outcome)")
+        }
+        XCTAssertTrue(isFolder(folder))
+        XCTAssertEqual(result.displacedFileCount, 1)
+        let parent = folder.deletingLastPathComponent()
+        let copies = try fm.contentsOfDirectory(atPath: parent.path)
+            .filter { $0 != folder.lastPathComponent }
+        XCTAssertEqual(copies.count, 1)
+        let copy = try XCTUnwrap(copies.first)
+        XCTAssertEqual(
+            try String(contentsOf: parent.appendingPathComponent(copy), encoding: .utf8),
+            "not a folder")
+    }
+
+    func testAReplaceKeepsTheEmptyFoldersOfTheGame() async throws {
+        let target = makeTarget()
+        let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
+
+        let outcome = try await replace(with: snapshotId, on: target)
+
+        guard case .finished = outcome else { return XCTFail("the replace did not finish: \(outcome)") }
+        XCTAssertTrue(isFolder(container(gameName).appendingPathComponent(emptyFolder)))
+    }
+
+    func testARestoreRefusesAnEmptyFolderPathThatLeavesTheGame() async throws {
+        for path in ["../Escaped", "/tmp/Escaped", "Game/../../Escaped", ""] {
+            targetDirectory = tempRoot.appendingPathComponent("target \(path.count)", isDirectory: true)
+            let target = makeTarget()
+            let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
+            let manifestPath = paths.manifestPath(
+                stream: BackupStream(key: key(gameName)), snapshotId: snapshotId)
+            var manifest = try SnapshotManifest.decode(
+                compressed: try XCTUnwrap(target.contents(atPath: manifestPath)))
+            manifest.emptyDirectories.append(path)
+            try target.seed(path: manifestPath, contents: try manifest.compressedData())
+
+            let restore = try await restoreIntoANewDevice(snapshotId, from: target)
+
+            guard case .failed = restore.outcome else {
+                return XCTFail("the restore took \(path): \(restore.outcome)")
+            }
+            XCTAssertFalse(
+                fm.fileExists(atPath: restore.container.appendingPathComponent(emptyFolder).path))
+            XCTAssertFalse(
+                fm.fileExists(
+                    atPath: restore.container.deletingLastPathComponent()
+                        .appendingPathComponent("Escaped").path))
+        }
+    }
+
+    func testABackupFromBeforeTheEmptyFoldersGetsThemOnTheNextRun() async throws {
+        let target = makeTarget()
+        let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
+        let manifestPath = paths.manifestPath(
+            stream: BackupStream(key: key(gameName)), snapshotId: snapshotId)
+        var old = try SnapshotManifest.decode(
+            compressed: try XCTUnwrap(target.contents(atPath: manifestPath)))
+        old.emptyDirectories = []
+        try target.seed(path: manifestPath, contents: try old.compressedData())
+        let store = try BackupStateStore(url: nil)
+        try store.recordUploadedManifest(
+            old, snapshotId: snapshotId, targetId: targetId, uploadedAt: clock.now)
+        let engine = SnapshotEngine(
+            provider: target, store: store, localRoot: localRoot, clock: FakeBackupClock(),
+            now: { [clock] in clock!.now })
+
+        clock.advance(3_600)
+        var fullMode = game(gameName)
+        fullMode.set.mode = .full
+        let next = await engine.run(request(games: [fullMode]))
+
+        let manifest = try manifestOfTheLastSnapshot(of: next, on: target)
+        XCTAssertEqual(manifest.emptyDirectories, [emptyFolder])
+        XCTAssertEqual(next.stream(key(gameName))?.uploadedBlobCount, 0)
+    }
+
+    func testAManifestWithNoEmptyFolderKeepsItsBytesAndAnOldOneReads() throws {
+        let manifest = SnapshotManifest(mode: .full, containerFolderName: gameName)
+        let json = try XCTUnwrap(String(data: try manifest.jsonData(), encoding: .utf8))
+        XCTAssertFalse(json.contains("emptyDirectories"))
+        XCTAssertEqual(try SnapshotManifest.decode(json: Data(json.utf8)), manifest)
+
+        var withAFolder = manifest
+        withAFolder.emptyDirectories = [emptyFolder]
+        XCTAssertEqual(try SnapshotManifest.decode(json: try withAFolder.jsonData()), withAFolder)
+    }
+
     private func gameText(_ path: String, in tree: String = "Game") throws -> String {
         try String(
             contentsOf: container(gameName).appendingPathComponent("\(tree)/\(path)"),

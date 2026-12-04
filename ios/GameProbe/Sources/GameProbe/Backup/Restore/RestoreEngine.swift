@@ -77,6 +77,7 @@ public actor RestoreEngine {
         // leaves its root, or names the root itself, would write
         // outside the game.
         guard manifest.entries.allSatisfy({ RelativePath.staysUnderItsRoot($0.path) }),
+            manifest.emptyDirectories.allSatisfy(RelativePath.staysUnderItsRoot),
             manifest.sharedDataDirectory.map(ExternalMembers.staysInSharedData) ?? true
         else {
             return .failed(RestoreNotices.unreadableLine)
@@ -200,6 +201,16 @@ public actor RestoreEngine {
             if case .writeAfterDisplacing = step.action { result.displacedFileCount += 1 }
         }
 
+        if request.choice.scope == .wholeGame {
+            for path in manifest.emptyDirectories {
+                do {
+                    if try makeEmptyDirectory(path, request: request) { result.displacedFileCount += 1 }
+                } catch {
+                    return .stopped(Task.isCancelled ? .gameLaunched : .targetFailed, result)
+                }
+            }
+        }
+
         // The mark goes down before the cleanup and before the record
         // clears, so a stop after the last file never asks to resume.
         try? fm.createDirectory(at: layout.restore, withIntermediateDirectories: true)
@@ -255,6 +266,21 @@ public actor RestoreEngine {
             )
             .write(to: destination, options: .atomic)
         }
+    }
+
+    /// A file at the folder's name moves aside first, per 11.1. The
+    /// answer is whether one did.
+    private func makeEmptyDirectory(_ path: String, request: RestoreRequest) throws -> Bool {
+        guard let destination = request.destination.url(root: .container, path: path) else {
+            throw RestoreStopReason.targetFailed
+        }
+        let type = (try? fm.attributesOfItem(atPath: destination.path))?[.type] as? FileAttributeType
+        let displaces = type != nil && type != .typeDirectory
+        if displaces {
+            try fm.moveItem(at: destination, to: displacedURL(of: destination))
+        }
+        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        return displaces
     }
 
     /// Downloads one blob into `restore/<hash>`, or takes the one

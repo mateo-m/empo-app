@@ -85,7 +85,8 @@ public enum BackupSetResolver {
     public static func resolve(
         _ request: GameBackupSetRequest, fm: FileManager = .default
     ) -> GameBackupSet {
-        var members = containerMembers(request, fm: fm)
+        let container = containerMembers(request, fm: fm)
+        var members = container
 
         if let shared = request.sharedDataDirectory {
             members += files(under: shared, fm: fm).map {
@@ -114,7 +115,9 @@ public enum BackupSetResolver {
             mode: request.mode,
             members: sorted(members),
             sharedDataDirectory: recordedSharedPath(request),
-            rescuedSavesBuckets: request.rescuedSavesBuckets.keys.sorted())
+            rescuedSavesBuckets: request.rescuedSavesBuckets.keys.sorted(),
+            emptyDirectories: request.mode == .full
+                ? emptyDirectories(under: request.containerURL, members: container, fm: fm) : [])
     }
 
     /// The stream that belongs to no game, per 5.3.
@@ -299,6 +302,41 @@ public enum BackupSetResolver {
             out.append(WalkedFile(path: relative, size: stamp.size, modifiedAt: stamp.modifiedAt))
         }
         return out.sorted { $0.path < $1.path }
+    }
+
+    /// The folders under the container that hold no member and no
+    /// other folder of this list, so that a restore can make them.
+    /// A folder the rules of 3.2 leave out stays out.
+    private static func emptyDirectories(
+        under root: URL, members: [BackupSetMember], fm: FileManager
+    ) -> [String] {
+        guard
+            let enumerator = fm.enumerator(
+                at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                options: [])
+        else { return [] }
+
+        let base = root.standardizedFileURL.path
+        var directories: [String] = []
+        while let next = enumerator.nextObject() {
+            guard let url = next as? URL,
+                let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                values.isDirectory == true, values.isSymbolicLink != true,
+                let relative = relativePath(of: url, underBase: base),
+                !BackupSetRules.isAlwaysOut(containerRelativePath: relative)
+            else { continue }
+            directories.append(relative)
+        }
+
+        var holdsSomething: Set<String> = []
+        for path in members.map(\.path) + directories {
+            var parent = Substring(path)
+            while let slash = parent.lastIndex(of: "/") {
+                parent = parent[..<slash]
+                guard holdsSomething.insert(String(parent)).inserted else { break }
+            }
+        }
+        return directories.filter { !holdsSomething.contains($0) }.sorted()
     }
 
     /// The size and the modified time of a regular file, or `nil`

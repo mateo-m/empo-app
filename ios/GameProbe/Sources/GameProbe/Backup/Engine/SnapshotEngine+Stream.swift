@@ -157,7 +157,9 @@ extension SnapshotEngine {
 
         if plan.changed.isEmpty,
             !input.isOneOff,
-            !SnapshotDiff.earnsSnapshot(entries: plan.reused, previous: previous)
+            !SnapshotDiff.earnsSnapshot(
+                entries: plan.reused, emptyDirectories: input.header.emptyDirectories,
+                previous: previous)
         {
             closeWithNoChange(
                 context, stream: stream, previous: previous, header: input.header,
@@ -305,7 +307,11 @@ extension SnapshotEngine {
         // size and mtime, so a file whose bytes never moved can
         // still reach the hash. The entry set is the test, and a run
         // that matches the last one writes no snapshot.
-        guard run.isOneOff || SnapshotDiff.earnsSnapshot(entries: run.entries, previous: run.previous)
+        guard
+            run.isOneOff
+                || SnapshotDiff.earnsSnapshot(
+                    entries: run.entries, emptyDirectories: run.header.emptyDirectories,
+                    previous: run.previous)
         else {
             closeWithNoChange(
                 context, stream: run.stream, previous: run.previous, header: run.header,
