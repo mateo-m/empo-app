@@ -290,20 +290,23 @@ final class BackupSetResolverTests: XCTestCase {
         defer { try? fm.removeItem(at: tree) }
         for folder in [
             "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE", "Game/Data", "Game/Fonts/Old",
-            "Logs/2026", "Game/Links", "Game/Cache",
+            "Logs/2026", "Game/Links", "Game/Cache", "Game/Moved",
         ] {
             try fm.createDirectory(
                 at: tree.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
         try Data("x".utf8).write(to: tree.appendingPathComponent("Game/Data/Map001.rxdata"))
         try Data("x".utf8).write(to: tree.appendingPathComponent("Game/Cache/game.log"))
+        try Data("x".utf8).write(
+            to: tree.appendingPathComponent("Game/Moved/save1.dat.empo-displaced.bak"))
         try fm.createSymbolicLink(
             at: tree.appendingPathComponent("Game/Links/Data"),
             withDestinationURL: tree.appendingPathComponent("Game/Data"))
 
         let full = BackupSetResolver.resolve(GameBackupSetRequest(containerURL: tree, mode: .full))
         XCTAssertEqual(
-            full.emptyDirectories, ["Game/Links", "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE"])
+            full.emptyDirectories,
+            ["Game/Links", "Game/Moved", "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE"])
 
         let slim = BackupSetResolver.resolve(GameBackupSetRequest(containerURL: tree, mode: .slim))
         XCTAssertEqual(slim.emptyDirectories, [])

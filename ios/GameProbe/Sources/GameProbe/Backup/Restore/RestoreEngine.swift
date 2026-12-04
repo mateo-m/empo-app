@@ -78,6 +78,7 @@ public actor RestoreEngine {
         // outside the game.
         guard manifest.entries.allSatisfy({ RelativePath.staysUnderItsRoot($0.path) }),
             manifest.emptyDirectories.allSatisfy(RelativePath.staysUnderItsRoot),
+            Self.emptyDirectoriesSpareTheFiles(manifest),
             manifest.sharedDataDirectory.map(ExternalMembers.staysInSharedData) ?? true
         else {
             return .failed(RestoreNotices.unreadableLine)
@@ -190,7 +191,7 @@ public actor RestoreEngine {
                 continue
             }
             do {
-                try write(step, request: request)
+                if try write(step, request: request) { result.displacedFileCount += 1 }
             } catch let stop as RestoreStopReason {
                 return .stopped(stop, result)
             } catch {
@@ -203,6 +204,7 @@ public actor RestoreEngine {
 
         if request.choice.scope == .wholeGame {
             for path in manifest.emptyDirectories {
+                guard !Task.isCancelled else { return .stopped(.gameLaunched, result) }
                 do {
                     if try makeEmptyDirectory(path, request: request) { result.displacedFileCount += 1 }
                 } catch {
@@ -237,8 +239,9 @@ public actor RestoreEngine {
     }
 
     /// The local file moves aside first, and the restored file takes
-    /// the real name, per 11.1.
-    private func write(_ step: RestoreStep, request: RestoreRequest) throws {
+    /// the real name, per 11.1. The answer is whether a file in the
+    /// way of a parent folder moved aside.
+    private func write(_ step: RestoreStep, request: RestoreRequest) throws -> Bool {
         let entry = step.entry
         let staged = BackupRootLayout(root: localRoot).restoreBlob(hash: entry.hash)
         guard let destination = request.destination.url(of: entry) else {
@@ -247,8 +250,7 @@ public actor RestoreEngine {
         if (try? fm.attributesOfItem(atPath: destination.path)) != nil {
             try fm.moveItem(at: destination, to: displacedURL(of: destination))
         }
-        try fm.createDirectory(
-            at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let displacedParent = try makeFolder(at: destination.deletingLastPathComponent())
 
         switch entry.compression {
         case .stored:
@@ -266,21 +268,41 @@ public actor RestoreEngine {
             )
             .write(to: destination, options: .atomic)
         }
+        return displacedParent
     }
 
-    /// A file at the folder's name moves aside first, per 11.1. The
-    /// answer is whether one did.
     private func makeEmptyDirectory(_ path: String, request: RestoreRequest) throws -> Bool {
         guard let destination = request.destination.url(root: .container, path: path) else {
             throw RestoreStopReason.targetFailed
         }
-        let type = (try? fm.attributesOfItem(atPath: destination.path))?[.type] as? FileAttributeType
-        let displaces = type != nil && type != .typeDirectory
-        if displaces {
-            try fm.moveItem(at: destination, to: displacedURL(of: destination))
+        return try makeFolder(at: destination)
+    }
+
+    /// A file at the folder's name, or at the name of one of its
+    /// parents, moves aside first, per 11.1. The answer is whether
+    /// one did. `url(root:path:)` refuses links, so the walk up
+    /// meets only real files and folders.
+    private func makeFolder(at folder: URL) throws -> Bool {
+        var nearest = folder
+        var isFolder: ObjCBool = false
+        while !fm.fileExists(atPath: nearest.path, isDirectory: &isFolder) {
+            nearest.deleteLastPathComponent()
         }
-        try fm.createDirectory(at: destination, withIntermediateDirectories: true)
+        let displaces = !isFolder.boolValue
+        if displaces {
+            try fm.moveItem(at: nearest, to: displacedURL(of: nearest))
+        }
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         return displaces
+    }
+
+    /// A folder at the name of a file of the backup, or under it,
+    /// would move the restored file aside.
+    private static func emptyDirectoriesSpareTheFiles(_ manifest: SnapshotManifest) -> Bool {
+        let files = Set(manifest.entries.filter { $0.root == .container }.map(\.path))
+        return manifest.emptyDirectories.allSatisfy {
+            files.isDisjoint(with: RelativePath.parentFolders(of: [$0]).union([$0]))
+        }
     }
 
     /// Downloads one blob into `restore/<hash>`, or takes the one

@@ -85,7 +85,8 @@ public enum BackupSetResolver {
     public static func resolve(
         _ request: GameBackupSetRequest, fm: FileManager = .default
     ) -> GameBackupSet {
-        let container = containerMembers(request, fm: fm)
+        let tree = walk(under: request.containerURL, fm: fm)
+        let container = containerMembers(request, files: tree.files, fm: fm)
         var members = container
 
         if let shared = request.sharedDataDirectory {
@@ -117,7 +118,7 @@ public enum BackupSetResolver {
             sharedDataDirectory: recordedSharedPath(request),
             rescuedSavesBuckets: request.rescuedSavesBuckets.keys.sorted(),
             emptyDirectories: request.mode == .full
-                ? emptyDirectories(under: request.containerURL, members: container, fm: fm) : [])
+                ? emptyDirectories(tree.directories, members: container) : [])
     }
 
     /// The stream that belongs to no game, per 5.3.
@@ -176,11 +177,11 @@ public enum BackupSetResolver {
     // MARK: - The container
 
     private static func containerMembers(
-        _ request: GameBackupSetRequest, fm: FileManager = .default
+        _ request: GameBackupSetRequest, files: [WalkedFile], fm: FileManager
     ) -> [BackupSetMember] {
         let classifierPaths = classifierMatches(containerURL: request.containerURL, fm: fm)
 
-        return files(under: request.containerURL, fm: fm).compactMap { file in
+        return files.compactMap { file in
             guard !BackupSetRules.isAlwaysOut(containerRelativePath: file.path) else {
                 return nil
             }
@@ -283,60 +284,53 @@ public enum BackupSetResolver {
     /// a file in the set under a path a restore cannot rebuild, and
     /// a link inside the tree would upload its target twice.
     public static func files(under root: URL, fm: FileManager = .default) -> [WalkedFile] {
+        walk(under: root, fm: fm).files
+    }
+
+    private struct WalkedTree {
+        var files: [WalkedFile] = []
+        var directories: [String] = []
+    }
+
+    private static func walk(under root: URL, fm: FileManager) -> WalkedTree {
         guard
             let enumerator = fm.enumerator(
                 at: root,
                 includingPropertiesForKeys: [
-                    .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey,
+                    .isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey,
                     .contentModificationDateKey,
                 ],
                 options: [])
-        else { return [] }
+        else { return WalkedTree() }
 
         let base = root.standardizedFileURL.path
-        var out: [WalkedFile] = []
-        while let next = enumerator.nextObject() {
-            guard let url = next as? URL else { continue }
-            guard let stamp = stamp(of: url, fm: fm) else { continue }
-            guard let relative = relativePath(of: url, underBase: base) else { continue }
-            out.append(WalkedFile(path: relative, size: stamp.size, modifiedAt: stamp.modifiedAt))
-        }
-        return out.sorted { $0.path < $1.path }
-    }
-
-    /// The folders under the container that hold no member and no
-    /// other folder of this list, so that a restore can make them.
-    /// A folder the rules of 3.2 leave out stays out.
-    private static func emptyDirectories(
-        under root: URL, members: [BackupSetMember], fm: FileManager
-    ) -> [String] {
-        guard
-            let enumerator = fm.enumerator(
-                at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                options: [])
-        else { return [] }
-
-        let base = root.standardizedFileURL.path
-        var directories: [String] = []
+        var tree = WalkedTree()
         while let next = enumerator.nextObject() {
             guard let url = next as? URL,
-                let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                values.isDirectory == true, values.isSymbolicLink != true,
-                let relative = relativePath(of: url, underBase: base),
-                !BackupSetRules.isAlwaysOut(containerRelativePath: relative)
+                let relative = relativePath(of: url, underBase: base)
             else { continue }
-            directories.append(relative)
-        }
-
-        var holdsSomething: Set<String> = []
-        for path in members.map(\.path) + directories {
-            var parent = Substring(path)
-            while let slash = parent.lastIndex(of: "/") {
-                parent = parent[..<slash]
-                guard holdsSomething.insert(String(parent)).inserted else { break }
+            if let stamp = stamp(of: url, fm: fm) {
+                tree.files.append(
+                    WalkedFile(path: relative, size: stamp.size, modifiedAt: stamp.modifiedAt))
+            } else if let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                values.isDirectory == true, values.isSymbolicLink != true
+            {
+                tree.directories.append(relative)
             }
         }
-        return directories.filter { !holdsSomething.contains($0) }.sorted()
+        tree.files.sort { $0.path < $1.path }
+        return tree
+    }
+
+    /// The folders that hold no member and no other folder of this
+    /// list, so that a restore can make them. A folder the rules of
+    /// 3.2 leave out stays out.
+    private static func emptyDirectories(
+        _ directories: [String], members: [BackupSetMember]
+    ) -> [String] {
+        let kept = directories.filter { !BackupSetRules.isAlwaysOut(containerRelativePath: $0) }
+        let holdsSomething = RelativePath.parentFolders(of: members.map(\.path) + kept)
+        return kept.filter { !holdsSomething.contains($0) }.sorted()
     }
 
     /// The size and the modified time of a regular file, or `nil`
