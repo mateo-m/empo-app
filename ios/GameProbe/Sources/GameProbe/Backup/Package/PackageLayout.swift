@@ -27,8 +27,7 @@ public enum PackageLayout {
     ) -> String? {
         switch entry.root {
         case .container:
-            guard !manifest.containerFolderName.isEmpty else { return nil }
-            return gamesPrefix + manifest.containerFolderName + "/" + entry.path
+            return zipPath(ofContainerPath: entry.path, in: manifest)
         case .sharedData:
             return sharedPrefix(manifest.sharedDataDirectory) + entry.path
         case .rescuedSaves:
@@ -36,6 +35,13 @@ public enum PackageLayout {
         case .preferences:
             return preferencesZipPath(entry.path)
         }
+    }
+
+    public static func zipPath(
+        ofContainerPath path: String, in manifest: SnapshotManifest
+    ) -> String? {
+        guard !manifest.containerFolderName.isEmpty else { return nil }
+        return gamesPrefix + manifest.containerFolderName + "/" + path
     }
 
     /// The header records the shared directory relative to

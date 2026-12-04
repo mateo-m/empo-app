@@ -60,7 +60,9 @@ final class PackageTests: XCTestCase {
 
     /// Builds one Quest package from `members`, which the test wrote
     /// under `Games/Quest/`, and answers where the ZIP is.
-    private func build(members: [BackupSetMember]) throws -> URL {
+    private func build(
+        members: [BackupSetMember], emptyDirectories: [String] = []
+    ) throws -> URL {
         let plan = PackagePlan(
             gameName: "Quest",
             streams: [
@@ -71,6 +73,7 @@ final class PackageTests: XCTestCase {
                     containerFolderName: "Quest",
                     versionMarker: .init(),
                     rescuedSavesBuckets: [],
+                    emptyDirectories: emptyDirectories,
                     members: members,
                     source: MemberSource(
                         container: root.appendingPathComponent("Games/Quest", isDirectory: true)))
@@ -499,6 +502,77 @@ final class PackageTests: XCTestCase {
         await source.close()
     }
 
+    func testTheImportMakesTheEmptyFoldersOfTheGame() async throws {
+        let bytes = Data(repeating: 7, count: 64)
+        _ = try file("Games/Quest/Game/Game.ini", bytes: bytes)
+        let url = try build(
+            members: [
+                BackupSetMember(
+                    root: .container, path: "Game/Game.ini", size: Int64(bytes.count),
+                    modifiedAt: stamp)
+            ],
+            emptyDirectories: ["Game/Patch/Audio/BGM"])
+        let source = try PackageSource(zip: url, packageId: "p1")
+        let stream = try XCTUnwrap(source.manifest.streams.first)
+        let container = root.appendingPathComponent("Restored/Quest", isDirectory: true)
+
+        let outcome = await RestoreEngine(
+            provider: source,
+            store: try BackupStateStore(url: nil),
+            localRoot: root.appendingPathComponent("local", isDirectory: true)
+        ).run(
+            RestoreRequest(
+                targetId: PackageSource.targetId(packageId: "p1"),
+                root: "",
+                namespaceId: "p1",
+                stream: BackupStream(key: stream.key),
+                snapshotId: PackageSource.snapshotId(
+                    streamKey: stream.key, exportedAt: source.manifest.exportedAt),
+                choice: .restore(.wholeGame),
+                destination: MemberSource(container: container),
+                freeSpaceBytes: .max))
+
+        guard case .finished = outcome else { return XCTFail("the import did not finish: \(outcome)") }
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(
+            fm.fileExists(
+                atPath: container.appendingPathComponent("Game/Patch/Audio/BGM").path,
+                isDirectory: &isDirectory))
+        XCTAssertTrue(isDirectory.boolValue)
+        await source.close()
+    }
+
+    func testAnUnrelatedZipToolMakesTheEmptyFoldersOfTheGame() throws {
+        let bytes = Data(repeating: 7, count: 64)
+        _ = try file("Games/Quest/Game/Game.ini", bytes: bytes)
+        let url = try build(
+            members: [
+                BackupSetMember(
+                    root: .container, path: "Game/Game.ini", size: Int64(bytes.count),
+                    modifiedAt: stamp)
+            ],
+            emptyDirectories: ["Game/Patch/Audio/BGM"])
+
+        let unzip = URL(fileURLWithPath: "/usr/bin/unzip")
+        guard fm.isExecutableFile(atPath: unzip.path) else {
+            try skipOrFail("this host has no unzip")
+        }
+        let out = root.appendingPathComponent("out", isDirectory: true)
+        let process = Process()
+        process.executableURL = unzip
+        process.arguments = ["-q", "-o", url.path, "-d", out.path]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(
+            fm.fileExists(
+                atPath: out.appendingPathComponent("Documents/Games/Quest/Game/Patch/Audio/BGM").path,
+                isDirectory: &isDirectory))
+        XCTAssertTrue(isDirectory.boolValue)
+    }
+
     func testADamagedFileStopsTheImportBeforeItWritesAnyFile() async throws {
         let first = Data((0..<4_096).map { _ in UInt8.random(in: 0...255) })
         let second = Data((0..<4_096).map { _ in UInt8.random(in: 0...255) })
@@ -589,6 +663,7 @@ final class PackageTests: XCTestCase {
                 versionMarker: .init(),
                 sharedDataDirectory: "Data/Kadokawa/Saga",
                 rescuedSavesBuckets: [],
+                emptyDirectories: [],
                 members: [
                     BackupSetMember(
                         root: .sharedData, path: "Save01.rvdata2", size: 512, modifiedAt: stamp)

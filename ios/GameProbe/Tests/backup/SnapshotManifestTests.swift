@@ -9,6 +9,17 @@ final class SnapshotManifestTests: XCTestCase {
 
     // MARK: - Round trip
 
+    func testAManifestWithNoEmptyFolderKeepsItsBytesAndAnOldOneReads() throws {
+        let manifest = SnapshotManifest(mode: .full, containerFolderName: containerName)
+        let json = try XCTUnwrap(String(data: try manifest.jsonData(), encoding: .utf8))
+        XCTAssertFalse(json.contains("emptyDirectories"))
+        XCTAssertEqual(try SnapshotManifest.decode(json: Data(json.utf8)), manifest)
+
+        var withAFolder = manifest
+        withAFolder.emptyDirectories = ["Game/Patch/Audio/BGM"]
+        XCTAssertEqual(try SnapshotManifest.decode(json: try withAFolder.jsonData()), withAFolder)
+    }
+
     func testTheFixtureManifestReadsWithExactFieldValues() throws {
         let manifest = try SnapshotManifest.decode(
             json: BackupFixtures.data("manifest-v1.json"))

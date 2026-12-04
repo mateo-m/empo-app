@@ -54,6 +54,7 @@ enum PackageExport {
             versionMarker: GameIdentities.versionMarker(for: container),
             sharedDataDirectory: set.sharedDataDirectory,
             rescuedSavesBuckets: set.rescuedSavesBuckets,
+            emptyDirectories: set.emptyDirectories,
             members: set.members,
             source: MemberSource(game: request))
     }
@@ -73,6 +74,7 @@ enum PackageExport {
             containerFolderName: "",
             versionMarker: SnapshotManifest.VersionMarker(),
             rescuedSavesBuckets: set.rescuedSavesBuckets,
+            emptyDirectories: set.emptyDirectories,
             members: set.members,
             source: MemberSource(library: request))
     }
