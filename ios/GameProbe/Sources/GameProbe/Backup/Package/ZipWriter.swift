@@ -101,6 +101,10 @@ public final class ZipWriter {
         }
     }
 
+    public func addFolder(at path: String, modifiedAt: Date) throws(ZipFailure) {
+        _ = try add(path: path + "/", size: 0, modifiedAt: modifiedAt) { _ in }
+    }
+
     /// The one path every entry takes. `source` pushes the bytes in
     /// whatever chunks it has.
     private func add(
@@ -160,6 +164,7 @@ public final class ZipWriter {
     /// platform with no streaming compressor stores what it cannot
     /// hold in memory.
     private static func deflates(path: String, size: Int64) -> Bool {
+        if path.hasSuffix("/") { return false }
         if !RawDeflate.compressesAStream && size > Int64(RawDeflate.bufferLimit) { return false }
         let name = path.lowercased()
         for suffix in storedSuffixes where name.hasSuffix(suffix) { return false }

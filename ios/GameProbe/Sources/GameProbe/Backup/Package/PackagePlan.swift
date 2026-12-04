@@ -166,6 +166,14 @@ public struct PackagePlan: Sendable {
                     onProgress(progress)
                 }
 
+                for folder in planned.emptyDirectories {
+                    guard let path = PackageLayout.zipPath(ofContainerPath: folder, in: manifest)
+                    else {
+                        throw ZipFailure.cannotRead(folder)
+                    }
+                    try writer.addFolder(at: path, modifiedAt: date)
+                }
+
                 manifest.entries = entries
                 written.append(
                     PackageStream(

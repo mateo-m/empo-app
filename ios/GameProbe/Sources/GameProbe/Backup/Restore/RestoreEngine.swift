@@ -78,7 +78,7 @@ public actor RestoreEngine {
         // outside the game.
         guard manifest.entries.allSatisfy({ RelativePath.staysUnderItsRoot($0.path) }),
             manifest.emptyDirectories.allSatisfy(RelativePath.staysUnderItsRoot),
-            Self.emptyDirectoriesSpareTheFiles(manifest),
+            Self.noPathRunsThroughAFile(manifest),
             manifest.sharedDataDirectory.map(ExternalMembers.staysInSharedData) ?? true
         else {
             return .failed(RestoreNotices.unreadableLine)
@@ -296,12 +296,14 @@ public actor RestoreEngine {
         return displaces
     }
 
-    /// A folder at the name of a file of the backup, or under it,
-    /// would move the restored file aside.
-    private static func emptyDirectoriesSpareTheFiles(_ manifest: SnapshotManifest) -> Bool {
-        let files = Set(manifest.entries.filter { $0.root == .container }.map(\.path))
-        return manifest.emptyDirectories.allSatisfy {
-            files.isDisjoint(with: RelativePath.parentFolders(of: [$0]).union([$0]))
+    /// A file or a folder of the backup at the name of a file of the
+    /// backup, or under it, would move the restored file aside.
+    private static func noPathRunsThroughAFile(_ manifest: SnapshotManifest) -> Bool {
+        Dictionary(grouping: manifest.entries, by: \.root).allSatisfy { root, entries in
+            let files = Set(entries.map(\.path))
+            let folders = root == .container ? manifest.emptyDirectories : []
+            return files.isDisjoint(with: folders)
+                && files.isDisjoint(with: RelativePath.parentFolders(of: files.union(folders)))
         }
     }
 

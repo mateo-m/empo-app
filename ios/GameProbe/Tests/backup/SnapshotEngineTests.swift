@@ -2239,22 +2239,34 @@ final class SnapshotEngineTests: XCTestCase {
         XCTAssertEqual(copies.count, 1)
     }
 
-    func testARestoreRefusesAnEmptyFolderAtOrUnderABackedUpFile() async throws {
-        for path in ["Game/save1.dat", "Game/save1.dat/Inside"] {
-            targetDirectory = tempRoot.appendingPathComponent("target \(path.count)", isDirectory: true)
+    func testARestoreRefusesAPathAtOrUnderABackedUpFile() async throws {
+        let damages: [(name: String, apply: (inout SnapshotManifest) throws -> Void)] = [
+            ("an empty folder at the file", { $0.emptyDirectories.append("Game/save1.dat") }),
+            ("an empty folder under the file", { $0.emptyDirectories.append("Game/save1.dat/Inside") }),
+            (
+                "a file under the file",
+                { manifest in
+                    var inside = try XCTUnwrap(manifest.entries.first { $0.path == "Game/save1.dat" })
+                    inside.path = "Game/save1.dat/Inside"
+                    manifest.entries.append(inside)
+                }
+            ),
+        ]
+        for (index, damage) in damages.enumerated() {
+            targetDirectory = tempRoot.appendingPathComponent("target \(index)", isDirectory: true)
             let target = makeTarget()
             let snapshotId = try await backUpAGameWithAnEmptyFolder(on: target)
             let manifestPath = paths.manifestPath(
                 stream: BackupStream(key: key(gameName)), snapshotId: snapshotId)
             var manifest = try SnapshotManifest.decode(
                 compressed: try XCTUnwrap(target.contents(atPath: manifestPath)))
-            manifest.emptyDirectories.append(path)
+            try damage.apply(&manifest)
             try target.seed(path: manifestPath, contents: try manifest.compressedData())
 
             let restore = try await restoreIntoANewDevice(snapshotId, from: target)
 
             guard case .failed = restore.outcome else {
-                return XCTFail("the restore took \(path): \(restore.outcome)")
+                return XCTFail("the restore took \(damage.name): \(restore.outcome)")
             }
             XCTAssertFalse(
                 fm.fileExists(atPath: restore.container.appendingPathComponent("Game/save1.dat").path))

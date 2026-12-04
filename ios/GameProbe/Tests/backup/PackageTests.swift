@@ -542,6 +542,37 @@ final class PackageTests: XCTestCase {
         await source.close()
     }
 
+    func testAnUnrelatedZipToolMakesTheEmptyFoldersOfTheGame() throws {
+        let bytes = Data(repeating: 7, count: 64)
+        _ = try file("Games/Quest/Game/Game.ini", bytes: bytes)
+        let url = try build(
+            members: [
+                BackupSetMember(
+                    root: .container, path: "Game/Game.ini", size: Int64(bytes.count),
+                    modifiedAt: stamp)
+            ],
+            emptyDirectories: ["Game/Patch/Audio/BGM"])
+
+        let unzip = URL(fileURLWithPath: "/usr/bin/unzip")
+        guard fm.isExecutableFile(atPath: unzip.path) else {
+            try skipOrFail("this host has no unzip")
+        }
+        let out = root.appendingPathComponent("out", isDirectory: true)
+        let process = Process()
+        process.executableURL = unzip
+        process.arguments = ["-q", "-o", url.path, "-d", out.path]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0)
+
+        var isDirectory: ObjCBool = false
+        XCTAssertTrue(
+            fm.fileExists(
+                atPath: out.appendingPathComponent("Documents/Games/Quest/Game/Patch/Audio/BGM").path,
+                isDirectory: &isDirectory))
+        XCTAssertTrue(isDirectory.boolValue)
+    }
+
     func testADamagedFileStopsTheImportBeforeItWritesAnyFile() async throws {
         let first = Data((0..<4_096).map { _ in UInt8.random(in: 0...255) })
         let second = Data((0..<4_096).map { _ in UInt8.random(in: 0...255) })
