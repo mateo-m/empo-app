@@ -167,6 +167,7 @@ public struct PackagePlan: Sendable {
                 }
 
                 for folder in planned.emptyDirectories {
+                    try Task.checkCancellation()
                     guard let path = PackageLayout.zipPath(ofContainerPath: folder, in: manifest)
                     else {
                         throw ZipFailure.cannotRead(folder)
