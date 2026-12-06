@@ -77,9 +77,17 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
         XCTAssertNotNil(ErrorReports.beforeSend(event))
     }
 
-    func testKeepsACrashWithAnUnnamedBinaryWithoutAUUID() {
+    // EMPO-APP-AG: LiveContainer ran Husk, and Empo sent its crash.
+    func testDropsTheCrashOfAnotherAppWithAFrameThatHasNoBinary() {
         let event = metricKitCrash(
-            binaries: ["UIKitCore", "LiveContainerShared", "dyld"], binariesWithoutUUID: [nil])
+            binaries: ["libsystem_kernel.dylib", "Husk", "UIKitCore", "LiveContainerShared", "dyld"],
+            binariesWithoutUUID: [nil])
+        XCTAssertNil(ErrorReports.beforeSend(event))
+    }
+
+    func testKeepsACrashOfEmpoWithAFrameThatHasNoBinary() {
+        let event = metricKitCrash(
+            binaries: ["MkxpCore", "Empo", "LiveContainerShared", "dyld"], binariesWithoutUUID: [nil])
         XCTAssertNotNil(ErrorReports.beforeSend(event))
     }
 
