@@ -4,6 +4,7 @@
 import Foundation
 import GameProbe
 import SwiftUI
+import os
 
 /// The per-game settings only the RPG Maker core reads. They share
 /// `game_settings.json` with `GameSettings`.
@@ -71,10 +72,13 @@ struct MkxpSettings: GameSettingsGroup {
 
 /// The sound font that a game ships. Default plays it, not the app's set.
 enum MkxpGameSoundFont {
-    /// Reads only the list that `search(in:)` stored, so it never walks the game folder.
+    /// A full disk stops the write of the file, and the start must still get the newest list.
+    private static let lists = OSAllocatedUnfairLock<[URL: ShippedSoundFonts]>(initialState: [:])
+
+    /// Reads only the list that `search(in:)` found, so it never walks the game folder.
     static func url(in container: GameContainer) -> URL? {
         ManagedMkxpConfig.namedSoundFont(in: container.gameURL)
-            ?? stored(in: container)?.files.first.map { container.gameURL.appendingPathComponent($0) }
+            ?? list(in: container)?.files.first.map { container.gameURL.appendingPathComponent($0) }
     }
 
     /// A walk of a large game folder takes seconds on an older iPhone. The Files app and Finder
@@ -82,23 +86,27 @@ enum MkxpGameSoundFont {
     /// date of its folder, so the stored list is good while each folder keeps its date.
     @concurrent
     static func search(in container: GameContainer) async -> URL? {
-        let isCurrent = stored(in: container)?.folders.allSatisfy { path, date in
+        if let named = ManagedMkxpConfig.namedSoundFont(in: container.gameURL) {
+            return named
+        }
+        let isCurrent = list(in: container)?.folders.allSatisfy { path, date in
             ShippedSoundFonts.modificationDate(of: container.gameURL.appendingPathComponent(path)) == date
         }
         if isCurrent != true {
             let found = ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL)
+            lists.withLock { $0[container.gameURL] = found }
             container.ensureMetadataDirectory()
-            do {
-                try JSONEncoder().encode(found).write(to: storeURL(in: container), options: .atomic)
-            } catch {
-                // An old list can name a file that is gone now.
-                try? FileManager.default.removeItem(at: storeURL(in: container))
+            if let data = try? JSONEncoder().encode(found) {
+                try? data.write(to: storeURL(in: container), options: .atomic)
             }
         }
         return url(in: container)
     }
 
-    private static func stored(in container: GameContainer) -> ShippedSoundFonts? {
+    private static func list(in container: GameContainer) -> ShippedSoundFonts? {
+        if let list = lists.withLock({ $0[container.gameURL] }) {
+            return list
+        }
         guard let data = try? Data(contentsOf: storeURL(in: container)) else { return nil }
         return try? JSONDecoder().decode(ShippedSoundFonts.self, from: data)
     }

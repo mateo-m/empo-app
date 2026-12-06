@@ -130,6 +130,18 @@ final class RestartHintTests: XCTestCase {
             container.gameURL.appendingPathComponent("Audio/BGM/Set.sf2"))
     }
 
+    func testAFailedSaveOfTheListKeepsTheGameSoundFont() async throws {
+        try FileManager.default.removeItem(at: container.metadataURL)
+        try Data().write(to: container.metadataURL)
+        try writeSoundSet(into: container.gameURL.appendingPathComponent("Audio", isDirectory: true))
+
+        await MkxpCore().prepareLaunch(container)
+
+        XCTAssertEqual(
+            MkxpGameSoundFont.url(in: container),
+            container.gameURL.appendingPathComponent("Audio/Set.sf2"))
+    }
+
     private func choose(_ soundSet: GameMidiSoundSet?) {
         var settings = MkxpSettings.load(from: container.empoStateURL)
         settings.midiSoundSet = soundSet
