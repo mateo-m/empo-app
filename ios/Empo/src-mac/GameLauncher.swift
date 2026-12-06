@@ -54,6 +54,9 @@ final class GameLauncher {
     }
 
     private var sessions: [String: Session] = [:]
+    /// Games in the wait before their session starts. A delete or an
+    /// import in that wait would change the folder that the start reads.
+    private var startingGameIDs: Set<String> = []
 
     private init() {
         NotificationCenter.default.addObserver(forName: .bindingsDidChange, object: nil, queue: .main) { _ in
@@ -94,18 +97,23 @@ final class GameLauncher {
         return passed
     }
 
-    func isPlaying(_ game: GameEntry) -> Bool { sessions[game.id] != nil }
+    func isPlaying(_ game: GameEntry) -> Bool {
+        sessions[game.id] != nil || startingGameIDs.contains(game.id)
+    }
 
     /// Nil when the game does not run.
     func launchedSettings(of game: GameEntry) -> LaunchedSettings? { sessions[game.id]?.launchedSettings }
 
-    var playingGameIDs: [String] { Array(sessions.keys) }
+    var playingGameIDs: [String] { Array(sessions.keys) + startingGameIDs }
 
     func play(_ game: GameEntry) async throws {
-        if activateSession(of: game) { return }
+        if let session = sessions[game.id] {
+            NSRunningApplication(processIdentifier: session.process.processIdentifier)?.activate()
+            return
+        }
+        guard startingGameIDs.insert(game.id).inserted else { return }
+        defer { startingGameIDs.remove(game.id) }
         let start = try await GameStart(game: game)
-        // A second play of the same game can start its session during the wait.
-        if activateSession(of: game) { return }
         DataDirectory.ensureFontsRoot()
 
         let logger = SessionLogger()
@@ -168,12 +176,6 @@ final class GameLauncher {
             for await _ in exited {}
             self?.ended(process)
         }
-    }
-
-    private func activateSession(of game: GameEntry) -> Bool {
-        guard let session = sessions[game.id] else { return false }
-        NSRunningApplication(processIdentifier: session.process.processIdentifier)?.activate()
-        return true
     }
 
     private static func loadManifestBindings(of container: GameContainer) -> BindingMap? {

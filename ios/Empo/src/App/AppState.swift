@@ -123,6 +123,7 @@ class AppState {
         let start: GameStart
         do {
             start = try await GameStart(game: game)
+            if Task.isCancelled { return }
             try session.openCore(start.core, binary: start.coreBinaryURL)
         } catch {
             shownError = ShownError(message: error.localizedDescription, gameDidNotStart: true)
@@ -180,7 +181,14 @@ class AppState {
         EmpoCoreIsOpen() != 0 && gamecore_isEngineHung() != 0
     }
 
+    /// No core runs yet while the start searches the game folder.
+    var isBeforeCore: Bool { phase == nil && isLaunching }
+
     func cancelLoading() {
+        if isBeforeCore {
+            launchTask?.cancel()
+            return
+        }
         guard session.canEndGame, phase == .loading else { return }
         session.note("The player stopped the loading.")
         session.recordSessionPlayTime()

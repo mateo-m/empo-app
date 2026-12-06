@@ -88,8 +88,11 @@ enum MkxpGameSoundFont {
         if isCurrent != true {
             let found = ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL)
             container.ensureMetadataDirectory()
-            if let data = try? JSONEncoder().encode(found) {
-                try? data.write(to: storeURL(in: container), options: .atomic)
+            do {
+                try JSONEncoder().encode(found).write(to: storeURL(in: container), options: .atomic)
+            } catch {
+                // An old list can name a file that is gone now.
+                try? FileManager.default.removeItem(at: storeURL(in: container))
             }
         }
         return url(in: container)
@@ -171,6 +174,8 @@ final class MkxpSettingsState: CoreSettings {
             in: container.gameURL, stateDirectory: container.empoStateURL)
         self.gameMidiSoundSet = MidiSoundSet.game(container).current
         self.gameSoundFont = MkxpGameSoundFont.url(in: container)
+        // The Files app or Finder can add a sound font to the game folder after the last start.
+        Task { [weak self] in await self?.searchGameSoundFont() }
     }
 
     /// Default plays the app's set, which another window can change.
@@ -179,7 +184,6 @@ final class MkxpSettingsState: CoreSettings {
         return settings.midiSoundFont(for: container, gameSoundFont: gameSoundFont)
     }
 
-    /// Finds a sound font added to the game folder since the last start.
     func searchGameSoundFont() async {
         gameSoundFont = await MkxpGameSoundFont.search(in: container)
     }

@@ -156,7 +156,6 @@ struct GameMidiSoundSetRow: View {
         .onChange(of: MidiSoundSetCopies.shared.revision(of: .game(state.container))) {
             state.settings.midiSoundSet = MkxpSettings.load(from: state.container.empoStateURL).midiSoundSet
         }
-        .task { await state.searchGameSoundFont() }
     }
 
     private var choice: MidiSoundSetPicker.Choice {
