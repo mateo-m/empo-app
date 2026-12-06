@@ -338,7 +338,7 @@ public enum ManagedMkxpConfig {
 
     /// The .sf2 and .dls files in the game folder. Some games ship one for Windows players that
     /// `mkxp.json` does not name.
-    public static func shippedSoundFonts(in gameDirectory: URL) -> ShippedSoundFonts {
+    public static func shippedSoundFonts(in gameDirectory: URL) throws -> ShippedSoundFonts {
         // The date of a folder is read before the walk lists it, so a later change shows.
         var folders = ["": ShippedSoundFonts.modificationDate(of: gameDirectory) ?? .distantPast]
         guard
@@ -350,6 +350,7 @@ public enum ManagedMkxpConfig {
         let base = gameDirectory.standardizedFileURL.pathComponents.count
         var files: [[String]] = []
         for case let url as URL in items {
+            try Task.checkCancellation()
             let path = Array(url.standardizedFileURL.pathComponents.dropFirst(base))
             let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
             if values?.isDirectory == true {

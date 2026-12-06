@@ -111,18 +111,26 @@ class AppState {
             // off from then on.
             defer { RestoreCoordinator.shared.gameLaunchEnds() }
             guard let self else { return }
-            launchTask = nil
+            // `selectGame` refuses a second start until this one opens its core.
+            defer { launchTask = nil }
             guard phase == nil, PauseManager.shared.pausedGame == nil else { return }
-            launch(game)
+            await launch(game)
         }
         return true
     }
 
-    private func launch(_ game: GameEntry) {
+    private func launch(_ game: GameEntry) async {
+        startingGameID = game.id
+        defer { startingGameID = nil }
         let start: GameStart
         do {
-            start = try GameStart(game: game)
+            start = try await GameStart(game: game)
+            // RootView writes the background marker only when the app leaves the screen. A core
+            // that starts after that has no marker, so iOS ending the app reads as a game crash.
+            guard UIApplication.shared.applicationState != .background else { return }
             try session.openCore(start.core, binary: start.coreBinaryURL)
+        } catch is CancellationError {
+            return
         } catch {
             shownError = ShownError(message: error.localizedDescription, gameDidNotStart: true)
             return
@@ -179,7 +187,17 @@ class AppState {
         EmpoCoreIsOpen() != 0 && gamecore_isEngineHung() != 0
     }
 
+    /// The game whose start reads its folder before `selectedGame` is set.
+    private(set) var startingGameID: String?
+
+    /// No core runs yet while the start searches the game folder.
+    var isBeforeCore: Bool { phase == nil && isLaunching }
+
     func cancelLoading() {
+        if isBeforeCore {
+            launchTask?.cancel()
+            return
+        }
         guard session.canEndGame, phase == .loading else { return }
         session.note("The player stopped the loading.")
         session.recordSessionPlayTime()

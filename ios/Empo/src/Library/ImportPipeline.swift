@@ -230,7 +230,11 @@ final class ImportPipeline {
     }
 
     private var openGameNames: [String] {
-        [PauseManager.shared.pausedGame?.id ?? AppState.shared.selectedGame?.id].compactMap { $0 }
+        [
+            PauseManager.shared.pausedGame?.id ?? AppState.shared.selectedGame?.id,
+            AppState.shared.startingGameID,
+        ]
+        .compactMap { $0 }
     }
     #else
     private var openGameNames: [String] { GameLauncher.shared.playingGameIDs }

@@ -116,26 +116,39 @@ final class ManagedMkxpConfigTests: XCTestCase {
         """.write(to: gameDir.appendingPathComponent("mkxp.json"), atomically: true, encoding: .utf8)
 
         XCTAssertNil(ManagedMkxpConfig.namedSoundFont(in: gameDir))
-        XCTAssertEqual(ManagedMkxpConfig.shippedSoundFonts(in: gameDir).files, ["Audio/BGM/GMGSx.SF2"])
+        XCTAssertEqual(try ManagedMkxpConfig.shippedSoundFonts(in: gameDir).files, ["Audio/BGM/GMGSx.SF2"])
     }
 
     func testShippedSoundFontsPutTheShallowestFirstThenSortByName() throws {
         let gameDir = try makeGame(files: ["Audio/BGM/a.sf2", "c.sf2", "b.dls", "Audio/z.sf2", "notes.txt"])
 
         XCTAssertEqual(
-            ManagedMkxpConfig.shippedSoundFonts(in: gameDir).files,
+            try ManagedMkxpConfig.shippedSoundFonts(in: gameDir).files,
             ["b.dls", "c.sf2", "Audio/z.sf2", "Audio/BGM/a.sf2"])
     }
 
     func testShippedSoundFontsSkipHiddenAndOtherFiles() throws {
         let gameDir = try makeGame(files: [".hidden.sf2", ".git/a.sf2", "Audio/BGM/song.mid", "Audio/font.sf3"])
 
-        XCTAssertEqual(ManagedMkxpConfig.shippedSoundFonts(in: gameDir).files, [])
+        XCTAssertEqual(try ManagedMkxpConfig.shippedSoundFonts(in: gameDir).files, [])
+    }
+
+    func testShippedSoundFontsStopInACancelledTask() async throws {
+        let gameDir = try makeGame(files: ["Audio/a.sf2"])
+        let walk = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
+        }
+
+        do {
+            _ = try await walk.value
+            XCTFail("A cancelled walk must not return a list")
+        } catch is CancellationError {}
     }
 
     func testShippedSoundFontsKeepTheDateOfEachFolder() throws {
         let gameDir = try makeGame(files: ["Audio/BGM/song.mid", "Graphics/a.png"])
-        let found = ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
+        let found = try ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
 
         XCTAssertEqual(Set(found.folders.keys), ["", "Audio", "Audio/BGM", "Graphics"])
         for (path, date) in found.folders {
