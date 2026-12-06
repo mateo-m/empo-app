@@ -90,7 +90,9 @@ enum MkxpGameSoundFont {
             return named
         }
         let isCurrent = list(in: container)?.folders.allSatisfy { path, date in
-            ShippedSoundFonts.modificationDate(of: container.gameURL.appendingPathComponent(path)) == date
+            !Task.isCancelled
+                && ShippedSoundFonts.modificationDate(of: container.gameURL.appendingPathComponent(path))
+                    == date
         }
         if isCurrent != true {
             guard let found = try? ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL) else {

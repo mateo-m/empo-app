@@ -142,6 +142,20 @@ final class RestartHintTests: XCTestCase {
             container.gameURL.appendingPathComponent("Audio/Set.sf2"))
     }
 
+    func testACancelledSearchStopsAtTheFolderDateCheck() async throws {
+        try writeSoundSet(into: container.gameURL.appendingPathComponent("Audio", isDirectory: true))
+        _ = await MkxpGameSoundFont.search(in: container)
+        let container = container!
+
+        let search = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await MkxpGameSoundFont.search(in: container)
+        }
+
+        let found = await search.value
+        XCTAssertNil(found)
+    }
+
     /// The settings page starts a search that can end after the game is deleted.
     func testASearchAfterADeleteLeavesNoGameFolder() async throws {
         try FileManager.default.removeItem(at: container.url)
