@@ -93,7 +93,9 @@ enum MkxpGameSoundFont {
             ShippedSoundFonts.modificationDate(of: container.gameURL.appendingPathComponent(path)) == date
         }
         if isCurrent != true {
-            let found = ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL)
+            guard let found = try? ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL) else {
+                return nil
+            }
             lists.withLock { $0[container.gameURL] = found }
             container.ensureMetadataDirectory()
             if let data = try? JSONEncoder().encode(found) {

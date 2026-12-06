@@ -380,6 +380,7 @@ class GameLibrary {
         GameLauncher.shared.isPlaying(game)
         #else
         AppState.shared.selectedGame?.id == game.id || PauseManager.shared.pausedGame?.id == game.id
+            || AppState.shared.startingGameID == game.id
         #endif
     }
 

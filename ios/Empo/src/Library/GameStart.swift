@@ -32,6 +32,7 @@ struct GameStart {
             throw Failure(errorDescription: core.notInThisBuildMessage)
         }
         await core.prepareLaunch(container)
+        try Task.checkCancellation()
         SaveMigration.migrateLegacySavesIfNeeded(for: container)
         try container.ensureSubdirs()
         self.container = container

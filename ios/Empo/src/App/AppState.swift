@@ -120,11 +120,14 @@ class AppState {
     }
 
     private func launch(_ game: GameEntry) async {
+        startingGameID = game.id
+        defer { startingGameID = nil }
         let start: GameStart
         do {
             start = try await GameStart(game: game)
-            if Task.isCancelled { return }
             try session.openCore(start.core, binary: start.coreBinaryURL)
+        } catch is CancellationError {
+            return
         } catch {
             shownError = ShownError(message: error.localizedDescription, gameDidNotStart: true)
             return
@@ -180,6 +183,9 @@ class AppState {
     var engineHung: Bool {
         EmpoCoreIsOpen() != 0 && gamecore_isEngineHung() != 0
     }
+
+    /// The game whose start reads its folder before `selectedGame` is set.
+    private(set) var startingGameID: String?
 
     /// No core runs yet while the start searches the game folder.
     var isBeforeCore: Bool { phase == nil && isLaunching }
