@@ -97,7 +97,6 @@ enum MkxpGameSoundFont {
                 return nil
             }
             lists.withLock { $0[container.gameURL] = found }
-            container.ensureMetadataDirectory()
             if let data = try? JSONEncoder().encode(found) {
                 try? data.write(to: storeURL(in: container), options: .atomic)
             }

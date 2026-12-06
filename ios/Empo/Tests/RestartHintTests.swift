@@ -142,6 +142,15 @@ final class RestartHintTests: XCTestCase {
             container.gameURL.appendingPathComponent("Audio/Set.sf2"))
     }
 
+    /// The settings page starts a search that can end after the game is deleted.
+    func testASearchAfterADeleteLeavesNoGameFolder() async throws {
+        try FileManager.default.removeItem(at: container.url)
+
+        _ = await MkxpGameSoundFont.search(in: container)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: container.url.path))
+    }
+
     private func choose(_ soundSet: GameMidiSoundSet?) {
         var settings = MkxpSettings.load(from: container.empoStateURL)
         settings.midiSoundSet = soundSet
