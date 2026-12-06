@@ -161,6 +161,10 @@ struct MkxpCore: GameCore {
 
     // MARK: - Launch
 
+    func prepareLaunch(_ container: GameContainer) async {
+        _ = await MkxpGameSoundFont.search(in: container)
+    }
+
     func launch(_ container: GameContainer) -> [CoreSetting] {
         Self.migrateOldSettings(in: container)
         let settings = MkxpSettings.load(from: container.empoStateURL)

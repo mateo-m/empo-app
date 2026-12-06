@@ -101,12 +101,11 @@ final class GameLauncher {
 
     var playingGameIDs: [String] { Array(sessions.keys) }
 
-    func play(_ game: GameEntry) throws {
-        if let session = sessions[game.id] {
-            NSRunningApplication(processIdentifier: session.process.processIdentifier)?.activate()
-            return
-        }
-        let start = try GameStart(game: game)
+    func play(_ game: GameEntry) async throws {
+        if activateSession(of: game) { return }
+        let start = try await GameStart(game: game)
+        // A second play of the same game can start its session during the wait.
+        if activateSession(of: game) { return }
         DataDirectory.ensureFontsRoot()
 
         let logger = SessionLogger()
@@ -169,6 +168,12 @@ final class GameLauncher {
             for await _ in exited {}
             self?.ended(process)
         }
+    }
+
+    private func activateSession(of game: GameEntry) -> Bool {
+        guard let session = sessions[game.id] else { return false }
+        NSRunningApplication(processIdentifier: session.process.processIdentifier)?.activate()
+        return true
     }
 
     private static func loadManifestBindings(of container: GameContainer) -> BindingMap? {

@@ -111,17 +111,18 @@ class AppState {
             // off from then on.
             defer { RestoreCoordinator.shared.gameLaunchEnds() }
             guard let self else { return }
-            launchTask = nil
+            // `selectGame` refuses a second start until this one opens its core.
+            defer { launchTask = nil }
             guard phase == nil, PauseManager.shared.pausedGame == nil else { return }
-            launch(game)
+            await launch(game)
         }
         return true
     }
 
-    private func launch(_ game: GameEntry) {
+    private func launch(_ game: GameEntry) async {
         let start: GameStart
         do {
-            start = try GameStart(game: game)
+            start = try await GameStart(game: game)
             try session.openCore(start.core, binary: start.coreBinaryURL)
         } catch {
             shownError = ShownError(message: error.localizedDescription, gameDidNotStart: true)

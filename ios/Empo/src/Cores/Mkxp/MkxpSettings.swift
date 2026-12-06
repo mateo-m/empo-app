@@ -71,30 +71,37 @@ struct MkxpSettings: GameSettingsGroup {
 
 /// The sound font that a game ships. Default plays it, not the app's set.
 enum MkxpGameSoundFont {
+    /// Reads only the list that `search(in:)` stored, so it never walks the game folder.
     static func url(in container: GameContainer) -> URL? {
         ManagedMkxpConfig.namedSoundFont(in: container.gameURL)
-            ?? shipped(in: container).files.first.map { container.gameURL.appendingPathComponent($0) }
+            ?? stored(in: container)?.files.first.map { container.gameURL.appendingPathComponent($0) }
     }
 
-    /// A walk of a large game folder takes a tenth of a second or more. The Files app and Finder
+    /// A walk of a large game folder takes seconds on an older iPhone. The Files app and Finder
     /// can change the folder while Empo is closed. A new, removed, or renamed file changes the
     /// date of its folder, so the stored list is good while each folder keeps its date.
-    private static func shipped(in container: GameContainer) -> ShippedSoundFonts {
-        let url = container.metadataURL.appendingPathComponent("mkxp-sound-fonts.json")
-        if let data = try? Data(contentsOf: url),
-            let stored = try? JSONDecoder().decode(ShippedSoundFonts.self, from: data),
-            stored.folders.allSatisfy({ path, date in
-                ShippedSoundFonts.modificationDate(of: container.gameURL.appendingPathComponent(path)) == date
-            })
-        {
-            return stored
+    @concurrent
+    static func search(in container: GameContainer) async -> URL? {
+        let isCurrent = stored(in: container)?.folders.allSatisfy { path, date in
+            ShippedSoundFonts.modificationDate(of: container.gameURL.appendingPathComponent(path)) == date
         }
-        let found = ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL)
-        container.ensureMetadataDirectory()
-        if let data = try? JSONEncoder().encode(found) {
-            try? data.write(to: url, options: .atomic)
+        if isCurrent != true {
+            let found = ManagedMkxpConfig.shippedSoundFonts(in: container.gameURL)
+            container.ensureMetadataDirectory()
+            if let data = try? JSONEncoder().encode(found) {
+                try? data.write(to: storeURL(in: container), options: .atomic)
+            }
         }
-        return found
+        return url(in: container)
+    }
+
+    private static func stored(in container: GameContainer) -> ShippedSoundFonts? {
+        guard let data = try? Data(contentsOf: storeURL(in: container)) else { return nil }
+        return try? JSONDecoder().decode(ShippedSoundFonts.self, from: data)
+    }
+
+    private static func storeURL(in container: GameContainer) -> URL {
+        container.metadataURL.appendingPathComponent("mkxp-sound-fonts.json")
     }
 }
 
@@ -149,7 +156,7 @@ final class MkxpSettingsState: CoreSettings {
     let isPokemonEssentials: Bool
     /// The file in the game's own sound set folder. The picker sets it after an import.
     var gameMidiSoundSet: URL?
-    let gameSoundFont: URL?
+    private(set) var gameSoundFont: URL?
 
     @ObservationIgnored let container: GameContainer
 
@@ -170,6 +177,11 @@ final class MkxpSettingsState: CoreSettings {
     var midiSoundFont: String? {
         _ = MidiSoundSetCopies.shared.revision(of: .app)
         return settings.midiSoundFont(for: container, gameSoundFont: gameSoundFont)
+    }
+
+    /// Finds a sound font added to the game folder since the last start.
+    func searchGameSoundFont() async {
+        gameSoundFont = await MkxpGameSoundFont.search(in: container)
     }
 
     var hasCustomizations: Bool { settings.hasCustomizations || engine.hasOverrides }

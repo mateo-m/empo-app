@@ -95,9 +95,10 @@ final class RestartHintTests: XCTestCase {
             ["MIDI sound set"])
     }
 
-    func testAppSoundSetChangeNeedsNoRestartWhenTheGameShipsOne() throws {
+    func testAppSoundSetChangeNeedsNoRestartWhenTheGameShipsOne() async throws {
         try moveAppSoundSetAside()
         try writeSoundSet(into: container.gameURL.appendingPathComponent("Audio", isDirectory: true))
+        await MkxpCore().prepareLaunch(container)
         let launched = MkxpLaunchedSettings(container: container)
 
         try writeSoundSet(into: MidiSoundSet.app.folderURL)
@@ -105,14 +106,28 @@ final class RestartHintTests: XCTestCase {
         XCTAssertEqual(launched.restartRequiredChanges(to: MkxpSettingsState(container: container)), [])
     }
 
-    func testSoundFontAddedToTheGameFolderNeedsARestart() throws {
+    func testSoundFontAddedToTheGameFolderNeedsARestart() async throws {
         try moveAppSoundSetAside()
+        await MkxpCore().prepareLaunch(container)
         let launched = MkxpLaunchedSettings(container: container)
 
         try writeSoundSet(into: container.gameURL.appendingPathComponent("Audio", isDirectory: true))
+        let current = MkxpSettingsState(container: container)
+        await current.searchGameSoundFont()
+
+        XCTAssertEqual(launched.restartRequiredChanges(to: current), ["MIDI sound set"])
+    }
+
+    /// A walk of a large game folder on the main thread stops the app, and iOS can end it.
+    func testOnlyTheSearchBeforeTheStartWalksTheGameFolder() async throws {
+        try writeSoundSet(into: container.gameURL.appendingPathComponent("Audio/BGM", isDirectory: true))
+        XCTAssertNil(MkxpGameSoundFont.url(in: container))
+
+        await MkxpCore().prepareLaunch(container)
 
         XCTAssertEqual(
-            launched.restartRequiredChanges(to: MkxpSettingsState(container: container)), ["MIDI sound set"])
+            MkxpGameSoundFont.url(in: container),
+            container.gameURL.appendingPathComponent("Audio/BGM/Set.sf2"))
     }
 
     private func choose(_ soundSet: GameMidiSoundSet?) {

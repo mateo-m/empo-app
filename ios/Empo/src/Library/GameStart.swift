@@ -22,7 +22,7 @@ struct GameStart {
     let settings: GameSettings
     let launchedSettings: LaunchedSettings
 
-    init(game: GameEntry) throws {
+    init(game: GameEntry) async throws {
         guard let container = game.container, let core = GameCores.core(forGameAt: container.gameURL) else {
             throw Failure(
                 errorDescription: String(
@@ -31,6 +31,7 @@ struct GameStart {
         guard let coreBinaryURL = core.binaryURL else {
             throw Failure(errorDescription: core.notInThisBuildMessage)
         }
+        await core.prepareLaunch(container)
         SaveMigration.migrateLegacySavesIfNeeded(for: container)
         try container.ensureSubdirs()
         self.container = container

@@ -87,10 +87,12 @@ final class LibraryWindowModel {
     }
 
     func launch(_ game: GameEntry) {
-        do {
-            try GameLauncher.shared.play(game)
-        } catch {
-            launchFailure = LaunchFailure(message: error.localizedDescription)
+        Task {
+            do {
+                try await GameLauncher.shared.play(game)
+            } catch {
+                launchFailure = LaunchFailure(message: error.localizedDescription)
+            }
         }
     }
 

@@ -65,6 +65,10 @@ protocol GameCore {
     /// The games of `joiPlayTypes`, as the import error names them.
     var joiPlayGames: String? { get }
 
+    /// Runs off the main thread before each start. A slow read of the
+    /// game folder goes here, so that `launch` and `launchedSettings`
+    /// can read its result on the main thread.
+    func prepareLaunch(_ container: GameContainer) async
     /// Makes the game ready to run, and returns the settings of this
     /// core for the game. `GameCoreLaunch.configure` sends them.
     func launch(_ container: GameContainer) -> [CoreSetting]
@@ -115,6 +119,7 @@ extension GameCore {
     func didImport(_ container: GameContainer, from source: ImportSource, replacing: Bool) {}
     var joiPlayTypes: Set<String> { [] }
     var joiPlayGames: String? { nil }
+    func prepareLaunch(_ container: GameContainer) async {}
     func launch(_ container: GameContainer) -> [CoreSetting] { [] }
     func launchWarning(for container: GameContainer, gameTitle: String) -> LaunchWarning? { nil }
     @MainActor func makeSettings(for container: GameContainer) -> (any CoreSettings)? { nil }
