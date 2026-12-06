@@ -1,5 +1,5 @@
 # The engine release from github.com/mateo-m/mkxp-z-apple-mobile that
 # cores/mkxp/fetch.sh downloads. The release notes give the sha256.
-MKXP_CORE_VERSION=v35
-MKXP_CORE_SHA256=f4164ac636cf9b194c207021943494597acedd9b5bed746372826ffee40a8574
+MKXP_CORE_VERSION=v36
+MKXP_CORE_SHA256=ad1e30ff12eef166a9c14462f5aa9127c25fda7769c104eeb2f1d85699faadf0
 MKXP_CORE_ASSET=mkxp-z-ios.tar.gz
