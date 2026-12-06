@@ -72,8 +72,9 @@ enum ErrorReports {
     /// Empo's executables in its call stacks. MetricKit can leave out
     /// the name of a binary, and such a report can be Empo's. The SDK
     /// puts a binary that has no UUID in the frames but not in the images.
-    /// A frame that has no name and no UUID does not count: crashes of
-    /// other apps have them too (EMPO-APP-AG).
+    /// MetricKit can also leave out both the name and the UUID of a
+    /// frame, in the crash of another app too (EMPO-APP-AG). Such a
+    /// frame does not count.
     private nonisolated static func isOtherAppCrash(_ event: Event) -> Bool {
         guard event.exceptions?.first?.mechanism?.type == "MXCrashDiagnostic" else { return false }
         let frames = (event.threads ?? []).flatMap { $0.stacktrace?.frames ?? [] }
