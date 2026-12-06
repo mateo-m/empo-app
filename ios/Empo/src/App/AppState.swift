@@ -125,6 +125,9 @@ class AppState {
         let start: GameStart
         do {
             start = try await GameStart(game: game)
+            // RootView writes the background marker only when the app leaves the screen. A core
+            // that starts after that has no marker, so iOS ending the app reads as a game crash.
+            guard UIApplication.shared.applicationState != .background else { return }
             try session.openCore(start.core, binary: start.coreBinaryURL)
         } catch is CancellationError {
             return
