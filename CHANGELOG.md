@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.13.2 - 2026-12-07
+
+### Bug Fixes
+
+- Start the game sound again after a call (#364) ([`f0328a6`](https://github.com/mateo-m/empo-app/commit/f0328a67d8c81568c83c6264659ec8d2dd90c56d))
+- Give a game loader that does not sort its files the Windows order (mateo-m/mkxp-z-apple-mobile#136) ([`39b07a0`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/39b07a00380040554f5913aac504bf4879e70491))
+- Let the host restart the sound device after a call (mateo-m/mkxp-z-apple-mobile#137) ([`297e8ec`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/297e8ec2dbb761760df1ab37e2b9c0c8d59ee768))
+- Send a tile past the first page to the paged lookup when a game plugin replaces it (mateo-m/mkxp-z-apple-mobile#138) ([`de58a59`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/de58a5974a34ab2c71c5b996d36e35e165136a64))
+- Reopen the sound device when its resume fails (mateo-m/psdk-apple-mobile#10) ([`bcb81ff`](https://github.com/mateo-m/psdk-apple-mobile/commit/bcb81ffee20b37ecb1e766d2e729e7e59afc3ccd))
+
+### Other
+
+- Update the core and ANGLE pins (#363) ([`0d4e0a2`](https://github.com/mateo-m/empo-app/commit/0d4e0a2444d43e1544e827b5e8a73ae9dc4c0ca1))
+- Update the core and ANGLE pins (#365) ([`9c11192`](https://github.com/mateo-m/empo-app/commit/9c111927e176f7adc1dc20b4ddf301747193f0cc))
+
 ## 0.13.1 - 2026-12-07
 
 ### Bug Fixes
