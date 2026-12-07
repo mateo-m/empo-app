@@ -452,6 +452,11 @@ void gamecore_requestResume(void) {
     fire(gResumed);
 }
 
+// The web view plays its sound in a WebKit process, which this core
+// does not control.
+void gamecore_restartAudio(void) {
+}
+
 bool gamecore_getSnapshotSize(int *width, int *height) {
     os_unfair_lock_lock(&gSnapshotLock);
     const bool has = gSnapshotRGBA != nil;

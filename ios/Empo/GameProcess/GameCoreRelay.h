@@ -30,6 +30,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)signalInfoDismissed;
 - (void)requestPause;
 - (void)requestResume;
+- (void)restartAudio;
 - (void)setFastForwardMultiplier:(int)multiplier;
 - (void)resetSessionState;
 @end

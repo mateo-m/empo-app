@@ -667,6 +667,16 @@ void gamecore_resetSessionState(void) {
     gSnapshotH = 0;
 }
 
+// A paused game holds the device paused, and its resume starts it.
+void gamecore_restartAudio(void) {
+    std::lock_guard<std::mutex> lock(gPauseLock);
+    if (gPausedFlag.load()) {
+        return;
+    }
+    psdk_pause_audio();
+    psdk_resume_audio();
+}
+
 // onFrame stops the game thread and the audio.
 void gamecore_requestPause(void) {
     gPausedFlag.store(true);

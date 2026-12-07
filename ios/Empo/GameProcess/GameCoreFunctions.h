@@ -46,6 +46,7 @@ GAMECORE_VOID(setInfoMessageCallback, (gamecore_InfoMessageCallback cb, void *us
 GAMECORE_VOID(setSaveEventCallback, (gamecore_SaveEventCallback cb, void *userdata), (cb, userdata))
 GAMECORE_VOID(requestPause, (void), ())
 GAMECORE_VOID(requestResume, (void), ())
+GAMECORE_VOID(restartAudio, (void), ())
 GAMECORE_FUNCTION(bool, copySnapshotRGBA, (unsigned char *dest, int destSize, int *width, int *height), (dest, destSize, width, height))
 GAMECORE_FUNCTION(bool, getSnapshotSize, (int *width, int *height), (width, height))
 GAMECORE_VOID(setPausedCallback, (gamecore_PausedCallback cb, void *userdata), (cb, userdata))

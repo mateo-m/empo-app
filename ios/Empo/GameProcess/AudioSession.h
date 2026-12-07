@@ -15,6 +15,9 @@ extern "C" {
 /// setting changes.
 void EmpoConfigureAudioSession(bool respectsSilentMode);
 
+// Calls gamecore_restartAudio when the core runs in this process.
+void EmpoCoreRestartAudio(void);
+
 #ifdef __cplusplus
 }
 #endif

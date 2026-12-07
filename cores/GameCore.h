@@ -370,6 +370,11 @@ void gamecore_setSaveEventCallback(gamecore_SaveEventCallback cb, void *userdata
 void gamecore_requestPause(void);
 void gamecore_requestResume(void);
 
+// Starts the game sound again after iOS stopped it for a call. The host
+// turns its audio session on again first. A paused game stays silent
+// until its resume. The host calls it on the main thread.
+void gamecore_restartAudio(void);
+
 // Copy the snapshot into `dest` (must be at least width*height*4 bytes).
 // Returns true if a snapshot was available, false if empty.
 bool gamecore_copySnapshotRGBA(unsigned char *dest, int destSize, int *width, int *height);

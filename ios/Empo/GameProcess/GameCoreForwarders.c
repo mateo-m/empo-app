@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "AudioSession.h"
 #include "GameCore.h"
 
 #define GAMECORE_FUNCTION(ret, name, params, args) static ret(*core_##name) params;
@@ -36,6 +37,12 @@ const char *EmpoCoreOpen(const char *binaryPath) {
 #undef GAMECORE_FUNCTION
 #undef GAMECORE_VOID
     return NULL;
+}
+
+void EmpoCoreRestartAudio(void) {
+    if (core_restartAudio != NULL) {
+        core_restartAudio();
+    }
 }
 
 static void notOpen(const char *name) {

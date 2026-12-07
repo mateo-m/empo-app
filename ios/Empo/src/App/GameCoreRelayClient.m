@@ -85,6 +85,10 @@ void gameprocess_requestResume(void) {
     EmpoGameProcessSend(^(id<EmpoGameProcess> process) { [process requestResume]; });
 }
 
+void gameprocess_restartAudio(void) {
+    EmpoGameProcessSend(^(id<EmpoGameProcess> process) { [process restartAudio]; });
+}
+
 void gameprocess_resetSessionState(void) {
     EmpoGameProcessSend(^(id<EmpoGameProcess> process) { [process resetSessionState]; });
 }

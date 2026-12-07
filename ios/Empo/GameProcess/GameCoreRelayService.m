@@ -119,6 +119,12 @@
     });
 }
 
+- (void)restartAudio {
+    EmpoGameProcessOnMain(^{
+        gamecore_restartAudio();
+    });
+}
+
 - (void)setFastForwardMultiplier:(int)multiplier {
     EmpoGameProcessOnMain(^{
         gamecore_setFastForwardMultiplier(multiplier);
