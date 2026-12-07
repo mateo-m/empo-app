@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.13.1",
+          "buildVersion": "950",
+          "date": "2026-12-07",
+          "localizedDescription": "New\n• Report each missing Windows function\n• Report each missing Windows function to the host\n\nFixed\n• Send one release name for all sideloaded copies\n• Keep a game that is in a subfolder of another game in that game\n• Show an alert when a game core cannot open\n• Pick Ruby 3.1 for one Ruby 2 syntax line\n• Keep the empty folders of a game\n• Drop crashes of other apps that have frames with no binary\n• Search for a game's sound font off the main thread before it starts\n• Answer AmUtils GetSecurityCode from the game's own files and add SHGetFolderPath\n• Clear the display data after a screen disconnects\n• Keep the methods that nil already has\n• Size the ruby 1.8 stack check from the rgss thread\n• Run the game's own loader to pick the Data/Scripts files\n• Give plugins the util and process modules\n\nOther changes\n• Update the MV/MZ core pin to v13\n• Update mimalloc to v3.7.2\n• Update the core pin to v34\n• Update the core and ANGLE pins\n• Update the core pin to v36",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.13.1/Empo-ios.ipa",
+          "size": 102269610,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.13.0",
           "buildVersion": "933",
           "date": "2026-11-28",
