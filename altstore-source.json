@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.13.2",
+          "buildVersion": "955",
+          "date": "2026-12-07",
+          "localizedDescription": "Fixed\n• Start the game sound again after a call\n• Give a game loader that does not sort its files the Windows order\n• Let the host restart the sound device after a call\n• Send a tile past the first page to the paged lookup when a game plugin replaces it\n• Reopen the sound device when its resume fails\n\nOther changes\n• Update the core and ANGLE pins",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.13.2/Empo-ios.ipa",
+          "size": 102267859,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.13.1",
           "buildVersion": "950",
           "date": "2026-12-07",
