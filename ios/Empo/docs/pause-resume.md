@@ -58,6 +58,15 @@ The game runs in a `WKWebView`, so there is no engine thread to block. `mvmz_app
 3. When the call returns, `WKWebView takeSnapshotWithConfiguration:` captures the frame the game stopped on. The paused callback fires with that snapshot.
 4. `mvmz_requestResume()` calls `mvmz_resume`, which calls `__mvmz.resume()`. It runs the kept callbacks on the next frame, resumes the audio and the media, and sets `SceneManager._currentTime` to now. Without this, MV runs up to 15 updates at once to catch up with the pause.
 
+## Sound after a call
+
+A call stops the sound output of the process. iOS does not start it again, and OpenAL Soft does not start it either. `AudioSession.m` runs in the process that holds the core, and it starts the sound again:
+
+1. An interruption that begins, or a move to the background, marks the sound as stopped. iOS can send the start of an interruption with no end. A suspended process can get no notification at all.
+2. When the interruption ends, or when the scene becomes active, it turns the audio session on again. If iOS refuses, the next activation tries again.
+3. It calls `gamecore_restartAudio()` only while the scene is active. A sound device that starts in the background fails, because the app has no background audio mode.
+4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound.
+
 ---
 
 ## Snapshot: a still copy for SwiftUI transitions
@@ -133,6 +142,7 @@ The hero zoom from the game card to `GameLoadingView` needs a visible library. S
 | `cores/mvmz/mvmz_app_bridge.m`              | Pause, resume, and snapshot for the MV/MZ core                                |
 | `mvmz-apple-mobile/src/runtime.js`             | Keeps the frames and pauses the audio in the page                             |
 | `ios/Empo/src/App/AppCoreForwarders.c`         | Sends each `gamecore_*` call to the core of the game                          |
+| `ios/Empo/GameProcess/AudioSession.m`          | Audio session category, and the sound restart after a call                    |
 | `ios/Empo/src/App/PauseManager.swift`          | `pausedGame`, `pauseSnapshot`, `snapshotCanFade`                              |
 | `ios/Empo/src/App/AppState.swift`              | `requestPause()`, `handlePause(snapshot:)`, `resumePausedGame()`             |
 | `ios/Empo/src/App/EngineSessionCoordinator.swift` | Paused callback, `capturePauseSnapshot()`, frame-rendered callback         |

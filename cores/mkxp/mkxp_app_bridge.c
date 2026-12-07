@@ -179,6 +179,10 @@ void gamecore_requestResume(void) {
     mkxp_requestResume();
 }
 
+void gamecore_restartAudio(void) {
+    mkxp_restartAudio();
+}
+
 bool gamecore_copySnapshotRGBA(unsigned char *dest, int destSize, int *width, int *height) {
     return mkxp_copySnapshotRGBA(dest, destSize, width, height);
 }

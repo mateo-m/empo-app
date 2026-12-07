@@ -21,6 +21,7 @@ _gamecore_pushTextInput
 _gamecore_requestPause
 _gamecore_requestResume
 _gamecore_resetSessionState
+_gamecore_restartAudio
 _gamecore_run_app
 _gamecore_setCABundlePath
 _gamecore_setCheatsEnabled

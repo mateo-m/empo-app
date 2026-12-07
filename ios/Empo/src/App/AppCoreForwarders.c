@@ -71,6 +71,13 @@ void EmpoCoreSetRespectsSilentMode(bool respects) {
     }
 }
 
+// A game process holds its own audio session and restarts its sound.
+void EmpoCoreRestartAudio(void) {
+    if (!gUseGameProcess && gCore != NULL && !gSessionKilled) {
+        gamecore_restartAudio();
+    }
+}
+
 // dlsym with the core's handle searches that image only, so each core
 // answers under the same name without a clash with the forwarder below
 // or with another core that stays loaded after a kill.
