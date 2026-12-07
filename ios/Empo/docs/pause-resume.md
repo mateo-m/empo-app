@@ -65,7 +65,7 @@ A call stops the sound output of the process. iOS does not start it again, and O
 1. An interruption that begins, or a move to the background, marks the sound as stopped. iOS can send the start of an interruption with no end. A suspended process can get no notification at all.
 2. When the interruption ends, or when the scene becomes active, it turns the audio session on again. If iOS refuses, the next activation tries again.
 3. It calls `gamecore_restartAudio()` only while the scene is active. A sound device that starts in the background fails, because the app has no background audio mode.
-4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the RPG Maker XP, VX and VX Ace core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound.
+4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound.
 
 ---
 
