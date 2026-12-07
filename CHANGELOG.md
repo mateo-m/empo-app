@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.13.1 - 2026-12-07
+
+### Bug Fixes
+
+- Send one release name for all sideloaded copies (#346) ([`61e1d79`](https://github.com/mateo-m/empo-app/commit/61e1d7912d66437301206c1e6fa0ab8ab59d408c))
+- Keep a game that is in a subfolder of another game in that game (#347) ([`d3d4f6b`](https://github.com/mateo-m/empo-app/commit/d3d4f6b4e26bae5ae7e567370f9b6e6e6606c1df))
+- Show an alert when a game core cannot open (#357) ([`e1a142a`](https://github.com/mateo-m/empo-app/commit/e1a142aaf5026b7e5bf0c487b264dc7c680e847e))
+- Pick Ruby 3.1 for one Ruby 2 syntax line (#356) ([`ba45314`](https://github.com/mateo-m/empo-app/commit/ba45314b74cb296949d69982defb4c4b6361fa29))
+- Keep the empty folders of a game (#358) ([`196c7cf`](https://github.com/mateo-m/empo-app/commit/196c7cf7d28746714f9717e25d376ba994c05f5f))
+- Drop crashes of other apps that have frames with no binary (#360) ([`73893cb`](https://github.com/mateo-m/empo-app/commit/73893cbf703c57083da5b1c518bbf33ee7418937))
+- Search for a game's sound font off the main thread before it starts (#361) ([`51a4a19`](https://github.com/mateo-m/empo-app/commit/51a4a193e56f8a13888d8c842abf10dc05eb4b59))
+- Answer AmUtils GetSecurityCode from the game's own files and add SHGetFolderPath (mateo-m/mkxp-z-apple-mobile#130) ([`3b3acd4`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/3b3acd47b729602a76948f0ba9e8ea40909b1254))
+- Clear the display data after a screen disconnects (mateo-m/mkxp-z-apple-mobile#132) ([`9ff9fdc`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/9ff9fdc3fc488d447f480db32be9a016d14c55bb))
+- Keep the methods that nil already has (mateo-m/mkxp-z-apple-mobile#133) ([`5e1862b`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/5e1862bf6275a0404dea9761ea6351876537ac13))
+- Size the ruby 1.8 stack check from the rgss thread (mateo-m/mkxp-z-apple-mobile#134) ([`80a6467`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/80a6467322e365260406775817cacfbf27ea53b8))
+- Run the game's own loader to pick the Data/Scripts files (mateo-m/mkxp-z-apple-mobile#135) ([`e4b958a`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/e4b958ae7dd37a6568e0ed95ae777d6ececa7ccf))
+- Give plugins the util and process modules (mateo-m/mvmz-apple-mobile#14) ([`06dcced`](https://github.com/mateo-m/mvmz-apple-mobile/commit/06dcced80d672251217fb3412309fc1e5ada3c74))
+
+### Features
+
+- Report each missing Windows function (#355) ([`f96923f`](https://github.com/mateo-m/empo-app/commit/f96923fd932b2590e98dd68515abbac726b53f48))
+- Report each missing Windows function to the host (mateo-m/mkxp-z-apple-mobile#131) ([`6268a39`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/6268a39a3ea4038a942bc217c49e5218441efea8))
+
+### Other
+
+- Update the MV/MZ core pin to v13 (#348) ([`651d0d7`](https://github.com/mateo-m/empo-app/commit/651d0d707d3e8c66785dbb0b9a248649345bef89))
+- Update mimalloc to v3.7.2 (#352) ([`77370dc`](https://github.com/mateo-m/empo-app/commit/77370dc9254e370e96352731f22db445b3b9c865))
+- Update the core pin to v34 (#353) ([`dd349cd`](https://github.com/mateo-m/empo-app/commit/dd349cdc31566a78ccd1b10c1af38d90c10b28b9))
+- Update the core and ANGLE pins (#354) ([`0cbe7c4`](https://github.com/mateo-m/empo-app/commit/0cbe7c44606de9b6bdaebd4640034db78833cfa9))
+- Update the core pin to v36 (#362) ([`9a5f8f9`](https://github.com/mateo-m/empo-app/commit/9a5f8f957850a4f2b30bc8477555e6ea198a5369))
+
 ## 0.13.0 - 2026-11-28
 
 ### Features
