@@ -415,6 +415,7 @@ final class BackupsScreenModel {
     private static func localMarkers() async -> [String: SnapshotManifest.VersionMarker] {
         var markers: [String: SnapshotManifest.VersionMarker] = [:]
         for container in GameContainer.discover() {
+            guard !Task.isCancelled else { break }
             markers[BackupKeys.gameKey(containerFolderName: container.folderName)] =
                 await GameIdentities.versionMarker(for: container)
         }

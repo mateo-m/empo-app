@@ -195,6 +195,7 @@ final class BackupSheetModel {
     /// that is down does not hide the backups on the others.
     func snapshots() async throws -> [SnapshotRow] {
         let marker = await GameIdentities.versionMarker(for: container)
+        try Task.checkCancellation()
         var rows: [SnapshotRow] = []
         var failure: Error?
         for descriptor in BackupTargets.load() {

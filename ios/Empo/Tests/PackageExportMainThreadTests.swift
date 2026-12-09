@@ -51,6 +51,7 @@ final class PackageExportMainThreadTests: XCTestCase {
             }
             return longest
         }
+        defer { heartbeat.cancel() }
         let plan = try await PackageExport.plan(game: container)
         heartbeat.cancel()
         let longest = await heartbeat.value

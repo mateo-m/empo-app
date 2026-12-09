@@ -128,9 +128,9 @@ struct RestoreSnapshotSheet: View {
     }
 
     private func press() {
+        guard !isRestoring else { return }
         // Only this case can warn, and the marker of an attached game needs a walk of its tree.
-        guard !isRestoring, VersionMarkerSheet.shows(mode: row.mode, scope: scope, markerDiffers: true)
-        else {
+        guard VersionMarkerSheet.shows(mode: row.mode, scope: scope, markerDiffers: true) else {
             run(scope: scope, replacesTheTree: false)
             return
         }
