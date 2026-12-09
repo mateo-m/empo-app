@@ -394,7 +394,7 @@ final class BackupsScreenModel {
             let provider = await BackupTargets.provider(for: descriptor)
         else { return NamespaceContents(games: [], preferences: []) }
         let scanned = try await RestoreScan(provider: provider, descriptor: descriptor)
-            .namespace(namespaceId, localMarkers: Self.localMarkers())
+            .namespace(namespaceId, localMarkers: await Self.localMarkers())
         let names = BackupGameNames()
         let sections = RestorePicker.sections(
             scanned.gameRows, among: GameIdentities.installedIdentities())
@@ -412,11 +412,12 @@ final class BackupsScreenModel {
 
     /// The marker of every installed tree, so a row can carry the
     /// version-marker flag of 11.10.
-    private static func localMarkers() -> [String: SnapshotManifest.VersionMarker] {
+    private static func localMarkers() async -> [String: SnapshotManifest.VersionMarker] {
         var markers: [String: SnapshotManifest.VersionMarker] = [:]
         for container in GameContainer.discover() {
+            guard !Task.isCancelled else { break }
             markers[BackupKeys.gameKey(containerFolderName: container.folderName)] =
-                GameIdentities.versionMarker(for: container)
+                await GameIdentities.versionMarker(for: container)
         }
         return markers
     }

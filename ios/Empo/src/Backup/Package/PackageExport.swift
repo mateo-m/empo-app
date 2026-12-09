@@ -51,7 +51,7 @@ enum PackageExport {
             mode: set.mode,
             containerFolderName: container.folderName,
             identityAlias: identity.aliases.last,
-            versionMarker: GameIdentities.versionMarker(for: container),
+            versionMarker: await GameIdentities.versionMarker(for: container),
             sharedDataDirectory: set.sharedDataDirectory,
             rescuedSavesBuckets: set.rescuedSavesBuckets,
             emptyDirectories: set.emptyDirectories,

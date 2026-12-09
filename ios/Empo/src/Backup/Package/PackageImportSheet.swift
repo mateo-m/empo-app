@@ -34,8 +34,9 @@ final class PackageImportModel {
             }
             self.record = record
             let source = try await PackageImport.open(record)
+            let rows = await PackageImport.rows(of: source)
             self.source = source
-            rows = PackageImport.rows(of: source)
+            self.rows = rows
             for row in rows {
                 installedGameKeys[row.snapshotId] = GameIdentities.match(row.identity).map {
                     BackupKeys.gameKey(containerFolderName: $0.folderName)

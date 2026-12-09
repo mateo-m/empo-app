@@ -60,7 +60,13 @@ enum GameIdentities {
     /// The marker of the game's tree. The JGP `manifestVersion`
     /// comes from `Metadata/metadata.json`, and it is `nil` for every
     /// import that was not a JoiPlay archive.
-    static func versionMarker(for container: GameContainer) -> SnapshotManifest.VersionMarker {
+    ///
+    /// The walk of a large game tree takes seconds, and iOS stops an
+    /// app whose main thread does not answer.
+    @concurrent
+    nonisolated static func versionMarker(
+        for container: GameContainer
+    ) async -> SnapshotManifest.VersionMarker {
         VersionMarkerBuilder.make(
             gameDirectory: container.gameURL,
             jgpManifestVersion: GameMetadata.load(from: container).manifestVersion)

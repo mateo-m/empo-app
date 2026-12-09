@@ -253,7 +253,6 @@ final class RestoreCoordinator {
             choice: replacesTheTree ? .replaceTheTree : .restore(scope),
             destination: destination,
             localFiles: localFiles,
-            localVersionMarker: container.map(GameIdentities.versionMarker(for:)),
             freeSpaceBytes: BackupRoot.freeSpaceBytes,
             mode: manifest.mode,
             movedAsideTree: movedAsideTree)
