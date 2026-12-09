@@ -194,7 +194,7 @@ final class BackupSheetModel {
     /// It throws only when no location answered, so one location
     /// that is down does not hide the backups on the others.
     func snapshots() async throws -> [SnapshotRow] {
-        let marker = GameIdentities.versionMarker(for: container)
+        let marker = await GameIdentities.versionMarker(for: container)
         var rows: [SnapshotRow] = []
         var failure: Error?
         for descriptor in BackupTargets.load() {

@@ -240,6 +240,8 @@ final class RestoreCoordinator {
         let destination = Self.destination(for: container, manifest: manifest)
         let localFiles = await Self.localFilesForTheRestore(
             of: Self.stream(of: row), destination: destination, manifest: manifest, scope: scope)
+        let localVersionMarker: SnapshotManifest.VersionMarker? =
+            if let container { await GameIdentities.versionMarker(for: container) } else { nil }
         guard !Task.isCancelled, !gameLaunches, !BackupDeviceConditions.isSessionLive else {
             return .stopped(.gameLaunched, RestoreResult())
         }
@@ -253,7 +255,7 @@ final class RestoreCoordinator {
             choice: replacesTheTree ? .replaceTheTree : .restore(scope),
             destination: destination,
             localFiles: localFiles,
-            localVersionMarker: container.map(GameIdentities.versionMarker(for:)),
+            localVersionMarker: localVersionMarker,
             freeSpaceBytes: BackupRoot.freeSpaceBytes,
             mode: manifest.mode,
             movedAsideTree: movedAsideTree)

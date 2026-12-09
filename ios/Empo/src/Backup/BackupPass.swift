@@ -323,7 +323,7 @@ final class BackupPass: BackupRunning {
                     identity: GameIdentities.identity(for: container),
                     title: name,
                     set: set,
-                    versionMarker: GameIdentities.versionMarker(for: container),
+                    versionMarker: await GameIdentities.versionMarker(for: container),
                     lastPlayedAt: metadata.lastPlayed))
         }
         return (games, names)

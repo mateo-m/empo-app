@@ -53,12 +53,12 @@ enum PackageImport {
 
     /// One row per included stream, with this device's version
     /// marker where it holds the game, per 12.6 and 11.10.
-    static func rows(of source: PackageSource) -> [SnapshotRow] {
+    static func rows(of source: PackageSource) async -> [SnapshotRow] {
         var markers: [String: SnapshotManifest.VersionMarker] = [:]
         for stream in source.manifest.streams {
             guard let container = GameIdentities.match(SnapshotIdentity(manifest: stream.manifest))
             else { continue }
-            markers[stream.key] = GameIdentities.versionMarker(for: container)
+            markers[stream.key] = await GameIdentities.versionMarker(for: container)
         }
         return PackageSource.rows(
             of: source.manifest, packageId: source.packageId, localVersionMarkers: markers)

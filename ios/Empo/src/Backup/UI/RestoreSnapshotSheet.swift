@@ -122,19 +122,26 @@ struct RestoreSnapshotSheet: View {
         return outcome == nil ? String(localized: "Restore") : String(localized: "Try again")
     }
 
-    private var markerDiffers: Bool {
+    private func markerDiffers() async -> Bool {
         guard let attachedGame else { return row.versionMarkerDiffers }
-        return GameIdentities.versionMarker(for: attachedGame) != row.versionMarker
+        return await GameIdentities.versionMarker(for: attachedGame) != row.versionMarker
     }
 
     private func press() {
-        if VersionMarkerSheet.shows(
-            mode: row.mode, scope: scope, markerDiffers: markerDiffers)
-        {
-            sheets.show(.marker)
-            return
+        guard !isRestoring else { return }
+        // The walk of the attached game's tree can take seconds, so Stop must reach it and a
+        // second press must not start another.
+        restoring = Task {
+            let warns = VersionMarkerSheet.shows(
+                mode: row.mode, scope: scope, markerDiffers: await markerDiffers())
+            restoring = nil
+            guard !Task.isCancelled else { return }
+            if warns {
+                sheets.show(.marker)
+            } else {
+                run(scope: scope, replacesTheTree: false)
+            }
         }
-        run(scope: scope, replacesTheTree: false)
     }
 
     private func run(scope: RestoreScope, replacesTheTree: Bool) {
