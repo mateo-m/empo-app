@@ -56,6 +56,7 @@ enum PackageImport {
     static func rows(of source: PackageSource) async -> [SnapshotRow] {
         var markers: [String: SnapshotManifest.VersionMarker] = [:]
         for stream in source.manifest.streams {
+            guard !Task.isCancelled else { break }
             guard let container = GameIdentities.match(SnapshotIdentity(manifest: stream.manifest))
             else { continue }
             markers[stream.key] = await GameIdentities.versionMarker(for: container)
