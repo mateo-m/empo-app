@@ -128,15 +128,20 @@ struct RestoreSnapshotSheet: View {
     }
 
     private func press() {
-        guard !isRestoring else { return }
-        // The walk of the attached game's tree can take seconds, so Stop must reach it and a
-        // second press must not start another.
+        // Only this case can warn, and the marker of an attached game needs a walk of its tree.
+        guard !isRestoring, VersionMarkerSheet.shows(mode: row.mode, scope: scope, markerDiffers: true)
+        else {
+            run(scope: scope, replacesTheTree: false)
+            return
+        }
+        outcome = nil
+        // The walk can take seconds. A second press must not start another, and Stop skips the
+        // restore that follows.
         restoring = Task {
-            let warns = VersionMarkerSheet.shows(
-                mode: row.mode, scope: scope, markerDiffers: await markerDiffers())
+            let differs = await markerDiffers()
             restoring = nil
             guard !Task.isCancelled else { return }
-            if warns {
+            if differs {
                 sheets.show(.marker)
             } else {
                 run(scope: scope, replacesTheTree: false)

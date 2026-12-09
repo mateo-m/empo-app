@@ -9,12 +9,13 @@ import XCTest
 @MainActor
 final class PackageExportMainThreadTests: XCTestCase {
 
-    private var container: GameContainer!
+    /// A run that stops before `tearDown` leaves the files, so the next `setUp` removes them.
+    private let container = GameContainer(folderName: "export-main-thread")
 
     override func setUp() async throws {
         try await super.setUp()
-        container = GameContainer(folderName: "export-main-thread-\(UUID().uuidString)")
         let fm = FileManager.default
+        try? fm.removeItem(at: container.url)
         for folder in 0..<40 {
             let directory = container.gameURL.appendingPathComponent("Graphics/\(folder)", isDirectory: true)
             try fm.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -31,11 +32,16 @@ final class PackageExportMainThreadTests: XCTestCase {
         try await super.tearDown()
     }
 
-    /// iOS stops an app whose main thread does not answer for some seconds. Apple counts a stop
-    /// of 250 ms as a hang.
     func testTheExportPlanOfALargeGameLeavesTheMainThreadFree() async throws {
+        _ = VersionMarkerBuilder.make(gameDirectory: container.gameURL)
+        let walk = ContinuousClock().measure {
+            _ = VersionMarkerBuilder.make(gameDirectory: container.gameURL)
+        }
+        XCTAssertGreaterThan(walk, .milliseconds(100), "the tree is too small to show a stop")
+
+        let start = ContinuousClock.now
         let heartbeat = Task { @MainActor in
-            var last = ContinuousClock.now
+            var last = start
             var longest = Duration.zero
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(5))
@@ -50,6 +56,6 @@ final class PackageExportMainThreadTests: XCTestCase {
         let longest = await heartbeat.value
 
         XCTAssertEqual(plan.streams.first?.versionMarker.fileCount, 20_000)
-        XCTAssertLessThan(longest, .milliseconds(250), "the main thread stopped for \(longest)")
+        XCTAssertLessThan(longest, walk / 4, "the main thread stopped for \(longest), the walk takes \(walk)")
     }
 }
