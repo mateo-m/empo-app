@@ -131,9 +131,9 @@ actor GoogleDriveTarget: BackupProvider, AccountReading {
         }
     }
 
-    func account() async -> BackupAccount? {
+    func account(onAnyNetwork: Bool) async -> BackupAccount? {
         guard let url = GoogleDrive.aboutURL(fields: "user"),
-            let answer = try? await api(URLRequest(url: url)), answer.isSuccess
+            let answer = try? await api(URLRequest(url: url), onAnyNetwork: onAnyNetwork), answer.isSuccess
         else { return nil }
         return GoogleDrive.account(fromBody: answer.body)
     }
@@ -505,9 +505,11 @@ actor GoogleDriveTarget: BackupProvider, AccountReading {
         }
     }
 
-    private func api(_ request: URLRequest) async throws(BackupProviderError) -> HTTPAnswer {
+    private func api(
+        _ request: URLRequest, onAnyNetwork: Bool = false
+    ) async throws(BackupProviderError) -> HTTPAnswer {
         try await tokens.send(request) { request throws(BackupProviderError) in
-            try await BackupAPISession.shared.send(request)
+            try await BackupAPISession.shared.send(request, onAnyNetwork: onAnyNetwork)
         }
     }
 

@@ -21,7 +21,8 @@ struct OAuthService: Sendable {
 
 /// A service that can name the account it signed in to.
 protocol AccountReading: Sendable {
-    func account() async -> BackupAccount?
+    /// `onAnyNetwork` ignores the cellular switch and Low Data Mode.
+    func account(onAnyNetwork: Bool) async -> BackupAccount?
 }
 
 /// The one OAuth sign-in of SPEC 8.10, for every service that uses

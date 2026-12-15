@@ -486,12 +486,12 @@ final class GoogleDriveTests: XCTestCase {
 
     func testTheUserAnswerGivesTheNameTheEmailAndThePhoto() {
         let body = Data(
-            #"{"user":{"kind":"drive#user","displayName":"Player One","emailAddress":"player@example.com","photoLink":"https://lh3.googleusercontent.com/a/photo=s64","me":true}}"#
+            #"{"user":{"kind":"drive#user","displayName":"Player One","emailAddress":"player@example.com","photoLink":"https://lh3.googleusercontent.com/a/photo=s64","me":true,"permissionId":"0123"}}"#
                 .utf8)
         XCTAssertEqual(
             GoogleDrive.account(fromBody: body),
             BackupAccount(
-                name: "Player One", email: "player@example.com",
+                id: "0123", name: "Player One", email: "player@example.com",
                 photo: URL(string: "https://lh3.googleusercontent.com/a/photo=s64")))
     }
 

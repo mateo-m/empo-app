@@ -376,7 +376,8 @@ extension Dropbox {
             return nil
         }
         return BackupAccount(
-            jsonName: (root["name"] as? [String: Any])?["display_name"],
+            jsonId: root["account_id"],
+            name: (root["name"] as? [String: Any])?["display_name"],
             email: root["email"], photo: root["profile_photo_url"])
     }
 }

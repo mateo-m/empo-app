@@ -532,7 +532,8 @@ extension GoogleDrive {
             let user = root["user"] as? [String: Any]
         else { return nil }
         return BackupAccount(
-            jsonName: user["displayName"], email: user["emailAddress"], photo: user["photoLink"])
+            jsonId: user["permissionId"], name: user["displayName"], email: user["emailAddress"],
+            photo: user["photoLink"])
     }
 
     /// Drive sends a byte count as a string. An older field may send

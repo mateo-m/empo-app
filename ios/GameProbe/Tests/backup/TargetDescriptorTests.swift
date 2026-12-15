@@ -15,6 +15,7 @@ final class TargetDescriptorTests: XCTestCase {
         accountHint: "player@example.com",
         accountName: "Player One",
         accountPhoto: URL(string: "https://photos.example.com/player.jpg"),
+        accountId: "dbid:1",
         root: "/Apps/Empo/",
         sizeThresholdBytes: 512 * 1024 * 1024,
         capBytes: 20 * 1024 * 1024 * 1024,
@@ -50,7 +51,7 @@ final class TargetDescriptorTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
-    func testADescriptorCarriesTheTenNonSecretFieldsAndNothingElse() throws {
+    func testADescriptorCarriesTheElevenNonSecretFieldsAndNothingElse() throws {
         let data = try TargetDescriptorFile(targets: [descriptor]).jsonData()
         let object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -59,8 +60,8 @@ final class TargetDescriptorTests: XCTestCase {
         XCTAssertEqual(
             Set(targets[0].keys),
             [
-                "id", "provider", "label", "accountHint", "accountName", "accountPhoto", "root",
-                "sizeThresholdBytes", "capBytes", "isPaused",
+                "id", "provider", "label", "accountHint", "accountName", "accountPhoto", "accountId",
+                "root", "sizeThresholdBytes", "capBytes", "isPaused",
             ])
     }
 
@@ -79,6 +80,7 @@ final class TargetDescriptorTests: XCTestCase {
         XCTAssertNil(shared.accountHint)
         XCTAssertNil(shared.accountName)
         XCTAssertNil(shared.accountPhoto)
+        XCTAssertNil(shared.accountId)
         XCTAssertEqual(shared.label, descriptor.label)
         XCTAssertEqual(shared.root, descriptor.root)
         XCTAssertEqual(shared.capBytes, descriptor.capBytes)
@@ -95,6 +97,7 @@ final class TargetDescriptorTests: XCTestCase {
         XCTAssertEqual(kept.accountHint, descriptor.accountHint)
         XCTAssertEqual(kept.accountName, descriptor.accountName)
         XCTAssertEqual(kept.accountPhoto, descriptor.accountPhoto)
+        XCTAssertEqual(kept.accountId, descriptor.accountId)
         XCTAssertEqual(kept.label, "the other name")
         XCTAssertTrue(kept.isPaused)
     }
@@ -108,6 +111,7 @@ final class TargetDescriptorTests: XCTestCase {
         XCTAssertEqual(read.accountHint, "this account")
         XCTAssertNil(read.accountName)
         XCTAssertNil(read.accountPhoto)
+        XCTAssertNil(read.accountId)
     }
 
     func testTheSignedInAccountNamesTheTargetByItsEmail() {
@@ -123,6 +127,12 @@ final class TargetDescriptorTests: XCTestCase {
         XCTAssertEqual(target.accountHint, "p@example.com")
         XCTAssertEqual(target.accountName, "Player One")
         XCTAssertEqual(target.accountPhoto, URL(string: "https://example.com/p.jpg"))
+    }
+
+    func testAnAnswerWithNoAccountIdKeepsTheIdTheTargetHolds() {
+        var target = descriptor
+        target.take(BackupAccount(name: "Player One", email: nil, photo: nil))
+        XCTAssertEqual(target.accountId, "dbid:1")
     }
 
     func testADescriptorWithoutAnAccountHintIsAPlaceholder() {

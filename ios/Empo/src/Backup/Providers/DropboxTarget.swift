@@ -109,11 +109,11 @@ actor DropboxTarget: BackupProvider, AccountReading {
         }
     }
 
-    func account() async -> BackupAccount? {
+    func account(onAnyNetwork: Bool) async -> BackupAccount? {
         // Like `get_space_usage`, the endpoint refuses a body.
         guard var request = try? apiRequest(.currentAccount) else { return nil }
         request.setValue(nil, forHTTPHeaderField: "Content-Type")
-        guard let answer = try? await api(request), answer.isSuccess
+        guard let answer = try? await api(request, onAnyNetwork: onAnyNetwork), answer.isSuccess
         else { return nil }
         return Dropbox.account(fromBody: answer.body)
     }
@@ -397,9 +397,11 @@ actor DropboxTarget: BackupProvider, AccountReading {
         return request
     }
 
-    private func api(_ request: URLRequest) async throws(BackupProviderError) -> HTTPAnswer {
+    private func api(
+        _ request: URLRequest, onAnyNetwork: Bool = false
+    ) async throws(BackupProviderError) -> HTTPAnswer {
         try await tokens.send(request) { request throws(BackupProviderError) in
-            try await BackupAPISession.shared.send(request)
+            try await BackupAPISession.shared.send(request, onAnyNetwork: onAnyNetwork)
         }
     }
 
