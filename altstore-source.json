@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.14.0",
+          "buildVersion": "962",
+          "date": "2026-12-15",
+          "localizedDescription": "New\n• Split oversized bitmaps into GPU page textures and drop the Ruby tilemap patch\n\nFixed\n• Compute the version marker off the main thread\n• Send missing windows functions to sentry as logs, not issues\n• Stop the freeze when the phone turns while a game loads\n• Open get items in games with Arcky's Poke Market\n• Give the hn_light dark sprite stub a bitmap that the game's dispose can free\n• Stop the audio thread before the movie frees its audio queue\n• Let const_get of a missing constant raise NameError\n• Give plugins the kernel release of the os module\n• Give plugins a child_process module whose calls fail as in Node\n\nOther changes\n• Update the core and ANGLE pins",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.14.0/Empo-ios.ipa",
+          "size": 102313563,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.13.2",
           "buildVersion": "955",
           "date": "2026-12-07",
