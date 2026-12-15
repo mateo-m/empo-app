@@ -222,10 +222,16 @@ enum BackupTargetAdd {
         return values
     }
 
+    /// The targets a sign-in holds. Their tokens can still go back to
+    /// the old ones, so nothing else may save the account they open.
+    private(set) static var signingInAgain: Set<String> = []
+
     /// Signs in again to a browser or iCloud target, then runs the
     /// same check, per 13.7. The typed services go through
     /// `signInForm` and the form instead.
     static func signInAgain(_ target: TargetDescriptor) async -> Outcome {
+        signingInAgain.insert(target.id)
+        defer { signingInAgain.remove(target.id) }
         switch target.provider {
         case .iCloudDrive:
             guard let provider = await ICloudDriveGate.shared.target() else {

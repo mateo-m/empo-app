@@ -149,8 +149,10 @@ enum BackupTargets {
     /// Locations added before Empo kept the account id take it once.
     static func readTheMissingAccounts() async {
         for target in load() where target.accountId == nil && !target.isPlaceholder {
-            guard let reader = await provider(for: target) as? any AccountReading,
-                let account = await reader.account(onAnyNetwork: false)
+            guard !BackupTargetAdd.signingInAgain.contains(target.id),
+                let reader = await provider(for: target) as? any AccountReading,
+                let account = await reader.account(onAnyNetwork: false),
+                !BackupTargetAdd.signingInAgain.contains(target.id)
             else { continue }
             do {
                 try update { targets in
