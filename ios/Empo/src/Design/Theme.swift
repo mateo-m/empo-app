@@ -160,7 +160,9 @@ private struct CenteredOnScreen: ViewModifier {
         GeometryReader { screen in
             content
                 .padding(.horizontal, min(screen.safeAreaInsets.leading, screen.safeAreaInsets.trailing))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The zero minimums keep this frame at the screen size, so a
+                // banner that is larger than the screen stays centered.
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .ignoresSafeArea(.container, edges: .horizontal)
         }
     }
