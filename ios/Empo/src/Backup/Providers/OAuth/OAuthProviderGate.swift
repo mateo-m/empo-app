@@ -86,8 +86,9 @@ extension OAuthProviderGate {
     ///
     /// `accountId` gives the account the target already holds, or `nil`
     /// for a target that holds none yet. It runs after the browser
-    /// closes, because the launch can save the id while it is open. Another account throws before
-    /// anything is saved, so a run in progress never writes to it.
+    /// closes, because the launch can save the id while it is open.
+    /// Another account throws before anything is saved, so a run in
+    /// progress never writes to it.
     @discardableResult
     func signIn(
         targetId: String, presenting viewController: UIViewController,

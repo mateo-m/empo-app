@@ -12,8 +12,8 @@ import GameProbe
 /// background stack is what 9.2 refuses, and this is not one: it
 /// carries no file and it wakes the app for nothing.
 ///
-/// The two network flags of 7.4 ride every request, because the user
-/// can turn the cellular switch at any moment.
+/// The two network flags of 7.4 ride every backup request, because the
+/// user can turn the cellular switch at any moment.
 final class BackupAPISession: Sendable {
 
     static let shared = BackupAPISession()
