@@ -101,12 +101,15 @@ enum ErrorReports {
             game: game, saveLoad: saveLoad)
     }
 
-    /// One issue for each function, so the list of issues ranks the
-    /// functions by the number of game sessions that called them.
+    /// A log, not an issue: one game start can call ten of them, and as
+    /// issues they used up the month's error limit, so Sentry dropped
+    /// the crashes too. The count of logs for each `function` ranks them.
     static func windowsFunctionMissing(_ name: String, game: Game?) {
-        send(
-            "The game called a Windows function that Empo does not have: \(name)", level: .info,
-            fingerprint: ["windows-function-missing", name], game: game, saveLoad: nil)
+        guard SentrySDK.isEnabled else { return }
+        var attributes = ["function": name]
+        attributes["game"] = game?.title
+        SentrySDK.logger.info(
+            "The game called a Windows function that Empo does not have.", attributes: attributes)
     }
 
     /// The bundle path holds an ID that stays the same for each install.
