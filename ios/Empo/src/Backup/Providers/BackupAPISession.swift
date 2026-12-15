@@ -32,7 +32,10 @@ final class BackupAPISession: Sendable {
         session = URLSession(configuration: configuration)
     }
 
-    func answer(for request: URLRequest) async throws -> (Data, URLResponse) {
+    func answer(
+        for request: URLRequest, onAnyNetwork: Bool = false
+    ) async throws -> (Data, URLResponse) {
+        guard !onAnyNetwork else { return try await session.data(for: request) }
         var request = request
         let policy = BackupNetwork.policy
         request.allowsExpensiveNetworkAccess = policy.allowsExpensiveNetworkAccess
@@ -45,9 +48,14 @@ final class BackupAPISession: Sendable {
     /// A request that got no answer is a transport failure and 8.4
     /// decides from it. A request that did get one comes back whole,
     /// because only the provider knows what its own body means.
-    func send(_ request: URLRequest) async throws(BackupProviderError) -> HTTPAnswer {
+    ///
+    /// `onAnyNetwork` is for a small request that the user waits for,
+    /// such as the account after a sign-in. It moves no backup.
+    func send(
+        _ request: URLRequest, onAnyNetwork: Bool = false
+    ) async throws(BackupProviderError) -> HTTPAnswer {
         do {
-            let (data, response) = try await answer(for: request)
+            let (data, response) = try await answer(for: request, onAnyNetwork: onAnyNetwork)
             guard let http = response as? HTTPURLResponse else { throw BackupProviderError.offline }
             return HTTPAnswer(status: http.statusCode, body: data, response: http)
         } catch let error as BackupProviderError {

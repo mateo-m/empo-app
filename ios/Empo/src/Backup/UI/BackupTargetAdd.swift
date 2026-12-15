@@ -244,14 +244,18 @@ enum BackupTargetAdd {
             }
             // The row can be older than the file, which takes the id
             // after launch.
-            let accountId = BackupTargets.load().first { $0.id == target.id }?.accountId
+            var saved = target
+            let accountId = { @MainActor in
+                saved = try BackupTargets.read().first { $0.id == target.id } ?? target
+                return saved.accountId
+            }
             do {
                 let signedIn =
                     target.provider == .dropbox
                     ? try await DropboxGate.shared.signIn(
-                        targetId: target.id, accountId: accountId, presenting: screen)
+                        targetId: target.id, presenting: screen, accountId: accountId)
                     : try await GoogleDriveGate.shared.signIn(
-                        targetId: target.id, accountId: accountId, presenting: screen)
+                        targetId: target.id, presenting: screen, accountId: accountId)
                 guard signedIn else { return .cancelled }
             } catch {
                 return .failed(signInFailure(error, provider: target.provider))
@@ -260,7 +264,7 @@ enum BackupTargetAdd {
                 putBack(before, targetId: target.id)
                 return .failed(openFailedLine)
             }
-            return await check(target, provider: provider, secretBefore: before)
+            return await check(saved, provider: provider, secretBefore: before)
         case .s3, .webdav:
             return .failed(String(localized: "Enter the password for this location again."))
         }
@@ -293,7 +297,7 @@ enum BackupTargetAdd {
         _ descriptor: TargetDescriptor, provider: some BackupProvider
     ) async -> Outcome {
         var descriptor = descriptor
-        if let account = await (provider as? any AccountReading)?.account() {
+        if let account = await (provider as? any AccountReading)?.account(onAnyNetwork: true) {
             descriptor.take(account)
         }
         // The probe upload goes through the background session, which
@@ -340,7 +344,7 @@ enum BackupTargetAdd {
         switch error {
         case let error as BackupProviderError: return error.line(for: provider)
         case is BackupKeychain.Failure: return keychainFailedLine
-        case is WrongAccount: return wrongAccountLine
+        case AccountCheckFailure.otherAccount: return wrongAccountLine
         default: return String(localized: "Empo couldn't finish the sign-in. Try again.")
         }
     }

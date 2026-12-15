@@ -39,8 +39,11 @@ protocol OAuthProviderGate: AnyObject {
     static func makeTarget(tokens: OAuthTokenStore) -> Target
 }
 
-/// The sign-in named another account than the one the target holds.
-struct WrongAccount: Error {}
+/// Why a sign-in saved nothing for a target that holds an account.
+enum AccountCheckFailure: Error {
+    case otherAccount
+    case unreadable
+}
 
 extension OAuthProviderGate {
 
@@ -81,12 +84,14 @@ extension OAuthProviderGate {
     /// caller runs the permission check of 8.7 after it, because a
     /// re-sign-in reruns the check.
     ///
-    /// `accountId` is the account the target already holds, or `nil`
-    /// for a target that holds none yet. Another account throws before
+    /// `accountId` gives the account the target already holds, or `nil`
+    /// for a target that holds none yet. It runs after the browser
+    /// closes, because the launch can save the id while it is open. Another account throws before
     /// anything is saved, so a run in progress never writes to it.
     @discardableResult
     func signIn(
-        targetId: String, accountId: String? = nil, presenting viewController: UIViewController
+        targetId: String, presenting viewController: UIViewController,
+        accountId: @MainActor () throws -> String? = { nil }
     ) async throws -> Bool {
         guard let service = Self.service else {
             throw BackupProviderError.rejected(message: Self.noKeyLine)
@@ -97,7 +102,7 @@ extension OAuthProviderGate {
         else {
             return false
         }
-        try await save(tokens, targetId: targetId, accountId: accountId, service: service)
+        try await save(tokens, targetId: targetId, accountId: try accountId(), service: service)
         return true
     }
 
@@ -108,8 +113,8 @@ extension OAuthProviderGate {
     ) async throws {
         if let accountId {
             guard let signedIn = await account(of: tokens, targetId: targetId, service: service)?.id
-            else { throw BackupProviderError.offline }
-            guard signedIn == accountId else { throw WrongAccount() }
+            else { throw AccountCheckFailure.unreadable }
+            guard signedIn == accountId else { throw AccountCheckFailure.otherAccount }
         }
         // A target with no account id yet may get another account,
         // whose folders the old target's caches do not hold.
@@ -134,7 +139,7 @@ extension OAuthProviderGate {
             service: OAuthTokenStore.Service(
                 kind: Self.kind, tokenEndpoint: service.tokenEndpoint, clientId: service.clientId),
             tokens: tokens)
-        return await Self.makeTarget(tokens: store).account()
+        return await Self.makeTarget(tokens: store).account(onAnyNetwork: true)
     }
 
     /// Forgets a target's store. Removing a target removes its

@@ -23,9 +23,30 @@ final class OAuthAccountCheckTests: XCTestCase {
             try await signIn(token: "dbid:2", accountId: "dbid:1")
             XCTFail("the other account was saved")
         } catch {
-            XCTAssertTrue(error is WrongAccount, "\(error)")
+            XCTAssertEqual(error as? AccountCheckFailure, .otherAccount)
         }
         XCTAssertEqual(savedTokens, old)
+    }
+
+    /// A run holds the store while the user signs in.
+    func testARunKeepsItsTokensUntilTheSameAccountSignsIn() async throws {
+        try BackupKeychain.setSecret(json: old, targetId: targetId)
+        let gate = FakeGate()
+        let run = try XCTUnwrap(gate.store(for: targetId))
+
+        do {
+            try await signIn(token: "dbid:2", accountId: "dbid:1", gate: gate)
+            XCTFail("the other account was saved")
+        } catch {
+            XCTAssertEqual(error as? AccountCheckFailure, .otherAccount)
+        }
+        let kept = try await run.accessToken()
+        XCTAssertEqual(kept, "old")
+
+        try await signIn(token: "dbid:1", accountId: "dbid:1", gate: gate)
+        let replaced = try await run.accessToken()
+        XCTAssertEqual(replaced, "dbid:1")
+        XCTAssertEqual(savedTokens?.accessToken, "dbid:1")
     }
 
     func testAnAccountThatDoesNotReadSavesNothing() async throws {
@@ -34,7 +55,7 @@ final class OAuthAccountCheckTests: XCTestCase {
             try await signIn(token: "", accountId: "dbid:1")
             XCTFail("an unknown account was saved")
         } catch {
-            XCTAssertEqual(error as? BackupProviderError, .offline)
+            XCTAssertEqual(error as? AccountCheckFailure, .unreadable)
         }
         XCTAssertEqual(savedTokens, old)
     }
@@ -55,8 +76,10 @@ final class OAuthAccountCheckTests: XCTestCase {
         BackupKeychain.secret(OAuthTokens.self, targetId: targetId)
     }
 
-    private func signIn(token: String, accountId: String?) async throws {
-        try await FakeGate().save(
+    private func signIn(
+        token: String, accountId: String?, gate: FakeGate? = nil
+    ) async throws {
+        try await (gate ?? FakeGate()).save(
             OAuthTokens(accessToken: token, refreshToken: "new-refresh", expiresAt: nil),
             targetId: targetId, accountId: accountId, service: try XCTUnwrap(FakeGate.service))
     }
@@ -85,7 +108,7 @@ private struct FakeTarget: BackupProvider, AccountReading {
     let tokens: OAuthTokenStore
     let capabilities = TargetCapabilities()
 
-    func account() async -> BackupAccount? {
+    func account(onAnyNetwork: Bool) async -> BackupAccount? {
         guard let id = try? await tokens.accessToken(), !id.isEmpty else { return nil }
         return BackupAccount(id: id, name: "Player One", email: "player@example.com", photo: nil)
     }

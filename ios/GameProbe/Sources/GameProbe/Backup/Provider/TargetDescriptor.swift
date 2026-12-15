@@ -32,7 +32,7 @@ public struct BackupAccount: Equatable, Sendable {
         let id = (id as? String).flatMap { $0.isEmpty ? nil : $0 }
         let name = (name as? String).flatMap { $0.isEmpty ? nil : $0 }
         let email = (email as? String).flatMap { $0.isEmpty ? nil : $0 }
-        guard name != nil || email != nil else { return nil }
+        guard id != nil || name != nil || email != nil else { return nil }
         self.init(
             id: id, name: name, email: email, photo: (photo as? String).flatMap(URL.init(string:)))
     }

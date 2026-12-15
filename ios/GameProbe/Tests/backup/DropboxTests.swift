@@ -426,6 +426,12 @@ final class DropboxTests: XCTestCase {
             BackupAccount(name: "Player One", email: "player@example.com", photo: nil))
     }
 
+    func testAnAccountWithOnlyAnIdStillAnswersIt() {
+        XCTAssertEqual(
+            Dropbox.account(fromBody: Data(#"{"account_id":"dbid:1"}"#.utf8)),
+            BackupAccount(id: "dbid:1", name: nil, email: nil, photo: nil))
+    }
+
     func testAnAnswerWithNoAccountIsNil() {
         XCTAssertNil(Dropbox.account(fromBody: Data("{}".utf8)))
         XCTAssertNil(Dropbox.account(fromBody: Data("not json".utf8)))

@@ -150,11 +150,14 @@ enum BackupTargets {
     static func readTheMissingAccounts() async {
         for target in load() where target.accountId == nil && !target.isPlaceholder {
             guard let reader = await provider(for: target) as? any AccountReading,
-                let account = await reader.account()
+                let account = await reader.account(onAnyNetwork: false)
             else { continue }
             do {
                 try update { targets in
-                    guard let index = targets.firstIndex(where: { $0.id == target.id }) else { return }
+                    // A sign-in can save its account during the request.
+                    guard let index = targets.firstIndex(where: { $0.id == target.id }),
+                        targets[index].accountId == nil
+                    else { return }
                     targets[index].take(account)
                 }
             } catch {
