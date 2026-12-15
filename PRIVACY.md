@@ -2,7 +2,7 @@ Empo runs on your iPhone, iPad, or Mac. There is no Empo account. The one Empo
 server, `api.empo.mateo.sh`, takes part only when you sign in with Patreon for
 Empo Plus.
 
-Last update: 25 November 2026.
+Last update: 15 December 2026.
 
 ## What Empo collects
 
@@ -10,11 +10,13 @@ Only error reports. Empo has no analytics and no advertising.
 
 When a game shows an error or crashes, Empo sends an error
 report to Sentry, the service that collects these reports for me. Empo also
-sends a report when it repairs a broken value in a save file, and when a game
-closed while Empo was in the background. A report holds:
+sends a report when it repairs a broken value in a save file, when a game
+closed while Empo was in the background, and when a game calls a Windows
+function that Empo does not have. A report holds:
 
 - The error message, the fact that the game crashed, the type of value that
-  Empo repaired, or the fact that the game closed in the background.
+  Empo repaired, the fact that the game closed in the background, or the name of
+  the Windows function.
 - For a close in the background: the game engine, whether the game ran in its
   own process, whether Empo or only the game closed, and whether the game was
   loading, running, or paused.
