@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.14.0 - 2026-12-15
+
+### Bug Fixes
+
+- Compute the version marker off the main thread (#367) ([`7244f96`](https://github.com/mateo-m/empo-app/commit/7244f963e7c820f93161d96a3d58685a5ab4d045))
+- Send missing windows functions to sentry as logs, not issues (#369) ([`ed3ffa4`](https://github.com/mateo-m/empo-app/commit/ed3ffa47943a0b85c6e52923979aca7d7479048d))
+- Stop the freeze when the phone turns while a game loads (#370) ([`43e6f16`](https://github.com/mateo-m/empo-app/commit/43e6f169061b41f79e87da1b4c238337c62aee9a))
+- Open get items in games with Arcky's Poke Market (mateo-m/mkxp-z-apple-mobile#141) ([`cf355d8`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/cf355d89e337153a92eed6ddf6f8abd220425b8e))
+- Give the hn_light dark sprite stub a bitmap that the game's dispose can free (mateo-m/mkxp-z-apple-mobile#140) ([`b8d6efd`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/b8d6efd6bd569236cb6d221a804a62ee831ac435))
+- Stop the audio thread before the movie frees its audio queue (mateo-m/mkxp-z-apple-mobile#143) ([`a14134b`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/a14134bdd91103b2f92fa65aa7325a112077c8fe))
+- Let const_get of a missing constant raise NameError (mateo-m/mkxp-z-apple-mobile#142) ([`a7ce043`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/a7ce043a86a6193c0a161770cef607d7aebdd129))
+- Give plugins the kernel release of the os module (mateo-m/mvmz-apple-mobile#15) ([`cdba471`](https://github.com/mateo-m/mvmz-apple-mobile/commit/cdba471380057383d617565e1ebf171e57d8a46e))
+- Give plugins a child_process module whose calls fail as in Node (mateo-m/mvmz-apple-mobile#16) ([`a4b09f2`](https://github.com/mateo-m/mvmz-apple-mobile/commit/a4b09f24e2e8182aa8cca1806f2065bfe03f81e4))
+
+### Features
+
+- Split oversized bitmaps into GPU page textures and drop the Ruby tilemap patch (mateo-m/mkxp-z-apple-mobile#139) ([`1edfcfe`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/1edfcfec17c2151babeb977a73a145960034152b))
+
+### Other
+
+- Update the core and ANGLE pins (#372) ([`9334d65`](https://github.com/mateo-m/empo-app/commit/9334d65dd80a3e54a10a3e595aae73471dce647d))
+
 ## 0.13.2 - 2026-12-07
 
 ### Bug Fixes
