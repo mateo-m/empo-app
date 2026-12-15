@@ -153,18 +153,18 @@ extension View {
 }
 
 private struct CenteredOnScreen: ViewModifier {
-    @State private var sideInset: CGFloat = 0
-
+    // The reader sits outside the padding. During a rotation, the padding
+    // changes the safe area that the padded view itself reads, and a
+    // padding that follows that value never settles.
     func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, sideInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea(.container, edges: .horizontal)
-            .onGeometryChange(
-                for: CGFloat.self,
-                of: { min($0.safeAreaInsets.leading, $0.safeAreaInsets.trailing) },
-                action: { sideInset = $0 }
-            )
+        GeometryReader { screen in
+            content
+                .padding(.horizontal, min(screen.safeAreaInsets.leading, screen.safeAreaInsets.trailing))
+                // The zero minimums keep this frame at the screen size, so a
+                // banner that is larger than the screen stays centered.
+                .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                .ignoresSafeArea(.container, edges: .horizontal)
+        }
     }
 }
 
