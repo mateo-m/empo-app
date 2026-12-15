@@ -242,13 +242,16 @@ enum BackupTargetAdd {
             } catch {
                 return .failed(keychainFailedLine)
             }
+            // The row can be older than the file, which takes the id
+            // after launch.
+            let accountId = BackupTargets.load().first { $0.id == target.id }?.accountId
             do {
                 let signedIn =
                     target.provider == .dropbox
                     ? try await DropboxGate.shared.signIn(
-                        targetId: target.id, presenting: screen)
+                        targetId: target.id, accountId: accountId, presenting: screen)
                     : try await GoogleDriveGate.shared.signIn(
-                        targetId: target.id, presenting: screen)
+                        targetId: target.id, accountId: accountId, presenting: screen)
                 guard signedIn else { return .cancelled }
             } catch {
                 return .failed(signInFailure(error, provider: target.provider))
@@ -337,6 +340,7 @@ enum BackupTargetAdd {
         switch error {
         case let error as BackupProviderError: return error.line(for: provider)
         case is BackupKeychain.Failure: return keychainFailedLine
+        case is WrongAccount: return wrongAccountLine
         default: return String(localized: "Empo couldn't finish the sign-in. Try again.")
         }
     }
@@ -344,6 +348,10 @@ enum BackupTargetAdd {
     static let noSignInScreenLine = String(localized: "Empo couldn't show the sign-in page. Try again.")
     private static let openFailedLine = String(
         localized: "Empo couldn't open this location after you signed in. Try again.")
+    private static let wrongAccountLine = String(
+        localized:
+            "This location uses a different account. Sign in with that account, or add this one as a new location."
+    )
     private static let keychainFailedLine = String(
         localized: "Empo couldn't save the sign-in on this device. Try again.")
 }

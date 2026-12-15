@@ -16,7 +16,7 @@ import UIKit
 @MainActor
 protocol OAuthProviderGate: AnyObject {
 
-    associatedtype Target: BackupProvider
+    associatedtype Target: BackupProvider & AccountReading
 
     /// The service of section 9 this gate opens.
     static var kind: BackupProviderKind { get }
@@ -38,6 +38,9 @@ protocol OAuthProviderGate: AnyObject {
 
     static func makeTarget(tokens: OAuthTokenStore) -> Target
 }
+
+/// The sign-in named another account than the one the target holds.
+struct WrongAccount: Error {}
 
 extension OAuthProviderGate {
 
@@ -77,9 +80,13 @@ extension OAuthProviderGate {
     /// It runs at add time and again after the auth loss of 8.10. The
     /// caller runs the permission check of 8.7 after it, because a
     /// re-sign-in reruns the check.
+    ///
+    /// `accountId` is the account the target already holds, or `nil`
+    /// for a target that holds none yet. Another account throws before
+    /// anything is saved, so a run in progress never writes to it.
     @discardableResult
     func signIn(
-        targetId: String, presenting viewController: UIViewController
+        targetId: String, accountId: String? = nil, presenting viewController: UIViewController
     ) async throws -> Bool {
         guard let service = Self.service else {
             throw BackupProviderError.rejected(message: Self.noKeyLine)
@@ -90,8 +97,22 @@ extension OAuthProviderGate {
         else {
             return false
         }
-        // The sign-in may name another account, whose folders the old
-        // target's caches do not hold.
+        try await save(tokens, targetId: targetId, accountId: accountId, service: service)
+        return true
+    }
+
+    /// Writes the tokens of a sign-in, once they open the account the
+    /// target holds.
+    func save(
+        _ tokens: OAuthTokens, targetId: String, accountId: String?, service: OAuthService
+    ) async throws {
+        if let accountId {
+            guard let signedIn = await account(of: tokens, targetId: targetId, service: service)?.id
+            else { throw BackupProviderError.offline }
+            guard signedIn == accountId else { throw WrongAccount() }
+        }
+        // A target with no account id yet may get another account,
+        // whose folders the old target's caches do not hold.
         targets[targetId] = nil
         if let store = stores[targetId] {
             try await store.replace(with: tokens)
@@ -99,7 +120,21 @@ extension OAuthProviderGate {
             try BackupKeychain.setSecret(json: tokens, targetId: targetId)
             _ = store(for: targetId)
         }
-        return true
+    }
+
+    private func account(
+        of tokens: OAuthTokens, targetId: String, service: OAuthService
+    ) async -> BackupAccount? {
+        // A store saves the pair it refreshes. With no refresh token
+        // this one saves nothing.
+        var tokens = tokens
+        tokens.refreshToken = nil
+        let store = OAuthTokenStore(
+            targetId: targetId,
+            service: OAuthTokenStore.Service(
+                kind: Self.kind, tokenEndpoint: service.tokenEndpoint, clientId: service.clientId),
+            tokens: tokens)
+        return await Self.makeTarget(tokens: store).account()
     }
 
     /// Forgets a target's store. Removing a target removes its

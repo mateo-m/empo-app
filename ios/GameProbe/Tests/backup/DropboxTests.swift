@@ -414,7 +414,7 @@ final class DropboxTests: XCTestCase {
         XCTAssertEqual(
             Dropbox.account(fromBody: body),
             BackupAccount(
-                name: "Player One", email: "player@example.com",
+                id: "dbid:1", name: "Player One", email: "player@example.com",
                 photo: URL(string: "https://dl-web.dropbox.com/account_photo/get/dbid:1")))
     }
 

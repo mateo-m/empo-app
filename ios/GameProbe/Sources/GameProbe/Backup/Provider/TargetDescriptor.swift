@@ -14,21 +14,27 @@ public enum BackupProviderKind: String, Codable, CaseIterable, Equatable, Sendab
 
 /// The signed-in account of an OAuth service.
 public struct BackupAccount: Equatable, Sendable {
+    /// The service's own id of the account. Two accounts can share an
+    /// email, so only this tells them apart.
+    public var id: String?
     public var name: String?
     public var email: String?
     public var photo: URL?
 
-    public init(name: String?, email: String?, photo: URL?) {
+    public init(id: String? = nil, name: String?, email: String?, photo: URL?) {
+        self.id = id
         self.name = name
         self.email = email
         self.photo = photo
     }
 
-    init?(jsonName name: Any?, email: Any?, photo: Any?) {
+    init?(jsonId id: Any?, name: Any?, email: Any?, photo: Any?) {
+        let id = (id as? String).flatMap { $0.isEmpty ? nil : $0 }
         let name = (name as? String).flatMap { $0.isEmpty ? nil : $0 }
         let email = (email as? String).flatMap { $0.isEmpty ? nil : $0 }
         guard name != nil || email != nil else { return nil }
-        self.init(name: name, email: email, photo: (photo as? String).flatMap(URL.init(string:)))
+        self.init(
+            id: id, name: name, email: email, photo: (photo as? String).flatMap(URL.init(string:)))
     }
 }
 
@@ -56,6 +62,10 @@ public struct TargetDescriptor: Codable, Equatable, Sendable, Identifiable {
     /// them. They stay on this device, like the account hint.
     public var accountName: String?
     public var accountPhoto: URL?
+    /// The service's id of the account this target opened first. A
+    /// later sign-in has to name the same one. It stays on this
+    /// device, like the account hint.
+    public var accountId: String?
     /// The fixed root of 8.7. The user never chooses a folder, and
     /// section 9 states the root per provider.
     public var root: String
@@ -74,6 +84,7 @@ public struct TargetDescriptor: Codable, Equatable, Sendable, Identifiable {
         accountHint: String? = nil,
         accountName: String? = nil,
         accountPhoto: URL? = nil,
+        accountId: String? = nil,
         root: String,
         sizeThresholdBytes: Int64? = nil,
         capBytes: Int64? = nil,
@@ -85,6 +96,7 @@ public struct TargetDescriptor: Codable, Equatable, Sendable, Identifiable {
         self.accountHint = accountHint
         self.accountName = accountName
         self.accountPhoto = accountPhoto
+        self.accountId = accountId
         self.root = root
         self.sizeThresholdBytes = sizeThresholdBytes
         self.capBytes = capBytes
@@ -98,6 +110,7 @@ public struct TargetDescriptor: Codable, Equatable, Sendable, Identifiable {
         copy.accountHint = nil
         copy.accountName = nil
         copy.accountPhoto = nil
+        copy.accountId = nil
         return copy
     }
 
@@ -109,6 +122,7 @@ public struct TargetDescriptor: Codable, Equatable, Sendable, Identifiable {
         copy.accountHint = accountHint
         copy.accountName = accountName
         copy.accountPhoto = accountPhoto
+        copy.accountId = accountId
         return copy
     }
 
@@ -116,6 +130,7 @@ public struct TargetDescriptor: Codable, Equatable, Sendable, Identifiable {
         accountHint = account.email ?? account.name ?? accountHint
         accountName = account.name
         accountPhoto = account.photo
+        accountId = account.id ?? accountId
     }
 
     /// Whether this descriptor arrived without its account hint,

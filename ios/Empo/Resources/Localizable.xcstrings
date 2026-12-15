@@ -75096,6 +75096,64 @@
           }
         }
       }
+    },
+    "This location uses a different account. Sign in with that account, or add this one as a new location." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Speicherort verwendet ein anderes Konto. Melde dich mit diesem Konto an oder füge das neue als weiteren Speicherort hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ubicación usa otra cuenta. Inicia sesión con esa cuenta o añade esta como una ubicación nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet emplacement utilise un autre compte. Connecte-toi avec ce compte, ou ajoute celui-ci comme nouvel emplacement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa posizione usa un altro account. Accedi con quell'account o aggiungi questo come nuova posizione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この保存先は別のアカウントを使っています。そのアカウントでサインインするか、このアカウントを新しい保存先として追加してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 저장 위치는 다른 계정을 사용해요. 그 계정으로 로그인하거나 이 계정을 새 저장 위치로 추가해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este local usa outra conta. Entre com aquela conta ou adicione esta como um novo local."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это хранилище использует другой аккаунт. Войдите в тот аккаунт или добавьте этот как новое хранилище."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个备份位置使用的是另一个账号。请用那个账号登录，或将这个账号添加为新的备份位置。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
