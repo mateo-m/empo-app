@@ -40,6 +40,10 @@ mkdir -p "$OUT"
 echo "==> building the Mac app" >&2
 # Send the build log to stderr: the caller reads the disk image path
 # from stdout. With pipefail, a failed build stops the script here.
+#
+# `xcodebuild build` adds get-task-allow to a Release build too; only an
+# archive drops it. Apple documents it as incompatible with the inherit
+# entitlement of Empo Player.
 xcodebuild \
     -project "$PROJECT_DIR/Empo.xcodeproj" \
     -scheme EmpoMac \
@@ -48,6 +52,7 @@ xcodebuild \
     -xcconfig "$PROJECT_DIR/Sideload.xcconfig" \
     ${EMPO_CORES:+"EMPO_CORES=$EMPO_CORES"} \
     ${SENTRY_DSN:+SENTRY_DSN="$SENTRY_DSN"} \
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
     build 2>&1 | grep -E "^(\*\* BUILD|error:)" >&2
 [[ -d "$APP" ]] || fail "build failed: $APP not found"
 
