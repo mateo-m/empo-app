@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.14.1 - 2026-12-21
+
+### Bug Fixes
+
+- Refuse a sign-in to another account for a saved location (#371) ([`52cf94d`](https://github.com/mateo-m/empo-app/commit/52cf94da3bb01213960a2e83cd0a08d13d6e3dea))
+- Print a lone % at the end of a format string in legacy scripts (mateo-m/mkxp-z-apple-mobile#145) ([`3388b22`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/3388b22a596afbf7ba21bb6fb4d56f1bb32c6549))
+- Stop the endless loop when a game prepends its own snap_to_bitmap (mateo-m/mkxp-z-apple-mobile#144) ([`3889236`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/3889236ca2f884298f6dc22f66d123984e174996))
+- Read and write the ini files that games keep settings in (mateo-m/mkxp-z-apple-mobile#148) ([`3d25578`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/3d25578375822a8e4cf5982f7ab1cb6b0d61d96b))
+- Keep a battle animation going when its frames are skipped (mateo-m/mkxp-z-apple-mobile#149) ([`d930b08`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/d930b08f71500cb55de723f24db16e60066d69f3))
+- Let binary and UTF-8 text mix when a game targets Ruby 1.8 (mateo-m/mkxp-z-apple-mobile#147) ([`ccd3f72`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/ccd3f723155d77bfa08290a5efd5eaf2915c2524))
+- Let top-level scripts of rgss1 games set instance variables on ruby 3.1 (mateo-m/mkxp-z-apple-mobile#146) ([`68d08a4`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/68d08a45049e252594908803de59fea8e22589d8))
+- Give games the windows profile folders and utf-8 env values (mateo-m/mkxp-z-apple-mobile#151) ([`33a4a85`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/33a4a85784874756fa92cc657ced73e35cb6da87))
+- List glob results in the windows order so scripts load in the order games expect (mateo-m/mkxp-z-apple-mobile#150) ([`95b81c4`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/95b81c46d28e158930c0e0d9e4fbc6013e95ef9d))
+- Start games that load the greenworks Steam library (mateo-m/mvmz-apple-mobile#17) ([`19368f2`](https://github.com/mateo-m/mvmz-apple-mobile/commit/19368f2abf003c658a6c50f87f6b61044085a6ed))
+- Play ogg-only mv sounds and keep game videos inside the page on ios (mateo-m/mvmz-apple-mobile#18) ([`dc1ab2d`](https://github.com/mateo-m/mvmz-apple-mobile/commit/dc1ab2d31c0e044f31bff8951e4ffd815b1af16c))
+
+### Other
+
+- Update the core pins (#375) ([`219ef86`](https://github.com/mateo-m/empo-app/commit/219ef8631d1ae42d7a33ba795f8424a7461953f5))
+
 ## 0.14.0 - 2026-12-15
 
 ### Bug Fixes
