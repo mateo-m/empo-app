@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.14.1",
+          "buildVersion": "967",
+          "date": "2026-12-21",
+          "localizedDescription": "Fixed\n• Refuse a sign-in to another account for a saved location\n• Print a lone % at the end of a format string in legacy scripts\n• Stop the endless loop when a game prepends its own snap_to_bitmap\n• Read and write the ini files that games keep settings in\n• Keep a battle animation going when its frames are skipped\n• Let binary and UTF-8 text mix when a game targets Ruby 1.8\n• Let top-level scripts of rgss1 games set instance variables on ruby 3.1\n• Give games the windows profile folders and utf-8 env values\n• List glob results in the windows order so scripts load in the order games expect\n• Start games that load the greenworks Steam library\n• Play ogg-only mv sounds and keep game videos inside the page on ios\n\nOther changes\n• Update the core pins",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.14.1/Empo-ios.ipa",
+          "size": 102352454,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.14.0",
           "buildVersion": "962",
           "date": "2026-12-15",
