@@ -37,7 +37,7 @@ public struct RestoreScan: Sendable {
         let prefix = empo.devicesPrefix + "/"
 
         var ids: Set<String> = []
-        for object in try await provider.list(prefix: prefix) {
+        for object in try await provider.listShallow(prefix: prefix) {
             guard object.path.hasPrefix(prefix) else { continue }
             let rest = object.path.dropFirst(prefix.count)
             guard let id = rest.split(separator: "/").first else { continue }

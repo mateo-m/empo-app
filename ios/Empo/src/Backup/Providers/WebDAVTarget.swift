@@ -63,6 +63,12 @@ actor WebDAVTarget: BackupProvider {
         }
     }
 
+    func listShallow(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
+        try await gate.request { () async throws(BackupProviderError) -> [RemoteObject] in
+            try await self.walk(prefix: prefix, namesFoldersOnly: true)
+        }
+    }
+
     func put(localFile: URL, path: String) async throws(BackupProviderError) {
         // Before any byte moves, per 8.3. A WebDAV server states no
         // number, so this refuses nothing today. It stays because the
@@ -170,18 +176,11 @@ actor WebDAVTarget: BackupProvider {
 
     // MARK: - The listing walk of 9.5
 
-    /// Every object whose path starts with `prefix`.
-    ///
-    /// `Depth: infinity` would read a whole tree in one call, and
-    /// Nextcloud refuses it, so the walk asks one collection at a
-    /// time with `Depth: 1`.
-    private func walk(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
-        var found: [RemoteObject] = []
-        var left = [WebDAV.collectionPath(ofPrefix: prefix)]
-        var seen = Set<String>()
-
-        while let collection = left.popLast() {
-            guard seen.insert(collection).inserted else { continue }
+    private func walk(
+        prefix: String, namesFoldersOnly: Bool = false
+    ) async throws(BackupProviderError) -> [RemoteObject] {
+        var walk = WebDAVWalk(server: server, prefix: prefix, namesFoldersOnly: namesFoldersOnly)
+        while let collection = walk.nextCollection() {
             let answer = try await send(
                 WebDAV.Method.propfind, path: collection + "/",
                 headers: ["Depth": WebDAV.Depth.one],
@@ -190,14 +189,9 @@ actor WebDAVTarget: BackupProvider {
             // caller asked what is under it, not whether it exists.
             if answer.status == WebDAV.Status.notFound { continue }
             try check(answer)
-
-            let entries = WebDAV.entries(fromBody: answer.body)
-            found += server.objects(fromEntries: entries)
-                .filter { $0.path.hasPrefix(prefix) }
-            left += server.collections(fromEntries: entries, under: collection)
-                .filter { $0.hasPrefix(prefix) || prefix.hasPrefix($0) }
+            walk.read(answer.body, of: collection)
         }
-        return found.sorted { $0.path < $1.path }
+        return walk.objects
     }
 
     // MARK: - The put of 9.5

@@ -72,6 +72,12 @@ public protocol BackupProvider: Sendable {
     /// No run calls this. The sweep and the scans do.
     func list(prefix: String) async throws(BackupProviderError) -> [RemoteObject]
 
+    /// Enough of `list(prefix:)` to name every folder directly under
+    /// `prefix`, with the files that sit in that folder. `prefix` ends
+    /// with a separator. A target that pays a round trip for each
+    /// folder leaves out what lies deeper.
+    func listShallow(prefix: String) async throws(BackupProviderError) -> [RemoteObject]
+
     /// It always reads from a file, because a background URLSession
     /// uploads from a file alone. Inside the provider it is two
     /// phases: stage, then commit.
@@ -98,6 +104,12 @@ public protocol BackupProvider: Sendable {
 }
 
 extension BackupProvider {
+
+    public func listShallow(
+        prefix: String
+    ) async throws(BackupProviderError) -> [RemoteObject] {
+        try await list(prefix: prefix)
+    }
 
     public func deleteEverything(under prefix: String) async throws(BackupProviderError) {
         let objects = try await list(prefix: prefix)
