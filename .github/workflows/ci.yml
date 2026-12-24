@@ -7,40 +7,64 @@ jobs:
   measure:
     name: Rebuild after a new commit (${{ matrix.name }})
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: main
-          - name: git-info
+          - {name: mac-main, app: mac, branch: main}
+          - {name: mac-git-info, app: mac, branch: git-info-out-of-swift}
+          - {name: simulator-main, app: simulator, branch: main}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.name == 'main' && 'main' || 'git-info-out-of-swift' }}
+          ref: ${{ matrix.branch }}
           persist-credentials: false
       - uses: ./.github/actions/prepare-xcode-project
-      - name: Build, change only the commit, build again
+      - name: Build again after each way to clean the products
+        env:
+          APP: ${{ matrix.app }}
         run: |
-          export EMPO_MAC_DERIVED_DATA="$RUNNER_TEMP/dd"
+          set -o pipefail
+          DD="$RUNNER_TEMP/dd"
+          export EMPO_MAC_DERIVED_DATA="$DD"
+          P="$DD/Build/Products"
           V="$(sed -n 's/^ *MARKETING_VERSION: //p' ios/Empo/project.yml)"
-          DD="$EMPO_MAC_DERIVED_DATA"
-          commit() { git -c user.name=ci -c user.email=ci@example.invalid commit -q --allow-empty -m measure; }
+          mkdir -p "$RUNNER_TEMP/logs"
+          build() {
+            if [ "$APP" = mac ]; then
+              scripts/package-mac.sh "$V"
+            else
+              (cd ios/Empo && xcodebuild -project Empo.xcodeproj -scheme Empo \
+                -destination 'generic/platform=iOS Simulator' \
+                -derivedDataPath "$DD" build-for-testing 2>&1 | tail -n 5)
+            fi
+          }
           measure() {
+            git -c user.name=ci -c user.email=ci@example.invalid commit -q --allow-empty -m measure
             S=$SECONDS
-            scripts/package-mac.sh "$V"
-            echo "MEASURED $1: $((SECONDS - S)) s"
-            mkdir -p "$RUNNER_TEMP/logs"
+            build
+            echo "MEASURED $1: $((SECONDS - S)) s, old files left in the app: $(find "$P" -name stale-marker | wc -l)"
             mv "$DD"/Logs/Build/*.xcactivitylog "$RUNNER_TEMP/logs/$1.xcactivitylog"
+            find "$P" -name '*.app' -prune -exec touch {}/stale-marker ';'
+          }
+          keep_modules() {
+            find "$P" -mindepth 1 -maxdepth 1 -type f -delete
+            find "$P" -mindepth 2 -maxdepth 2 ! -name '*.swiftmodule' -exec rm -rf {} +
+          }
+          drop_bundles() {
+            find "$P" -mindepth 1 -maxdepth 1 -type f -delete
+            find "$P" -mindepth 2 -maxdepth 2 '(' -name '*.app' -o -name '*.appex' -o -name '*.framework' -o -name '*.bundle' -o -name '*.xctest' ')' -exec rm -rf {} +
           }
           measure 1-from-nothing
-          commit; rm -rf "$DD/Build/Products"
-          measure 2-new-commit-products-removed
-          commit
-          measure 3-new-commit-products-kept
-          measure 4-same-commit-products-kept
-          rm -rf "$DD/Build/Products"
-          measure 5-same-commit-products-removed
+          rm -rf "$P"
+          measure 2-all-removed
+          keep_modules
+          measure 3-only-modules-kept
+          drop_bundles
+          measure 4-only-bundles-removed
+          keep_modules
+          measure 5-only-modules-kept-again
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
