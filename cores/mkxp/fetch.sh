@@ -38,16 +38,16 @@ fi
 
 WORK="$(mktemp -d "$DEST.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-URL="https://github.com/$CORE_REPO/releases/download/$MKXP_CORE_VERSION/$MKXP_CORE_ASSET"
+SOURCE="https://github.com/$CORE_REPO/releases/download/$MKXP_CORE_VERSION/$MKXP_CORE_ASSET"
 # A local build of the engine, to test it before its release. The pin
 # must give its sha256.
 if [ -f "$DEST.tar.gz" ]; then
     echo "==> using the local engine $DEST.tar.gz"
-    URL="file://$DEST.tar.gz"
+    SOURCE="$DEST.tar.gz"
 fi
 
 mkdir "$WORK/core"
-"$REPO_ROOT/tools/fetch-release.sh" "$URL" "$MKXP_CORE_SHA256" "$WORK/core"
+"$REPO_ROOT/tools/fetch-release.sh" "$SOURCE" "$MKXP_CORE_SHA256" "$WORK/core"
 printf '%s\n' "$FETCHED" >"$WORK/core/.fetched-pin"
 rm -rf "$DEST"
 mv "$WORK/core" "$DEST"
