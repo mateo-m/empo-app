@@ -7,7 +7,7 @@ jobs:
   measure:
     name: Rebuild after a new commit (${{ matrix.name }})
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -24,10 +24,26 @@ jobs:
         run: |
           export EMPO_MAC_DERIVED_DATA="$RUNNER_TEMP/dd"
           V="$(sed -n 's/^ *MARKETING_VERSION: //p' ios/Empo/project.yml)"
-          for n in 1 2 3; do
+          DD="$EMPO_MAC_DERIVED_DATA"
+          commit() { git -c user.name=ci -c user.email=ci@example.invalid commit -q --allow-empty -m measure; }
+          measure() {
             S=$SECONDS
             scripts/package-mac.sh "$V"
-            echo "MEASURED build $n of $(git rev-parse --short HEAD): $((SECONDS - S)) s"
-            rm -rf "$EMPO_MAC_DERIVED_DATA/Build/Products"
-            git -c user.name=ci -c user.email=ci@example.invalid commit -q --allow-empty -m "measure $n"
-          done
+            echo "MEASURED $1: $((SECONDS - S)) s"
+            mkdir -p "$RUNNER_TEMP/logs"
+            mv "$DD"/Logs/Build/*.xcactivitylog "$RUNNER_TEMP/logs/$1.xcactivitylog"
+          }
+          measure 1-from-nothing
+          commit; rm -rf "$DD/Build/Products"
+          measure 2-new-commit-products-removed
+          commit
+          measure 3-new-commit-products-kept
+          measure 4-same-commit-products-kept
+          rm -rf "$DD/Build/Products"
+          measure 5-same-commit-products-removed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: build-logs-${{ matrix.name }}
+          path: ${{ runner.temp }}/logs
+          retention-days: 1
