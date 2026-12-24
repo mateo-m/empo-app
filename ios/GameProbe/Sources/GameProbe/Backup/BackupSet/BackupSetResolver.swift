@@ -180,6 +180,8 @@ public enum BackupSetResolver {
         _ request: GameBackupSetRequest, files: [WalkedFile], fm: FileManager
     ) -> [BackupSetMember] {
         let classifierPaths = classifierMatches(containerURL: request.containerURL, fm: fm)
+        let manualMarks = BackupMarkIndex(request.manualMarks)
+        let runtimeWatch = BackupMarkIndex(request.runtimeWatchPaths)
 
         return files.compactMap { file in
             guard !BackupSetRules.isAlwaysOut(containerRelativePath: file.path) else {
@@ -187,8 +189,9 @@ public enum BackupSetResolver {
             }
             let source = detectionSource(
                 of: file.path,
-                classifierPaths: classifierPaths,
-                request: request)
+                manualMarks: manualMarks,
+                runtimeWatch: runtimeWatch,
+                classifierPaths: classifierPaths)
 
             if request.mode == .full {
                 // The whole tree, per 3.3. The label still rides
@@ -226,10 +229,11 @@ public enum BackupSetResolver {
     /// equal to 7.2, which asks only whether the entry is a save
     /// member, so the order is about what the UI shows.
     private static func detectionSource(
-        of path: String, classifierPaths: Set<String>, request: GameBackupSetRequest
+        of path: String, manualMarks: BackupMarkIndex, runtimeWatch: BackupMarkIndex,
+        classifierPaths: Set<String>
     ) -> DetectionSource? {
-        if BackupSetRules.marks(request.manualMarks, cover: path) { return .manualMark }
-        if BackupSetRules.marks(request.runtimeWatchPaths, cover: path) { return .runtimeWatch }
+        if manualMarks.covers(path) { return .manualMark }
+        if runtimeWatch.covers(path) { return .runtimeWatch }
         if classifierPaths.contains(path) { return .classifier }
         return nil
     }

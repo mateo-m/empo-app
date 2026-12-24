@@ -120,15 +120,14 @@ public enum BackupSetRules {
             return false
         }
         for (index, component) in markComponents.enumerated()
-        where component.caseInsensitiveCompare(pathComponents[index]) != .orderedSame {
+        where !isSameName(component, pathComponents[index]) {
             return false
         }
         return true
     }
 
-    /// Whether any mark in the list covers the path.
-    public static func marks(_ marks: [String], cover path: String) -> Bool {
-        marks.contains { mark($0, covers: path) }
+    static func isSameName(_ name: String, _ other: String) -> Bool {
+        name.caseInsensitiveCompare(other) == .orderedSame
     }
 
     // MARK: - Paths
