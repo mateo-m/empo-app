@@ -162,6 +162,108 @@ final class ManagedMkxpConfigTests: XCTestCase {
         XCTAssertNotEqual(ShippedSoundFonts.modificationDate(of: bgm), before)
     }
 
+    func testShippedSoundFontsReadPackagesAndNamesInAnyFormButFollowNoLink() throws {
+        let gameDir = try makeGame(files: [
+            "Audio/a.sf2", "Audio/B.SF2", "Pack.app/in.Dls", "folder.sf2/song.mid",
+            "Caf\u{E9}/\u{E9}.sf2", "Cre\u{300}me/e\u{300}.sf2",
+        ])
+        let fm = FileManager.default
+        for (link, target) in [("linked.sf2", "Audio/a.sf2"), ("linked", "Audio"), ("Audio/up", "..")] {
+            try fm.createSymbolicLink(
+                atPath: gameDir.appendingPathComponent(link).path, withDestinationPath: target)
+        }
+
+        let found = try ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
+
+        XCTAssertEqual(
+            Set(found.files),
+            [
+                "linked.sf2", "Audio/a.sf2", "Audio/B.SF2", "Pack.app/in.Dls",
+                "Caf\u{E9}/\u{E9}.sf2", "Cr\u{E8}me/\u{E8}.sf2",
+            ])
+        XCTAssertEqual(
+            Set(found.folders.keys),
+            ["", "Audio", "Pack.app", "folder.sf2", "Caf\u{E9}", "Cr\u{E8}me"])
+    }
+
+    func testShippedSoundFontsReadNothingThroughALinkedGameFolder() throws {
+        let link = tempRoot.appendingPathComponent("Linked")
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: makeGame(files: ["Audio/a.sf2"]))
+
+        let found = try ManagedMkxpConfig.shippedSoundFonts(in: link)
+
+        XCTAssertEqual(found.files, [])
+        XCTAssertEqual(Set(found.folders.keys), [""])
+    }
+
+    func testShippedSoundFontsGoOnAfterAFolderThatCannotBeRead() throws {
+        let gameDir = try makeGame(files: ["a/font.sf2", "locked/song.mid", "z/font.sf2"])
+        let locked = gameDir.appendingPathComponent("locked").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+
+        let found = try ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
+
+        XCTAssertEqual(found.files, ["a/font.sf2", "z/font.sf2"])
+        XCTAssertEqual(Set(found.folders.keys), ["", "a", "locked", "z"])
+    }
+
+    func testFolderEntryAsksTheFileSystemWhenTheListingHasNoType() throws {
+        let gameDir = try makeGame(files: ["Audio/a.sf2"])
+        let link = gameDir.appendingPathComponent("linked").path
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "Audio")
+        let unknown = Int32(DT_UNKNOWN)
+
+        XCTAssertTrue(
+            FolderEntry.isFolder(type: unknown, path: gameDir.appendingPathComponent("Audio").path))
+        XCTAssertFalse(
+            FolderEntry.isFolder(type: unknown, path: gameDir.appendingPathComponent("Audio/a.sf2").path))
+        XCTAssertFalse(FolderEntry.isFolder(type: unknown, path: link))
+        XCTAssertFalse(
+            FolderEntry.isFolder(type: unknown, path: gameDir.appendingPathComponent("absent").path))
+    }
+
+    #if canImport(Darwin)
+    func testShippedSoundFontsSkipWhatFinderHides() throws {
+        let gameDir = try makeGame(files: ["hidden.sf2", "Hidden/a.sf2", "Audio/a.sf2"])
+        for name in ["hidden.sf2", "Hidden"] {
+            var url = gameDir.appendingPathComponent(name)
+            var values = URLResourceValues()
+            values.isHidden = true
+            try url.setResourceValues(values)
+        }
+
+        let found = try ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
+
+        XCTAssertEqual(found.files, ["Audio/a.sf2"])
+        XCTAssertEqual(Set(found.folders.keys), ["", "Audio"])
+    }
+
+    func testShippedSoundFontsDoNotAskAboutEachFile() throws {
+        let gameDir = try makeGame(files: (0..<2000).map { "Graphics/\($0).png" })
+
+        let before = try systemCallCount()
+        _ = try ManagedMkxpConfig.shippedSoundFonts(in: gameDir)
+        let calls = try systemCallCount() - before
+
+        XCTAssertLessThan(calls, 1000)
+    }
+
+    private func systemCallCount() throws -> Int {
+        var info = task_events_info()
+        var count = mach_msg_type_number_t(
+            MemoryLayout<task_events_info>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_EVENTS_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { throw POSIXError(.EIO) }
+        return Int(info.syscalls_unix)
+    }
+    #endif
+
     private func makeGame(files: [String]) throws -> URL {
         let gameDir = tempRoot.appendingPathComponent("Game", isDirectory: true)
         for file in files {
