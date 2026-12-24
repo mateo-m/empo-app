@@ -31,23 +31,24 @@ check_sha256() {
     }
 }
 
-# A local file can change while its pin stays the same, so this checks
-# it also when the cache has the release.
-if [ -f "$SOURCE" ]; then
-    check_sha256 "$SOURCE"
-fi
-
-if [ ! -d "$ENTRY" ]; then
+if [ -d "$ENTRY" ]; then
+    # A local file can change while its pin stays the same.
+    if [ -f "$SOURCE" ]; then
+        check_sha256 "$SOURCE"
+    fi
+else
     rm -rf "$ENTRY".??????
     WORK="$(mktemp -d "$ENTRY.XXXXXX")"
     trap 'rm -rf "$WORK"' EXIT
-    TARBALL="$SOURCE"
-    if [ ! -f "$SOURCE" ]; then
-        TARBALL="$WORK/release.tar.gz"
+    TARBALL="$WORK/release.tar.gz"
+    if [ -f "$SOURCE" ]; then
+        # A build can replace the file between the check and `tar`.
+        cp -c "$SOURCE" "$TARBALL"
+    else
         echo "==> fetching $SOURCE"
         curl -fL --retry 3 -o "$TARBALL" "$SOURCE"
-        check_sha256 "$TARBALL"
     fi
+    check_sha256 "$TARBALL"
     mkdir "$WORK/files"
     tar -xzf "$TARBALL" -C "$WORK/files"
     mv "$WORK/files" "$ENTRY"
