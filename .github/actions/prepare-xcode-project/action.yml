@@ -102,9 +102,13 @@ runs:
           mkdir -p "$DERIVED_DATA"
           echo "$PINS" > "$DERIVED_DATA/package-pins"
         fi
-        # The objects stay. The app is put together again, so a file or
-        # core that a change removes cannot stay in it.
-        rm -rf "$DERIVED_DATA/Build/Products"
+        # The app is put together again, so a file or core that a change
+        # removes cannot stay in it. The Swift modules stay: without them,
+        # Xcode compiles each package and the app again.
+        PRODUCTS="$DERIVED_DATA/Build/Products"
+        mkdir -p "$PRODUCTS"
+        find "$PRODUCTS" -maxdepth 1 -type f -delete
+        find "$PRODUCTS" -mindepth 2 -maxdepth 2 ! -name '*.swiftmodule' -exec rm -rf {} +
         # The cache also holds the tracked version files of an older
         # commit.
         git checkout -- ios/Dependencies

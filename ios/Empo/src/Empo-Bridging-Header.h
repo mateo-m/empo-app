@@ -7,6 +7,7 @@
 #import "GameCore.h"
 #import "EmpoAppCore.h"
 #import "GameProcessClient.h"
+#import "GitInfo.h"
 #import "ScreenRate.h"
 #import "TCKeyboardField.h"
 

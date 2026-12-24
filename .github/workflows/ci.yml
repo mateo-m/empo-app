@@ -453,6 +453,8 @@ jobs:
           STATE="$(xcrun simctl list devices -j | jq -r --arg udid "$UDID" '.devices[][] | select(.udid == $udid) | .state')"
           [ "$STATE" = Booted ] || xcrun simctl boot "$UDID"
 
+      # The project builds arm64 only, but its setting does not reach the
+      # Swift packages. ARCHS here keeps them from an Intel build too.
       - name: Build the app and its tests (iOS Simulator)
         working-directory: ios/Empo
         run: |
@@ -462,6 +464,7 @@ jobs:
             -scheme Empo \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED_DATA" \
+            ARCHS=arm64 \
             build-for-testing 2>&1 | tail -n 60
 
       - name: Start the app on the runner's Simulator
