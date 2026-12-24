@@ -326,6 +326,74 @@ final class GameScriptProfileTests: XCTestCase {
         XCTAssertEqual(inputs, Set(paths.prefix(read.count)))
     }
 
+    /// A game with each kind of script file. Two have the same name.
+    private func makeScriptedGame(at dir: URL) throws {
+        let files = [
+            "Game.ini": "[Game]", "Data/Scripts.rxdata": "", "Data/Scripts/a/Main.rb": "x = 1",
+            "Data/Scripts/b/Main.rb": "x = 1", "Data/Scripts/Poke\u{301}mon.rb": "",
+            "Fix/Early.rb": "", "mkxp.json": "{\"preloadScript\": \"Fix/Early.rb\"}",
+        ]
+        for (file, text) in files {
+            let url = dir.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+    }
+
+    func testInputsDigestStaysTheSameWhenTheGameFolderMoves() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let before = root.appendingPathComponent("Before")
+        let after = root.appendingPathComponent("Afte\u{301}r the update")
+        try makeScriptedGame(at: before.appendingPathComponent("Game"))
+        let digest = GameScriptProfile.inputsDigest(gameDirectory: before.appendingPathComponent("Game"))
+
+        try fm.moveItem(at: before, to: after)
+        XCTAssertEqual(
+            GameScriptProfile.inputsDigest(gameDirectory: after.appendingPathComponent("Game")), digest)
+
+        try fm.createSymbolicLink(at: before, withDestinationURL: after)
+        XCTAssertEqual(
+            GameScriptProfile.inputsDigest(gameDirectory: before.appendingPathComponent("Game")), digest)
+    }
+
+    func testInputsDigestChangesWithEachScriptFile() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: dir) }
+        try makeScriptedGame(at: dir)
+        let main = dir.appendingPathComponent("Data/Scripts/a/Main.rb")
+        let date = Date(timeIntervalSince1970: 1_000_000)
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: main.path)
+
+        var digests = [GameScriptProfile.inputsDigest(gameDirectory: dir)]
+        func check(_ change: String, _ apply: () throws -> Void) throws {
+            try apply()
+            let digest = GameScriptProfile.inputsDigest(gameDirectory: dir)
+            XCTAssertFalse(digests.contains(digest), change)
+            digests.append(digest)
+        }
+        try check("size") {
+            try Data("x = 10".utf8).write(to: main)
+            try fm.setAttributes([.modificationDate: date], ofItemAtPath: main.path)
+        }
+        try check("date") {
+            try fm.setAttributes([.modificationDate: date + 1], ofItemAtPath: main.path)
+        }
+        try check("folder") {
+            try fm.moveItem(at: main, to: dir.appendingPathComponent("Data/Scripts/Main.rb"))
+        }
+        try check("removed") {
+            try fm.removeItem(at: dir.appendingPathComponent("Data/Scripts/Main.rb"))
+        }
+        try check("added") { try Data().write(to: dir.appendingPathComponent("Data/Scripts/New.rb")) }
+        try check("mkxp.json script") {
+            try Data("y".utf8).write(to: dir.appendingPathComponent("Fix/Early.rb"))
+        }
+    }
+
     func testModernTokensInCommentsAndStringsStayOnRuby19() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)

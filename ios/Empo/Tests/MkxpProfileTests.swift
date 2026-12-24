@@ -26,6 +26,29 @@ final class MkxpProfileTests: XCTestCase {
         XCTAssertFalse(MkxpProfile.load(for: container).ruby.modernScripts)
     }
 
+    /// iOS moves the app's data to a new path on an app update.
+    func testAMovedGameKeepsItsStoredScan() throws {
+        let before = GameContainer(folderName: "mkxp-profile-\(UUID().uuidString)")
+        let after = GameContainer(folderName: "mkxp-profile-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.removeItem(at: before.url)
+            try? FileManager.default.removeItem(at: after.url)
+        }
+        let script = before.gameURL.appendingPathComponent("Data/Scripts/Main.rb")
+        try FileManager.default.createDirectory(
+            at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "x = 1\n".write(to: script, atomically: true, encoding: .utf8)
+        var profile = MkxpProfile.load(for: before)
+        XCTAssertFalse(profile.ruby.modernScripts)
+
+        // Only the stored scan says modern, so a new scan fails the test.
+        profile.ruby = .ruby31(convertLegacy: false)
+        try JSONEncoder().encode(profile)
+            .write(to: before.metadataURL.appendingPathComponent("mkxp-profile.json"))
+        try FileManager.default.moveItem(at: before.url, to: after.url)
+        XCTAssertTrue(MkxpProfile.load(for: after).ruby.modernScripts)
+    }
+
     func testTheRGSSVersionComesFromAnyINIFile() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("mkxp-rgss-\(UUID().uuidString)")
