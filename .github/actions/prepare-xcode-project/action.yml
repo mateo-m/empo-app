@@ -70,10 +70,28 @@ runs:
         # main changes gets the time of that merge, so it builds again.
         git -c diff.renames=false restore-mtime --commit-time --merge --quiet
 
+    # GitHub keeps 10 GB of caches for the repository, and the build data
+    # of one run is about 4 GB. A pull request only reads, because its
+    # saves push out the build data of main that each other one starts
+    # from.
     - name: Restore the build data from the GitHub cache
       if: >-
         inputs.build-data != '' && runner.environment == 'github-hosted' &&
-        github.run_attempt == '1'
+        github.run_attempt == '1' && github.event_name == 'pull_request'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ env.DERIVED_DATA }}
+          ios/Dependencies
+          ios/GameProbe/.build
+          ios/Json5/.build
+        key: build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-${{ github.run_id }}
+        restore-keys: build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-
+
+    - name: Restore the build data from the GitHub cache, and save it after the job
+      if: >-
+        inputs.build-data != '' && runner.environment == 'github-hosted' &&
+        github.run_attempt == '1' && github.event_name != 'pull_request'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
