@@ -389,6 +389,13 @@ final class GameScriptProfileTests: XCTestCase {
             try fm.removeItem(at: dir.appendingPathComponent("Data/Scripts/Main.rb"))
         }
         try check("added") { try Data().write(to: dir.appendingPathComponent("Data/Scripts/New.rb")) }
+        let link = dir.appendingPathComponent("x64-msvcrt-ruby180.dll")
+        try check("added link") {
+            try fm.createSymbolicLink(at: link, withDestinationURL: dir.appendingPathComponent("Game.ini"))
+        }
+        try check("link name") {
+            try fm.moveItem(at: link, to: dir.appendingPathComponent("x64-msvcrt-ruby310.dll"))
+        }
         try check("mkxp.json script") {
             try Data("y".utf8).write(to: dir.appendingPathComponent("Fix/Early.rb"))
         }

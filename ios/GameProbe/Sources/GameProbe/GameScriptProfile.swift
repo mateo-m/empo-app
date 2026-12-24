@@ -122,7 +122,10 @@ public enum GameScriptProfile {
         // and a script that `mkxp.json` names keeps the path it came with.
         let root = gameDirectory.resolvingSymlinksInPath().path
         let lines = inputFiles(gameDirectory: gameDirectory).map { file in
-            let path = file.resolvingSymlinksInPath().path
+            // A linked file keeps its own name, because the name of a DLL
+            // picks the Ruby.
+            let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().path
+            let path = "\(folder)/\(file.lastPathComponent)"
             let name = path.hasPrefix(root) ? String(path.dropFirst(root.count)) : path
             let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             let date = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
