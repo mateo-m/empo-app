@@ -8,27 +8,32 @@
 #
 # The worktrees of one Mac share the unpacked tarballs, so a new
 # worktree does not download them again. `cp -c` makes APFS clones,
-# which take no more disk space until a file changes.
+# which take no more disk space until a file changes. Between two disks,
+# or on a disk that is not APFS, it makes a normal copy (see `man cp`).
 set -euo pipefail
 
 SOURCE="${1:?usage: $0 <url or file> <sha256> <folder>}"
 SHA256="${2:?usage: $0 <url or file> <sha256> <folder>}"
 DEST="${3:?usage: $0 <url or file> <sha256> <folder>}"
 CACHE="${EMPO_RELEASE_CACHE:-$HOME/Library/Caches/empo-releases}"
-ENTRY="$CACHE/$SHA256"
+# The name holds the source too, so a pin with a new version and the old
+# sha256 fails, and does not get the old release from the cache.
+ENTRY="$CACHE/$(printf '%s %s' "$SOURCE" "$SHA256" | shasum -a 256 | cut -d ' ' -f 1)"
 
 # Two worktrees can ask for the same tarball at the same time. The
-# second one waits, and then finds it in the cache.
-if [ -z "${FETCH_RELEASE_LOCKED:-}" ]; then
-    mkdir -p "$CACHE"
-    FETCH_RELEASE_LOCKED=1 exec lockf -k "$ENTRY.lock" "$0" "$@"
-fi
+# second one waits, and then finds it in the cache. `curl` and `tar`
+# inherit the descriptor, so the lock stays until the last of them ends.
+mkdir -p "$CACHE"
+exec 9>>"$ENTRY.lock"
+lockf 9
 
 check_sha256() {
-    echo "$SHA256  $1" | shasum -a 256 -c >/dev/null || {
-        echo "error: $SOURCE does not match the sha256 $SHA256" >&2
+    local ACTUAL
+    ACTUAL="$(shasum -a 256 "$1" | cut -d ' ' -f 1)"
+    if [ "$ACTUAL" != "$SHA256" ]; then
+        echo "error: $SOURCE has the sha256 $ACTUAL, but the pin has $SHA256" >&2
         exit 1
-    }
+    fi
 }
 
 if [ -d "$ENTRY" ]; then
