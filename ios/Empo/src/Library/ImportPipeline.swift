@@ -689,7 +689,8 @@ final class ImportPipeline {
 private enum ImportPipelineService {
     static func prepareSource(for request: QueuedImportRequest) async throws -> ImportPreparedSource {
         try await Task(priority: .userInitiated) {
-            try prepareSourceSync(for: request)
+            await ImportTemporaryDirectory.staleCleanup.value
+            return try prepareSourceSync(for: request)
         }
         .value
     }

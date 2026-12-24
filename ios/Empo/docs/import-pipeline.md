@@ -54,7 +54,8 @@ category `Import`). View the intervals in Instruments or with `log stream --sign
    - `stage-source`: the pipeline renames archives (move, with copy fallback) into
      `tmp/empo-import/<launch-uuid>/staged-archives/<uuid>/`. Folders pass through untouched at
      this point. Each launch writes only in its own `<launch-uuid>` folder, and deletes the other
-     folders in `tmp/empo-import` in the background.
+     folders in `tmp/empo-import` in the background. An import waits for that delete, because
+     the leftovers can hold the space that the import needs.
    - `probe`: `GameImportValidator.importRootChoices` runs **one** selective walk of the archive
      (`ArchiveExtractor.extractSelective`). The walk pulls `.ini`, `mkxp.json`, `Data/Scripts.*`,
      `.exe` files, and `Graphics/Titles/*` previews into a scratch dir. The probe validates every

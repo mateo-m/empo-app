@@ -9,11 +9,11 @@ final class ImportTemporaryDirectoryTests: XCTestCase {
     private let fm = FileManager.default
 
     func testCleanupDeletesLeftoversAndKeepsTheRunningImport() throws {
-        let root = ImportTemporaryDirectory.rootURL
-        let running = try ImportTemporaryDirectory.makeScopedDirectory(kind: .archiveImport)
-        defer { try? fm.removeItem(at: running) }
-        let outside = fm.temporaryDirectory.appendingPathComponent("empo-import-\(UUID().uuidString)")
-        defer { try? fm.removeItem(at: outside) }
+        let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: base) }
+        let root = base.appendingPathComponent("empo-import")
+        let running = try ImportTemporaryDirectory.makeScopedDirectory(kind: .archiveImport, in: root)
+        let outside = base.appendingPathComponent("empo-import-other")
         // Before each launch had its own folder, imports wrote here.
         let fromOldVersion = root.appendingPathComponent("archive-import/\(UUID().uuidString)")
         let fromKilledLaunch = root.appendingPathComponent("\(UUID().uuidString)/archive-import")
@@ -24,7 +24,7 @@ final class ImportTemporaryDirectoryTests: XCTestCase {
             try Data("x".utf8).write(to: folder.appendingPathComponent("Game.exe"))
         }
 
-        ImportTemporaryDirectory.cleanupStaleDirectories()
+        ImportTemporaryDirectory.cleanupStaleDirectories(in: root)
 
         XCTAssertTrue(fm.fileExists(atPath: running.appendingPathComponent("Game.exe").path))
         XCTAssertTrue(fm.fileExists(atPath: outside.appendingPathComponent("Game.exe").path))

@@ -72,6 +72,7 @@ enum ImportTemporaryDirectory {
 
     static func makeScopedDirectory(
         kind: Kind,
+        in rootURL: URL = rootURL,
         fm: FileManager = .default
     ) throws -> URL {
 
@@ -84,7 +85,11 @@ enum ImportTemporaryDirectory {
         return directoryURL
     }
 
-    static func cleanupStaleDirectories(fm: FileManager = .default) {
+    /// Starts on first use. An import waits for it, because the
+    /// leftovers can hold the space that the import needs.
+    static let staleCleanup = Task.detached(priority: .utility) { cleanupStaleDirectories() }
+
+    static func cleanupStaleDirectories(in rootURL: URL = rootURL, fm: FileManager = .default) {
         let names = (try? fm.contentsOfDirectory(atPath: rootURL.path)) ?? []
         for name in names where name != launchFolderName {
             try? fm.removeItem(at: rootURL.appendingPathComponent(name))
@@ -158,7 +163,7 @@ class GameLibrary {
     private init() {
         // A killed import can leave thousands of files. .utility yields
         // to the .userInitiated scan in `reload`.
-        Task.detached(priority: .utility) { ImportTemporaryDirectory.cleanupStaleDirectories() }
+        _ = ImportTemporaryDirectory.staleCleanup
         ensureGamesDirectory()
         GameContainerMigration.migrateLegacyContainersIfNeeded()
         SaveMigration.migrateAllDiscoveredGamesIfNeeded()
