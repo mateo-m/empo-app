@@ -8,9 +8,8 @@
 # - Reads version + expected sha256 from ios/Dependencies/ANGLE/.version
 # - Skips work when a stamp file matches the requested version and the
 #   binaries are already on disk
-# - Downloads the release asset with curl. empo-deps is public, so no
-#   login or token is needed.
-# - Verifies the downloaded tarball's sha256 before extracting
+# - Gets the release asset through tools/fetch-release.sh, which checks
+#   its sha256. empo-deps is public, so no login or token is needed.
 
 set -euo pipefail
 
@@ -65,26 +64,14 @@ trap 'rm -rf "$TMPDIR"' EXIT
 
 echo "fetch-angle: hydrating $ANGLE_VERSION from $DEPS_REPO"
 
-if ! curl -fL --retry 3 -o "$TMPDIR/$ANGLE_ASSET" \
-    "https://github.com/$DEPS_REPO/releases/download/$ANGLE_VERSION/$ANGLE_ASSET"; then
-    echo "fetch-angle: download failed for $DEPS_REPO@$ANGLE_VERSION" >&2
-    exit 1
-fi
-
-ACTUAL_SHA="$(shasum -a 256 "$TMPDIR/$ANGLE_ASSET" | awk '{print $1}')"
-if [ "$ACTUAL_SHA" != "$ANGLE_SHA256" ]; then
-    echo "fetch-angle: sha256 mismatch" >&2
-    echo "  expected: $ANGLE_SHA256" >&2
-    echo "  actual:   $ACTUAL_SHA" >&2
-    exit 1
-fi
-
 # The tarball holds <sdk>/include and <sdk>/lib for iphoneos,
 # iphonesimulator and macosx, relative to ANGLE_DIR. ANGLE_DIR also
 # holds the tracked .version, so each SDK folder is replaced on its own.
 # The stamp goes first, so a run that stops halfway is not trusted.
 mkdir "$TMPDIR/angle"
-tar -xzf "$TMPDIR/$ANGLE_ASSET" -C "$TMPDIR/angle"
+"$REPO_ROOT/tools/fetch-release.sh" \
+    "https://github.com/$DEPS_REPO/releases/download/$ANGLE_VERSION/$ANGLE_ASSET" \
+    "$ANGLE_SHA256" "$TMPDIR/angle"
 rm -f "$STAMP"
 for SDK_DIR in "$TMPDIR/angle"/*/; do
     SDK="$(basename "$SDK_DIR")"
