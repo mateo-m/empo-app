@@ -15,13 +15,19 @@ import PackageDescription
 let package = Package(
     name: "Sentry",
     products: [
-        .library(name: "Sentry", targets: ["Sentry"])
+        .library(name: "Sentry", targets: ["Sentry", "SentryCppHelper"])
     ],
     targets: [
         .binaryTarget(
             name: "Sentry",
             url: "https://github.com/getsentry/sentry-cocoa/releases/download/9.32.0/Sentry.xcframework.zip",
             checksum: "ae8864b653ede36cea934552348941b92f6dcd5d7e94c3227d8a9bb168256bcc"
-        )
+        ),
+        // Sentry is a static library with C++ code, and a binary target
+        // cannot have linker settings.
+        .target(
+            name: "SentryCppHelper",
+            linkerSettings: [.linkedLibrary("c++")]
+        ),
     ]
 )
