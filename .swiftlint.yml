@@ -8,7 +8,6 @@ included:
 excluded:
   - ios/Empo/build
   - ios/Empo/Empo.xcodeproj
-  - ios/Empo/src/App/GitInfo.generated.swift
 
 disabled_rules:
   # Length rules disabled. Swift-format already enforces line
