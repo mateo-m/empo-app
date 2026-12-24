@@ -24,33 +24,52 @@ if [ -z "${FETCH_RELEASE_LOCKED:-}" ]; then
     FETCH_RELEASE_LOCKED=1 exec lockf -k "$ENTRY.lock" "$0" "$@"
 fi
 
+check_sha256() {
+    echo "$SHA256  $1" | shasum -a 256 -c >/dev/null || {
+        echo "error: $SOURCE does not match the sha256 $SHA256" >&2
+        exit 1
+    }
+}
+
+# A local file can change while its pin stays the same, so this checks
+# it also when the cache has the release.
+if [ -f "$SOURCE" ]; then
+    check_sha256 "$SOURCE"
+fi
+
 if [ ! -d "$ENTRY" ]; then
     rm -rf "$ENTRY".??????
     WORK="$(mktemp -d "$ENTRY.XXXXXX")"
     trap 'rm -rf "$WORK"' EXIT
-    if [ -f "$SOURCE" ]; then
-        cp "$SOURCE" "$WORK/release.tar.gz"
-    else
+    TARBALL="$SOURCE"
+    if [ ! -f "$SOURCE" ]; then
+        TARBALL="$WORK/release.tar.gz"
         echo "==> fetching $SOURCE"
-        curl -fL --retry 3 -o "$WORK/release.tar.gz" "$SOURCE"
+        curl -fL --retry 3 -o "$TARBALL" "$SOURCE"
+        check_sha256 "$TARBALL"
     fi
-    echo "$SHA256  $WORK/release.tar.gz" | shasum -a 256 -c >/dev/null || {
-        echo "error: $SOURCE does not match the sha256 $SHA256" >&2
-        exit 1
-    }
     mkdir "$WORK/files"
-    tar -xzf "$WORK/release.tar.gz" -C "$WORK/files"
+    tar -xzf "$TARBALL" -C "$WORK/files"
     mv "$WORK/files" "$ENTRY"
 fi
 
 # Each use renews the date, so this deletes only old releases. Another
 # worktree can start to use one at this moment, so the date counts only
-# under the lock of that release. A release in use stays.
+# under the lock of that release. A release in use stays. The move comes
+# first because an interrupted deletion must not leave a partial release
+# under a name that the cache trusts. `find` fails when another worktree
+# deletes a folder during the scan, and that must not stop this fetch.
 touch "$ENTRY"
-find "$CACHE" -mindepth 1 -maxdepth 1 -type d -mtime +14 | while IFS= read -r OLD; do
+{ find -E "$CACHE" -mindepth 1 -maxdepth 1 -type d -mtime +14 \
+    -regex '.*/[0-9a-f]{64}(\.[[:alnum:]]{6})?' || true; } | while IFS= read -r OLD; do
     NAME="$(basename "$OLD")"
-    lockf -k -s -t 0 "$CACHE/${NAME%%.*}.lock" \
-        find "$OLD" -maxdepth 0 -mtime +14 -exec rm -rf {} + || true
+    # shellcheck disable=SC2016
+    lockf -k -s -t 0 "$CACHE/${NAME%%.*}.lock" bash -euc '
+        [ -n "$(find "$1" -maxdepth 0 -mtime +14)" ] || exit 0
+        TRASH="$(mktemp -d "$2.XXXXXX")"
+        mv "$1" "$TRASH"
+        rm -rf "$TRASH"
+    ' _ "$OLD" "$CACHE/${NAME%%.*}" || true
 done
 
 cp -cpR "$ENTRY/." "$DEST"
