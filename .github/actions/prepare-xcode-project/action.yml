@@ -85,8 +85,8 @@ runs:
           ios/Dependencies
           ios/GameProbe/.build
           ios/Json5/.build
-        key: build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-${{ github.run_id }}
-        restore-keys: build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-
+        key: main-build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-${{ github.run_id }}
+        restore-keys: main-build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-
 
     - name: Restore the build data from the GitHub cache, and save it after the job
       if: >-
@@ -99,8 +99,8 @@ runs:
           ios/Dependencies
           ios/GameProbe/.build
           ios/Json5/.build
-        key: build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-${{ github.run_id }}
-        restore-keys: build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-
+        key: main-build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-${{ github.run_id }}
+        restore-keys: main-build-${{ inputs.build-data }}-${{ env.XCODE_BUILD }}-
 
     # The cache saves each folder whole, so a "!" path inside one of them
     # does not keep it out.
