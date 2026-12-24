@@ -572,8 +572,8 @@ final class SnapshotEngineTests: XCTestCase {
             try after.checkpointBlobs(targetId: targetId, gameKey: key(gameName)).count, 4)
     }
 
-    /// The run used to write the whole list of blobs again after each
-    /// file, so a game of 20,000 files wrote 200 million of them.
+    /// A checkpoint that writes its whole list after each file grows
+    /// with the square of the file count.
     func testTheCheckpointWritesEachBlobOnce() async throws {
         let root = try makeGameTree(gameName)
         for index in 0..<60 {
