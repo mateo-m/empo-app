@@ -42,9 +42,12 @@ extension SnapshotEngine {
         var uploadedBlobCount = 0
         var partialPaths: [String] = []
         var entries: [SnapshotManifest.Entry]
-        /// Every blob this stream put on the target, from the
-        /// checkpoint of 6.5 and from this run.
+        /// Every blob of this stream the target holds, from the last
+        /// manifest, the checkpoint of 6.5, and this run.
         var confirmed: [String: BlobCompression]
+        /// The blobs of this run the checkpoint does not name yet. A
+        /// write that fails leaves them for the next file.
+        var unsaved: [ConfirmedBlob] = []
         /// The puts that came back pending, per 8.5, as the target
         /// path by blob hash. The checkpoint leaves them out, so a
         /// later run never names a blob the target did not confirm.
@@ -174,11 +177,19 @@ extension SnapshotEngine {
             return nil
         }
 
-        var confirmed: [String: BlobCompression] = [:]
-        for blob in (try? store.checkpoint(targetId: targetId, gameKey: stream.key))?
-            .confirmedBlobs ?? []
-        {
-            confirmed[blob.hash] = blob.compression
+        var confirmed = Dictionary(
+            (previous?.entries ?? []).map { ($0.hash, $0.compression) },
+            uniquingKeysWith: { first, _ in first })
+        do {
+            for blob in try store.checkpointBlobs(targetId: targetId, gameKey: stream.key) {
+                confirmed[blob.hash] = blob.compression
+            }
+        } catch {
+            // The run sends these blobs again, so a row it could not
+            // read must not vouch for what the new put leaves there.
+            save(
+                try store.clearCheckpoint(targetId: targetId, gameKey: stream.key),
+                "the end of the checkpoint of \(stream.key)")
         }
 
         return StreamRun(
@@ -218,12 +229,8 @@ extension SnapshotEngine {
             partial: staged.partial,
             detectionSource: member.detectionSource)
 
-        let known =
-            run.confirmed[staged.hash]
-            ?? run.previous?.entries.first { $0.hash == staged.hash }?.compression
-
-        var readTheFile = false
-        if let algorithm = known {
+        var sent: UploadedBlob?
+        if let algorithm = run.confirmed[staged.hash] {
             // The blob is already on the target, so the entry costs
             // nothing. It still has to name the algorithm the blob
             // went up with.
@@ -237,7 +244,7 @@ extension SnapshotEngine {
             run.uploadedBlobCount += 1
             run.confirmed[uploaded.hash] = uploaded.compression
             if uploaded.isPending { run.pending[uploaded.hash] = uploaded.path }
-            readTheFile = uploaded.readTheFile
+            sent = uploaded
         }
         // The plan counts the member, so the progress counts the
         // member as well, whichever of the two paths above put the
@@ -253,7 +260,7 @@ extension SnapshotEngine {
             if after != staged.hash {
                 entry.partial = true
                 kept = entry
-                if readTheFile {
+                if sent?.readTheFile == true {
                     // The blob can hold bytes from two moments under
                     // one hash. The entry keeps the last snapshot's
                     // bytes, and the sweep takes the blob.
@@ -267,20 +274,17 @@ extension SnapshotEngine {
 
         if entry.partial { run.partialPaths.append(member.path) }
         if let kept { run.entries.append(kept) } else { run.missedMember = true }
-        save(
-            try store.saveCheckpoint(
-                RunCheckpoint(
-                    targetId: targetId,
-                    gameKey: run.key,
-                    snapshotId: run.snapshotId,
-                    uploadedBytes: run.uploadedBytes,
-                    pendingPaths: run.plan.changed.dropFirst(index + 1).map(\.path),
-                    confirmedBlobs: run.confirmed
-                        .filter { run.pending[$0.key] == nil }
-                        .map { ConfirmedBlob(hash: $0.key, compression: $0.value) }
-                        .sorted { $0.hash < $1.hash },
-                    updatedAt: now)),
-            "the checkpoint of \(run.key)")
+        if let sent, !sent.isPending, let compression = run.confirmed[sent.hash] {
+            run.unsaved.append(ConfirmedBlob(hash: sent.hash, compression: compression))
+        }
+        if !run.unsaved.isEmpty {
+            do {
+                try store.addCheckpointBlobs(run.unsaved, targetId: targetId, gameKey: run.key)
+                run.unsaved = []
+            } catch {
+                note("the checkpoint of \(run.key) was not saved: \(error)")
+            }
+        }
         // The record a process death leaves behind, per 6.5. The run
         // clears it at its end, so only a death keeps it. The bytes
         // are what the target holds of the plan, across every attempt,

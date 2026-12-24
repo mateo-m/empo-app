@@ -7,67 +7,60 @@ extension BackupStateStore {
 
     // MARK: - Checkpoints
 
-    public func saveCheckpoint(_ checkpoint: RunCheckpoint) throws {
-        try database.run(
-            """
-            INSERT INTO run_checkpoint
-                (targetId, gameKey, snapshotId, uploadedBytes, pendingPaths,
-                 confirmedBlobs, updatedAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (targetId, gameKey) DO UPDATE SET
-                snapshotId = excluded.snapshotId,
-                uploadedBytes = excluded.uploadedBytes,
-                pendingPaths = excluded.pendingPaths,
-                confirmedBlobs = excluded.confirmedBlobs,
-                updatedAt = excluded.updatedAt
-            """,
-            [
-                .text(checkpoint.targetId), .text(checkpoint.gameKey),
-                .text(checkpoint.snapshotId), .integer(checkpoint.uploadedBytes),
-                .text(Self.encodeList(checkpoint.pendingPaths)),
-                .text(Self.encodeList(checkpoint.confirmedBlobs.map(\.text))),
-                .real(checkpoint.updatedAt.timeIntervalSince1970),
-            ])
+    /// Adds blobs to the checkpoint of a run.
+    ///
+    /// One row per blob, so the write after a file costs the same at
+    /// the first file of a game as at its last.
+    public func addCheckpointBlobs(
+        _ blobs: [ConfirmedBlob], targetId: String, gameKey: String
+    ) throws {
+        try database.transaction {
+            for blob in blobs {
+                try database.run(
+                    """
+                    INSERT INTO checkpoint_blob (targetId, gameKey, hash, compression)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT (targetId, gameKey, hash) DO UPDATE SET
+                        compression = excluded.compression
+                    """,
+                    [
+                        .text(targetId), .text(gameKey), .text(blob.hash),
+                        .text(blob.compression.rawValue),
+                    ])
+            }
+        }
     }
 
-    public func checkpoint(targetId: String, gameKey: String) throws -> RunCheckpoint? {
+    /// The blobs a run put on the target and confirmed durable, while
+    /// no manifest names them yet. Sorted by hash.
+    ///
+    /// The resumed run reads this list to reuse them, and the sweep
+    /// keeps every blob it names.
+    public func checkpointBlobs(targetId: String, gameKey: String) throws -> [ConfirmedBlob] {
         let rows = try database.query(
             """
-            SELECT snapshotId, uploadedBytes, pendingPaths, confirmedBlobs, updatedAt
-            FROM run_checkpoint WHERE targetId = ? AND gameKey = ?
+            SELECT hash, compression FROM checkpoint_blob
+            WHERE targetId = ? AND gameKey = ? ORDER BY hash
             """,
             [.text(targetId), .text(gameKey)])
-        guard let row = rows.first,
-            let snapshotId = row[0].string,
-            let uploadedBytes = row[1].int64,
-            let paths = row[2].string,
-            let blobs = row[3].string,
-            let updatedAt = row[4].double
-        else { return nil }
-        return RunCheckpoint(
-            targetId: targetId,
-            gameKey: gameKey,
-            snapshotId: snapshotId,
-            uploadedBytes: uploadedBytes,
-            pendingPaths: Self.decodeList(paths),
-            confirmedBlobs: Self.decodeList(blobs).compactMap(ConfirmedBlob.init(text:)),
-            updatedAt: Date(timeIntervalSince1970: updatedAt))
+        return rows.compactMap { row in
+            guard let hash = row[0].string,
+                let compression = row[1].string.flatMap(BlobCompression.init(rawValue:))
+            else { return nil }
+            return ConfirmedBlob(hash: hash, compression: compression)
+        }
     }
 
     /// Every blob hash the checkpoints of one target name.
     public func checkpointBlobHashes(targetId: String) throws -> Set<String> {
         let rows = try database.query(
-            "SELECT confirmedBlobs FROM run_checkpoint WHERE targetId = ?",
-            [.text(targetId)])
-        return Set(
-            rows.flatMap { row in
-                Self.decodeList(row[0].string ?? "[]").compactMap { ConfirmedBlob(text: $0)?.hash }
-            })
+            "SELECT hash FROM checkpoint_blob WHERE targetId = ?", [.text(targetId)])
+        return Set(rows.compactMap { $0[0].string })
     }
 
     public func clearCheckpoint(targetId: String, gameKey: String) throws {
         try database.run(
-            "DELETE FROM run_checkpoint WHERE targetId = ? AND gameKey = ?",
+            "DELETE FROM checkpoint_blob WHERE targetId = ? AND gameKey = ?",
             [.text(targetId), .text(gameKey)])
     }
 
