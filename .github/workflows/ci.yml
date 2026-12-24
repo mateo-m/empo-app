@@ -21,8 +21,7 @@
 # next. A job-completed hook on that runner that cleans the checkout
 # must keep them, as the prepare-xcode-project action does.
 # A GitHub-hosted Mac keeps the same folders in the GitHub cache. A pull
-# request reads the cache of its own earlier runs, or else the cache of
-# main. A pull request cannot read the cache of another pull request.
+# request reads the ones that main saved, and saves none of its own.
 
 name: CI
 
