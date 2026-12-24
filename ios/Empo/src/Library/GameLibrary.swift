@@ -66,6 +66,10 @@ enum ImportTemporaryDirectory {
             .appendingPathComponent("empo-import", isDirectory: true)
     }
 
+    /// Imports of this launch write only in here, so one can start
+    /// while `cleanupStaleDirectories` deletes everything else.
+    private static let launchFolderName = UUID().uuidString
+
     static func makeScopedDirectory(
         kind: Kind,
         fm: FileManager = .default
@@ -73,6 +77,7 @@ enum ImportTemporaryDirectory {
 
         let directoryURL =
             rootURL
+            .appendingPathComponent(launchFolderName, isDirectory: true)
             .appendingPathComponent(kind.rawValue, isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: directoryURL, withIntermediateDirectories: true)
@@ -80,7 +85,10 @@ enum ImportTemporaryDirectory {
     }
 
     static func cleanupStaleDirectories(fm: FileManager = .default) {
-        try? fm.removeItem(at: rootURL)
+        let names = (try? fm.contentsOfDirectory(atPath: rootURL.path)) ?? []
+        for name in names where name != launchFolderName {
+            try? fm.removeItem(at: rootURL.appendingPathComponent(name))
+        }
     }
 }
 
@@ -148,7 +156,9 @@ class GameLibrary {
     nonisolated static var gamesDirectory: URL { GameContainer.rootURL }
 
     private init() {
-        ImportTemporaryDirectory.cleanupStaleDirectories()
+        // A killed import can leave thousands of files. .utility yields
+        // to the .userInitiated scan in `reload`.
+        Task.detached(priority: .utility) { ImportTemporaryDirectory.cleanupStaleDirectories() }
         ensureGamesDirectory()
         GameContainerMigration.migrateLegacyContainersIfNeeded()
         SaveMigration.migrateAllDiscoveredGamesIfNeeded()

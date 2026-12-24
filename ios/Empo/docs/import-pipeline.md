@@ -52,7 +52,9 @@ category `Import`). View the intervals in Instruments or with `log stream --sign
 1. **Resolution** (`ImportPipeline`, `@MainActor`): picked URLs queue as `QueuedImportRequest`s.
    The pipeline resolves them serially, one `ImportPipelineSession` at a time.
    - `stage-source`: the pipeline renames archives (move, with copy fallback) into
-     `tmp/empo-import/staged-archives/<uuid>/`. Folders pass through untouched at this point.
+     `tmp/empo-import/<launch-uuid>/staged-archives/<uuid>/`. Folders pass through untouched at
+     this point. Each launch writes only in its own `<launch-uuid>` folder, and deletes the other
+     folders in `tmp/empo-import` in the background.
    - `probe`: `GameImportValidator.importRootChoices` runs **one** selective walk of the archive
      (`ArchiveExtractor.extractSelective`). The walk pulls `.ini`, `mkxp.json`, `Data/Scripts.*`,
      `.exe` files, and `Graphics/Titles/*` previews into a scratch dir. The probe validates every
