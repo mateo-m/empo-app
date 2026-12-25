@@ -259,13 +259,14 @@ final class BackupScheduler {
     }
 
     /// Stops the pass in flight and starts no pass until `body` ends.
-    /// A pass it stopped or refused runs again after that.
-    func withRunsHeld<T>(_ body: () async -> T) async -> T {
+    /// A pass it refused runs after that, and so does the pass it
+    /// stopped unless `restartsThePass` is false.
+    func withRunsHeld<T>(restartsThePass: Bool = true, _ body: () async -> T) async -> T {
         holds += 1
         if let pass = inFlight {
             pauseTheRun()
             _ = await pass.value
-            runAskedDuringHold = true
+            if restartsThePass { runAskedDuringHold = true }
         }
         let result = await body()
         holds -= 1
@@ -300,19 +301,28 @@ final class BackupScheduler {
         }
     }
 
-    func answerResume(_ action: BackupResumeQuestion.Action, gameName: String) {
-        guard let store else { return }
-        do {
-            let record = try store.intent(kind: .interruptedRun)
-            let effect = BackupResumeQuestion.effect(of: action)
-            if effect.startsRunNow, let gameKey = record?.gameKey {
-                pressBackUpNow(.game(gameKey: gameKey, gameName: gameName))
+    /// The answer takes the record the sheet showed. A run that ends
+    /// while the sheet is open clears the stored one.
+    func answerResume(
+        _ action: BackupResumeQuestion.Action, record: BackupIntentRecord, gameName: String
+    ) {
+        let effect = BackupResumeQuestion.effect(of: action)
+        if effect.startsRunNow {
+            pressBackUpNow(
+                record.gameKey.map { .game(gameKey: $0, gameName: gameName) } ?? .library)
+        }
+        guard !effect.keepsRecord else { return }
+        // The catch-up run of 7.3 can start with the sheet open, and
+        // it reads the staged files.
+        Task {
+            await withRunsHeld(restartsThePass: false) {
+                do {
+                    try store?.clearIntent(kind: .interruptedRun)
+                    if effect.cleansStagingAndOutbox { Self.cleanStagingAndOutbox() }
+                } catch {
+                    BackupLog.line("BackupScheduler", "The resume answer was not applied: \(error)")
+                }
             }
-            guard !effect.keepsRecord else { return }
-            try store.clearIntent(kind: .interruptedRun)
-            if effect.cleansStagingAndOutbox { Self.cleanStagingAndOutbox() }
-        } catch {
-            BackupLog.line("BackupScheduler", "The resume answer was not applied: \(error)")
         }
     }
 
