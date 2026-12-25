@@ -22,6 +22,9 @@
 # `#if canImport(Darwin)` and compiles out on Linux, so the Linux
 # floor is lower by exactly the number of such checks.
 #
+# Do not add --parallel: it starts one process for each XCTest, which
+# uses about 10 times the CPU and does not finish sooner.
+#
 # EMPO_TESTS_NO_SKIP=1 turns every host-capability skip into a
 # failure. See ios/GameProbe/Tests/SkipPolicy.swift. Set it on a host
 # that has the legacy text encodings, which means macOS. The Linux
@@ -33,7 +36,7 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$REPO_ROOT"
 
 # package directory, floor on macOS, floor on Linux
-ALL_PACKAGES="ios/GameProbe:1998:1996 ios/Json5:20:20"
+ALL_PACKAGES="ios/GameProbe:2004:2000 ios/Json5:20:20"
 
 case "$(uname -s)" in
     Darwin) HOST=darwin ;;
@@ -80,6 +83,6 @@ for entry in $PACKAGES; do
   Tests went missing. Add them back, or lower the floor on purpose."
     fi
 
-    (cd "$dir" && swift test --parallel) || die "$dir: the suite failed"
+    (cd "$dir" && swift test) || die "$dir: the suite failed"
     printf '%s: %s tests passed\n' "$dir" "$listed"
 done

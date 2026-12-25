@@ -211,8 +211,7 @@ fi
 
 HEAD_COMMIT=$(git -C "$REPO_ROOT" rev-parse HEAD)
 
-# The Release optimiser folds the whole line into one string, so the
-# dirty marker arrives on the commit line and not on a line of its own.
+# The line is one string in GitInfo.generated.c, with the dirty marker.
 # awk reads to the end. A reader that stops at the first match makes
 # strings fail with "failed to flush output".
 GIT_LINE=$(strings "$BIN" | awk '/^commit: / && !found++')

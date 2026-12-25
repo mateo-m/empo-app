@@ -136,6 +136,72 @@ final class GameImportValidatorTests: XCTestCase {
         XCTAssertEqual(choices.map(\.relativePath), ["Release"])
     }
 
+    func testTheGameRootIsTheShallowestThenTheFirstByPath() throws {
+        // The games of each source, and the one that is its root.
+        let sources: [(games: [String], root: String)] = [
+            (["", "Story"], ""),
+            (["b", "a"], "a"),
+            (["a/deep", "b"], "b"),
+            (["app", "app/Story"], "app"),
+            (["z/one", "a/b/two"], "z/one"),
+            (["Game 2", "Game 10"], "Game 10"),
+            (["a", "B"], "B"),
+            (["wrapper/inner/game"], "wrapper/inner/game"),
+            (["__MACOSX/a", ".hidden", "z"], "z"),
+        ]
+        for (index, source) in sources.enumerated() {
+            let picked = scratch.appendingPathComponent("Source \(index)", isDirectory: true)
+            for game in source.games {
+                try makeRPGMakerGame(at: picked.appendingPathComponent(game, isDirectory: true))
+            }
+
+            let root = try XCTUnwrap(GameImportValidator.locateGameRoot(in: picked))
+
+            XCTAssertEqual(
+                root.standardizedFileURL.path,
+                picked.appendingPathComponent(source.root).standardizedFileURL.path,
+                "\(source.games)")
+        }
+    }
+
+    func testALinkToAGameIsNotTheGameRoot() throws {
+        let picked = scratch.appendingPathComponent("Release", isDirectory: true)
+        let game = picked.appendingPathComponent("z/game", isDirectory: true)
+        try makeRPGMakerGame(at: game)
+        try FileManager.default.createSymbolicLink(
+            at: picked.appendingPathComponent("a"), withDestinationURL: game)
+
+        let root = try XCTUnwrap(GameImportValidator.locateGameRoot(in: picked))
+
+        XCTAssertEqual(root.standardizedFileURL.path, game.standardizedFileURL.path)
+    }
+
+    func testTheSearchForTheGameRootDoesNotOpenTheFoldersOfTheGame() throws {
+        for folderCount in [1, 40] {
+            let picked = scratch.appendingPathComponent("Release \(folderCount)", isDirectory: true)
+            let game = picked.appendingPathComponent("app", isDirectory: true)
+            try makeRPGMakerGame(at: game)
+            try makeFolders(folderCount, in: game)
+            let fm = ListingFileManager()
+
+            XCTAssertNotNil(GameImportValidator.locateGameRoot(in: picked, fm: fm))
+
+            XCTAssertEqual(fm.listedFolders, ["Release \(folderCount)", "app"])
+        }
+    }
+
+    func testASourceWithoutAGameIsSearchedInFull() throws {
+        let picked = scratch.appendingPathComponent("Pictures", isDirectory: true)
+        try makeFolders(5, in: picked)
+        let fm = ListingFileManager()
+
+        XCTAssertNil(GameImportValidator.locateGameRoot(in: picked, fm: fm))
+
+        XCTAssertEqual(
+            fm.listedFolders,
+            ["Pictures", "Folder 0", "Folder 1", "Folder 2", "Folder 3", "Folder 4"])
+    }
+
     func testADesktopMVReleaseImportsItsWwwFolderWithTheGameTitle() throws {
         let picked = scratch.appendingPathComponent("Desktop Release 1.0", isDirectory: true)
         let www = picked.appendingPathComponent("www", isDirectory: true)
@@ -190,6 +256,14 @@ final class GameImportValidatorTests: XCTestCase {
             try FileManager.default.contentsOfDirectory(atPath: game.path).sorted(), ["data", "index.html"])
     }
 
+    private func makeFolders(_ count: Int, in url: URL) throws {
+        for index in 0..<count {
+            try FileManager.default.createDirectory(
+                at: url.appendingPathComponent("Folder \(index)", isDirectory: true),
+                withIntermediateDirectories: true)
+        }
+    }
+
     private func makeMVGame(at url: URL) throws -> URL {
         try FileManager.default.createDirectory(
             at: url.appendingPathComponent("data", isDirectory: true), withIntermediateDirectories: true)
@@ -212,5 +286,15 @@ final class GameImportValidatorTests: XCTestCase {
         try Data("RubyVM\n".utf8).write(to: url.appendingPathComponent("Game.rb"))
         try (Data("YARB".utf8) + Data([3, 0, 0, 0, 0, 0, 0, 0]))
             .write(to: url.appendingPathComponent("Game.yarb"))
+    }
+}
+
+/// Records the name of each folder that a caller lists.
+private final class ListingFileManager: FileManager {
+    private(set) var listedFolders: Set<String> = []
+
+    override func contentsOfDirectory(atPath path: String) throws -> [String] {
+        listedFolders.insert((path as NSString).lastPathComponent)
+        return try super.contentsOfDirectory(atPath: path)
     }
 }

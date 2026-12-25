@@ -42,9 +42,7 @@ public enum BackupSetRules {
     public static let sessionActiveMarkerName = ".session-active"
     public static let backgroundSessionMarkerName = ".background-session"
 
-    /// A directory of fonts, out per 3.2. The game's own
-    /// `Game/Fonts/` and the shared `Documents/Fonts/` both carry
-    /// this name.
+    /// The directory a game keeps its fonts in, `Game/Fonts/`.
     public static let fontsDirectoryName = "Fonts"
 
     /// The container directory that holds the imported game files.
@@ -65,9 +63,6 @@ public enum BackupSetRules {
         {
             return true
         }
-        if components.contains(where: { $0.caseInsensitiveCompare(fontsDirectoryName) == .orderedSame }) {
-            return true
-        }
         if components[0].caseInsensitiveCompare(logsDirectoryName) == .orderedSame {
             return true
         }
@@ -79,6 +74,18 @@ public enum BackupSetRules {
                 && components[1].caseInsensitiveCompare(metadataFileName) == .orderedSame)
         }
         return false
+    }
+
+    /// Whether a path is in a folder of fonts.
+    ///
+    /// A whole-game backup holds the fonts. The version marker and the
+    /// runtime watch skip them, because the user adds fonts too. The
+    /// backups from before the fonts were in also hold a marker
+    /// without them, and that marker must still match the same game.
+    public static func isInFontsDirectory(_ path: String) -> Bool {
+        pathComponents(path).contains {
+            $0.caseInsensitiveCompare(fontsDirectoryName) == .orderedSame
+        }
     }
 
     /// Whether one path component carries the displaced marker.

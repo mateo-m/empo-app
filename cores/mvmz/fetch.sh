@@ -34,19 +34,12 @@ if [ "$(cat "$DEST/.fetched-pin" 2>/dev/null)" = "$FETCHED" ]; then
     exit 0
 fi
 
-echo "==> fetching the MV/MZ core $MVMZ_CORE_VERSION from $CORE_REPO"
 WORK="$(mktemp -d "$DEST.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-TAR="$WORK/$MVMZ_CORE_ASSET"
-curl -fL --retry 3 -o "$TAR" \
-    "https://github.com/$CORE_REPO/releases/download/$MVMZ_CORE_VERSION/$MVMZ_CORE_ASSET"
-echo "$MVMZ_CORE_SHA256  $TAR" | shasum -a 256 -c >/dev/null || {
-    echo "error: $MVMZ_CORE_ASSET does not match MVMZ_CORE_SHA256 in $PIN" >&2
-    exit 1
-}
-
 mkdir "$WORK/core"
-tar -xzf "$TAR" -C "$WORK/core"
+"$REPO_ROOT/tools/fetch-release.sh" \
+    "https://github.com/$CORE_REPO/releases/download/$MVMZ_CORE_VERSION/$MVMZ_CORE_ASSET" \
+    "$MVMZ_CORE_SHA256" "$WORK/core"
 printf '%s\n' "$FETCHED" >"$WORK/core/.fetched-pin"
 rm -rf "$DEST"
 mv "$WORK/core" "$DEST"
