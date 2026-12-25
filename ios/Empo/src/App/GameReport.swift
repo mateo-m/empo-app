@@ -90,7 +90,7 @@ struct GameReport: Codable, Identifiable, Transferable {
         return [
             "\(AppInfo.name) game report",
             "app: \(AppInfo.version) (\(AppInfo.build))",
-            "commit: \(GitInfo.commit)\(GitInfo.dirty ? " (dirty)" : "")",
+            GitInfo.commitLine,
             "device: \(Self.modelIdentifier), \(device.systemName) \(device.systemVersion)",
             "game: \(gameTitle)",
             "---",

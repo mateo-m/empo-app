@@ -220,7 +220,9 @@ final class GameSaveWatch {
         var stamps: [String: FileStamp] = [:]
         for file in BackupSetResolver.files(under: gameURL) {
             let path = "\(BackupSetRules.gameDirectoryName)/\(file.path)"
-            guard !BackupSetRules.isAlwaysOut(containerRelativePath: path) else { continue }
+            guard !BackupSetRules.isAlwaysOut(containerRelativePath: path),
+                !BackupSetRules.isInFontsDirectory(path)
+            else { continue }
             stamps[path] = FileStamp(size: file.size, modifiedAt: file.modifiedAt)
         }
         return stamps

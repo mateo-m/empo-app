@@ -20,7 +20,6 @@
     "ios/Empo/Assets.bundle/",
     "demo/",
     "ios/Empo/curated-patches/**/patches.json",
-    "tools/",
-    "ios/Empo/src/App/GitInfo.generated.swift"
+    "tools/"
   ]
 }
