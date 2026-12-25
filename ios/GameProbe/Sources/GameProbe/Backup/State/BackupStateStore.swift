@@ -213,7 +213,7 @@ public final class BackupStateStore {
             let list = Data((row[2].string ?? "").utf8)
             for text in (try? JSONDecoder().decode([String].self, from: list)) ?? [] {
                 let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
-                guard parts.count == 2 else { continue }
+                guard parts.count == 2, BlobCompression(rawValue: parts[1]) != nil else { continue }
                 try database.run(
                     "INSERT OR IGNORE INTO checkpoint_blob VALUES (?, ?, ?, ?)",
                     [row[0], row[1], .text(parts[0]), .text(parts[1])])
