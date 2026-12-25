@@ -142,8 +142,9 @@ Rules:
 - A pressed control scales to 0.95. Cards and buttons use the same number.
 - An element enters with opacity 0 to 1, a 12 pt rise, and often a blur from 6 to 10 pt
   down to 0. An element exits with the reverse: scale to 0.8, fade, and blur.
-- A list reveals in a cascade. Items stagger by 40 ms. Sparse controls stagger by 60 ms
-  after a 150 ms delay so the layout settles first.
+- A list reveals in a cascade. Items stagger by 40 ms, up to the 19th item. Later items
+  appear together with it, so no row waits for a whole library. Sparse controls stagger
+  by 60 ms after a 150 ms delay so the layout settles first.
 - The empty state reveals icon, title, and subtitle 100 ms apart, then starts to float.
 - The player toolbar dims to 30% after 3 s without a touch and returns to full on any touch.
 - The splash exits with a blur to 10 pt, a scale to 0.8, and a fade. The disclaimer slides
