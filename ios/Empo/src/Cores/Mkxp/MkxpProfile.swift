@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
-import CryptoKit
 import Foundation
 import GameProbe
 import os
@@ -12,7 +11,7 @@ struct MkxpProfile: Codable {
     var ruby: GameScriptProfile.Ruby
     /// `GameScriptProfile.currentSchema` of the scan that wrote this.
     var schema: String
-    /// `inputsDigest` of the files that the scan read.
+    /// `GameScriptProfile.inputsDigest` of the files that the scan read.
     var inputs: String
 
     /// The stored profile. A new scan replaces it when `rescan` is true,
@@ -21,7 +20,10 @@ struct MkxpProfile: Codable {
     static func load(for container: GameContainer, rescan: Bool = false) -> MkxpProfile {
         let url = container.metadataURL.appendingPathComponent("mkxp-profile.json")
         let currentSchema = GameScriptProfile.currentSchema.rawValue
-        let inputs = inputsDigest(of: container.gameURL)
+        // An archive keeps the dates of its files, so a game imported
+        // again can match the digest with other bytes. The import and
+        // the settings reset scan without the digest.
+        let inputs = GameScriptProfile.inputsDigest(gameDirectory: container.gameURL)
         if !rescan, let data = try? Data(contentsOf: url),
             let stored = try? JSONDecoder().decode(MkxpProfile.self, from: data),
             stored.schema == currentSchema, stored.inputs == inputs
@@ -37,20 +39,6 @@ struct MkxpProfile: Codable {
             try? data.write(to: url, options: .atomic)
         }
         return profile
-    }
-
-    private static func inputsDigest(of gameDirectory: URL) -> String {
-        // An archive keeps the dates of its files, so a game imported
-        // again can match the digest with other bytes. The import and
-        // the settings reset scan without the digest.
-        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
-        let lines = GameScriptProfile.inputFiles(gameDirectory: gameDirectory).map { file in
-            let values = try? file.resourceValues(forKeys: keys)
-            let date = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
-            return "\(file.path) \(values?.fileSize ?? -1) \(date)"
-        }
-        return SHA256.hash(data: Data(lines.sorted().joined(separator: "\n").utf8))
-            .map { String(format: "%02x", $0) }.joined()
     }
 }
 
