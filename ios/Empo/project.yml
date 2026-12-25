@@ -9,7 +9,7 @@ packages:
   AppAuth:
     url: https://github.com/openid/AppAuth-iOS.git
     # A tag can move, and the app has no Package.resolved, so each
-    # package is pinned by commit.
+    # remote package is pinned by commit.
     revision: a972daac82d449d58ab119e91c68153e29ddac33 # 3.0.0
   # The causal history and the merge of SPEC 10. Ticket 22 proved
   # 0.7.2 on an iPhone 13 Pro: a 100,000-mutation document saved to
@@ -18,8 +18,7 @@ packages:
   # MiB compressed. Empo supplies the replication over its own
   # targets, so `automerge-repo-swift` stays out.
   Sentry:
-    url: https://github.com/getsentry/sentry-cocoa.git
-    revision: 4e1e4ba9ce329f91ad6bfb63bab6da576a3f348c # 9.32.0
+    path: ../Sentry
   Automerge:
     url: https://github.com/automerge/automerge-swift.git
     revision: aa45d17ac92cef2b8ded63b47e65a28dc85e3418 # 0.7.2
