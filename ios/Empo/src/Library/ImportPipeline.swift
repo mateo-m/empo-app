@@ -711,6 +711,7 @@ private enum ImportPipelineService {
 
             let fm = FileManager.default
             guard ArchiveExtractor.Format(extension: url.pathExtension) != nil else {
+                try Task.checkCancellation()
                 // A folder with a packed exe gets a private copy, so
                 // the probe can unpack into it without touching the
                 // user's folder.
@@ -720,7 +721,6 @@ private enum ImportPipelineService {
                         cleanupDirectoryURL: nil
                     )
                 }
-                try Task.checkCancellation()
                 let copyDirectoryURL = try ImportTemporaryDirectory.makeScopedDirectory(
                     kind: .stagedArchive,
                     fm: fm
