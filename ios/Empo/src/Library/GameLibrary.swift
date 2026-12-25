@@ -66,8 +66,8 @@ enum ImportTemporaryDirectory {
             .appendingPathComponent("empo-import", isDirectory: true)
     }
 
-    /// Imports of this launch write only in here, so one can start
-    /// while `cleanupStaleDirectories` deletes everything else.
+    /// This launch writes only in here. `cleanupStaleDirectories`
+    /// deletes everything else.
     private static let launchFolderName = UUID().uuidString
 
     static func makeScopedDirectory(
