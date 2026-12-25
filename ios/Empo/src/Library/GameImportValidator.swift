@@ -102,7 +102,7 @@ enum GameImportValidator {
         in url: URL,
         fm: FileManager = .default
     ) -> URL? {
-        discoverLikelyGameRoots(in: url, fm: fm).first
+        discoverLikelyGameRoots(in: url, limit: 1, fm: fm).first
     }
 
     static func resolveGameRoot(in baseURL: URL, relativePath: String) throws -> URL {
@@ -132,6 +132,7 @@ enum GameImportValidator {
 
     private static func discoverLikelyGameRoots(
         in url: URL,
+        limit: Int = .max,
         fm: FileManager = .default
     ) -> [URL] {
         var queue = [url]
@@ -145,6 +146,7 @@ enum GameImportValidator {
 
             if isLikelyGameRoot(candidate, fm: fm) {
                 candidates.append(candidate)
+                if candidates.count == limit { break }
             }
 
             guard

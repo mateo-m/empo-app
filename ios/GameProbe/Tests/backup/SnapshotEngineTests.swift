@@ -788,6 +788,213 @@ final class SnapshotEngineTests: XCTestCase {
         XCTAssertEqual(blobPaths(target).count, 4)
     }
 
+    /// Six manifests over two games and the preferences stream, the
+    /// four blobs they name, and one orphan. Every blob is old.
+    /// Returns the path of the orphan.
+    private func seedALibraryToSweep(on target: FakeBackupTarget) throws -> String {
+        for (index, stream) in [
+            BackupStream.game(key: key("One")), .game(key: key("Two")), .preferences,
+        ].enumerated() {
+            for day in 0..<2 {
+                let id = BackupKeys.makeSnapshotId(
+                    date: clock.now.addingTimeInterval(Double(day) * 86_400))
+                try target.seed(
+                    path: paths.manifestPath(stream: stream, snapshotId: id),
+                    contents: sweepManifest(naming: ["shared", "of \(index)"]).compressedData())
+            }
+        }
+        for name in ["shared", "of 0", "of 1", "of 2", "orphan"] {
+            try target.seed(path: sweepBlob(name), contents: Data(name.utf8))
+        }
+        clock.advance(8 * 86_400)
+        return sweepBlob("orphan")
+    }
+
+    private func sweepManifest(naming names: [String], chunks: [String]? = nil) -> SnapshotManifest {
+        SnapshotManifest(
+            mode: .full, containerFolderName: gameName,
+            entries: names.map { name in
+                SnapshotManifest.Entry(
+                    root: .container, path: "Game/\(name)", size: 1, modifiedAt: clock.now,
+                    hash: ContentHash.hex(ofUTF8: name), compression: .stored,
+                    chunks: chunks?.map { ContentHash.hex(ofUTF8: $0) })
+            })
+    }
+
+    private func sweepBlob(_ name: String) -> String {
+        paths.blobPath(
+            hash: ContentHash.hex(ofUTF8: name), fanOutWidth: FormatDescriptor.version1FanOutWidth)
+    }
+
+    private func assertTheSweepStopsAndDeletesNothing(
+        _ target: FakeBackupTarget, _ what: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let before = target.objectPaths()
+        do {
+            try await sweepNow(try makeEngine(target))
+            XCTFail("the sweep ran past \(what)", file: file, line: line)
+        } catch {}
+        XCTAssertEqual(target.objectPaths(), before, what, file: file, line: line)
+    }
+
+    func testOneManifestTheSweepCannotReadStopsItAtAnyPosition() async throws {
+        let target = makeTarget()
+        let orphan = try seedALibraryToSweep(on: target)
+        let manifests = manifestPaths(target)
+        XCTAssertEqual(manifests.count, 6)
+
+        for (index, path) in manifests.enumerated() {
+            let whole = try XCTUnwrap(target.contents(atPath: path))
+            for (damage, bytes) in [
+                ("text", Data("not a manifest".utf8)), ("no bytes", Data()),
+                ("half a file", whole.prefix(whole.count / 2)),
+            ] {
+                try target.seed(path: path, contents: Data(bytes))
+                try await assertTheSweepStopsAndDeletesNothing(
+                    target, "\(damage) at manifest \(index)")
+            }
+            try target.seed(path: path, contents: whole)
+
+            for error in [BackupProviderError.offline, .permissionDenied, .rejected(message: "no")] {
+                await target.addFault(
+                    FakeTargetFault(operation: .get, error: error, pathContains: path))
+                try await assertTheSweepStopsAndDeletesNothing(
+                    target, "\(error) at manifest \(index)")
+                await target.removeFaults()
+            }
+        }
+
+        try await sweepNow(try makeEngine(target))
+        XCTAssertNil(target.contents(atPath: orphan))
+        XCTAssertEqual(blobPaths(target).count, 4)
+    }
+
+    func testASweepCancelledDuringTheMarkDeletesNothing() async throws {
+        let target = makeTarget()
+        _ = try seedALibraryToSweep(on: target)
+        let before = target.objectPaths()
+        let request = SweepRequest(
+            descriptor: descriptor, namespaceId: namespaceId, deviceId: deviceId, force: true)
+
+        // Each transfer is one of the six manifests. A cancel during
+        // the last one comes after the whole mark.
+        for transfer in 1..<6 {
+            let latch = TransferLatch(holdFrom: transfer)
+            await target.setLatch(latch)
+            let engine = try makeEngine(target)
+            let sweep = Task { try await engine.sweep(request) }
+            let arrived = await latch.waitForArrivals(transfer)
+            XCTAssertTrue(arrived)
+            sweep.cancel()
+            await latch.open()
+            let result = await sweep.result
+            XCTAssertThrowsError(try result.get(), "transfer \(transfer)")
+            XCTAssertEqual(target.objectPaths(), before, "transfer \(transfer)")
+        }
+    }
+
+    func testTheSweepKeepsTheBlobsOfARunThatDidNotFinish() async throws {
+        try makeGameTree(gameName)
+        let target = makeTarget()
+        await target.addFault(.crashBeforeTheManifest())
+        let engine = try makeEngine(target)
+        _ = await engine.run(request(games: [game(gameName)]))
+        await target.removeFaults()
+        let held = blobPaths(target)
+        XCTAssertEqual(held.count, 4)
+        let orphan = try seedALibraryToSweep(on: target)
+
+        try await sweepNow(engine)
+
+        XCTAssertNil(target.contents(atPath: orphan))
+        XCTAssertTrue(Set(blobPaths(target)).isSuperset(of: held))
+    }
+
+    /// Compares the sweep with a plain model over libraries that grow
+    /// and shrink. The seed is fixed, so a failure repeats.
+    func testTheSweepDeletesExactlyWhatNoManifestNames() async throws {
+        var random = SeededGenerator(state: 10)
+        let target = makeTarget()
+        let engine = try makeEngine(target)
+        clock.advance(60 * 86_400)
+        var named: [String: Set<String>] = [:]
+        var deletedCount = 0
+
+        for round in 0..<25 {
+            for path in named.keys.sorted() where Int.random(in: 0..<3, using: &random) == 0 {
+                try await target.delete(paths: [path])
+                named[path] = nil
+            }
+            for index in 0..<Int.random(in: 0...6, using: &random) {
+                let names = (0..<Int.random(in: 0...8, using: &random)).map { _ in
+                    "blob \(Int.random(in: 0..<40, using: &random))"
+                }
+                let chunks = Bool.random(using: &random) ? ["chunk \(round % 5)"] : nil
+                let stream: BackupStream =
+                    index == 0 ? .preferences : .game(key: key("Game \(index)"))
+                let id = BackupKeys.makeSnapshotId(
+                    date: clock.now.addingTimeInterval(Double(round) * 60))
+                let path = paths.manifestPath(stream: stream, snapshotId: id)
+                try target.seed(
+                    path: path,
+                    contents: sweepManifest(naming: names, chunks: chunks).compressedData())
+                named[path] = Set(names).union(names.isEmpty ? [] : chunks ?? [])
+            }
+            var old = Set<String>()
+            for name in (0..<40).map({ "blob \($0)" }) + (0..<5).map({ "chunk \($0)" }) {
+                let blob = sweepBlob(name)
+                try target.seed(path: blob, contents: Data(name.utf8))
+                guard Int.random(in: 0..<4, using: &random) > 0 else {
+                    try fm.setAttributes(
+                        [.modificationDate: clock.now], ofItemAtPath: target.fileURL(forPath: blob).path)
+                    continue
+                }
+                old.insert(name)
+            }
+            let marked = named.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+            let expected = old.subtracting(marked).map(sweepBlob).sorted()
+
+            let swept = try await engine.sweep(
+                SweepRequest(
+                    descriptor: descriptor, namespaceId: namespaceId, deviceId: deviceId,
+                    force: true))
+
+            XCTAssertEqual(swept.deletedPaths, expected, "round \(round)")
+            deletedCount += expected.count
+        }
+        XCTAssertGreaterThan(deletedCount, 100)
+    }
+
+    #if canImport(Darwin)
+    /// A manifest the sweep keeps after it read the hashes costs about
+    /// 300 bytes a file, and a library holds thousands of manifests.
+    func testTheSweepKeepsNoManifestInMemory() async throws {
+        let target = makeTarget()
+        let manifest = sweepManifest(naming: (0..<1_000).map { "sprite \($0) of the game" })
+        let bytes = try manifest.compressedData()
+        for minute in 0..<30 {
+            let id = BackupKeys.makeSnapshotId(
+                date: clock.now.addingTimeInterval(Double(minute) * 60))
+            try target.seed(
+                path: paths.manifestPath(stream: .game(key: key(gameName)), snapshotId: id),
+                contents: bytes)
+        }
+        let watched = HeapWatchingTarget(target: target)
+        let clock = self.clock!
+        let engine = SnapshotEngine(
+            provider: watched, store: try BackupStateStore(url: nil), localRoot: localRoot,
+            clock: FakeBackupClock(), now: { clock.now })
+
+        try await sweepNow(engine)
+
+        let readings = await watched.heapBytes
+        XCTAssertEqual(readings.count, 30)
+        // 28 manifests that stay in memory take over 8 MB.
+        XCTAssertLessThan(readings[29] - readings[1], 2_000_000)
+    }
+    #endif
+
     // MARK: - 7. The writer claim and the split, per 5.12
 
     func testAClaimFromAnotherDeviceStopsTheRunBeforeAnyWrite() async throws {
@@ -2677,6 +2884,63 @@ final class SnapshotEngineTests: XCTestCase {
     }
 
 }
+
+struct SeededGenerator: RandomNumberGenerator {
+
+    var state: UInt64
+
+    /// SplitMix64.
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
+    }
+}
+
+#if canImport(Darwin)
+/// Reads the bytes the process has allocated before each manifest.
+actor HeapWatchingTarget: BackupProvider {
+
+    nonisolated let capabilities = TargetCapabilities()
+    private let target: FakeBackupTarget
+    private(set) var heapBytes: [Int] = []
+
+    init(target: FakeBackupTarget) {
+        self.target = target
+    }
+
+    func list(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
+        try await target.list(prefix: prefix)
+    }
+
+    func put(localFile: URL, path: String) async throws(BackupProviderError) {
+        try await target.put(localFile: localFile, path: path)
+    }
+
+    func confirm(path: String) async throws(BackupProviderError) -> PutConfirmation {
+        try await target.confirm(path: path)
+    }
+
+    func get(path: String, localFile: URL) async throws(BackupProviderError) {
+        if BackupNamespacePaths.snapshotId(ofManifestPath: path) != nil {
+            var statistics = malloc_statistics_t()
+            malloc_zone_statistics(nil, &statistics)
+            heapBytes.append(statistics.size_in_use)
+        }
+        try await target.get(path: path, localFile: localFile)
+    }
+
+    func delete(paths: [String]) async throws(BackupProviderError) {
+        try await target.delete(paths: paths)
+    }
+
+    func quota() async throws(BackupProviderError) -> QuotaReading? {
+        try await target.quota()
+    }
+}
+#endif
 
 /// What the engine could not save.
 private struct NoSnapshot: Error {}

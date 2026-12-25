@@ -67,7 +67,14 @@ struct StaggeredAppearance: ViewModifier {
     let trigger: UUID
     var initialDelay: TimeInterval = 0
 
-    private var delay: Double { initialDelay + Double(index) * Motion.staggerFast }
+    // About as many rows as the tallest screen shows (a 13-inch iPad
+    // in list mode). The index counts from the top of the library, so
+    // without a limit a row far down stays hidden for seconds.
+    static let lastStaggeredIndex = 18
+
+    var delay: TimeInterval {
+        initialDelay + Double(min(index, Self.lastStaggeredIndex)) * Motion.staggerFast
+    }
 
     @State private var visible = true
 

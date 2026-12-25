@@ -17,10 +17,10 @@ public enum VersionMarkerBuilder {
     /// from `Metadata/metadata.json`, and it is `nil` for every
     /// import that was not a JGP archive.
     ///
-    /// The count and the size skip the files 3.2 keeps out of both
-    /// modes. A displaced copy a restore left behind, or a font the
-    /// user dropped in, would otherwise move the marker and warn
-    /// about game files nobody changed.
+    /// The count and the size skip the fonts, and the files 3.2
+    /// keeps out of both modes. A displaced copy a restore left
+    /// behind, or a font the user dropped in, would otherwise move
+    /// the marker and warn about game files nobody changed.
     public static func make(
         gameDirectory: URL,
         jgpManifestVersion: String? = nil,
@@ -30,9 +30,9 @@ public enum VersionMarkerBuilder {
         var total: Int64 = 0
         for file in BackupSetResolver.files(under: gameDirectory, fm: fm) {
             let containerRelative = "\(BackupSetRules.gameDirectoryName)/\(file.path)"
-            guard !BackupSetRules.isAlwaysOut(containerRelativePath: containerRelative) else {
-                continue
-            }
+            guard !BackupSetRules.isAlwaysOut(containerRelativePath: containerRelative),
+                !BackupSetRules.isInFontsDirectory(file.path)
+            else { continue }
             count += 1
             total += file.size
         }

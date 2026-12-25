@@ -341,23 +341,33 @@ public enum ManagedMkxpConfig {
     public static func shippedSoundFonts(in gameDirectory: URL) throws -> ShippedSoundFonts {
         // The date of a folder is read before the walk lists it, so a later change shows.
         var folders = ["": ShippedSoundFonts.modificationDate(of: gameDirectory) ?? .distantPast]
-        guard
-            let items = FileManager.default.enumerator(
-                at: gameDirectory,
-                includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
-                options: [.skipsHiddenFiles])
+        // The date of a linked game folder is the date of the link, which no new file changes.
+        guard (try? gameDirectory.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
         else { return ShippedSoundFonts(files: [], folders: folders) }
-        let base = gameDirectory.standardizedFileURL.pathComponents.count
         var files: [[String]] = []
-        for case let url as URL in items {
-            try Task.checkCancellation()
-            let path = Array(url.standardizedFileURL.pathComponents.dropFirst(base))
-            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .contentModificationDateKey])
-            if values?.isDirectory == true {
-                folders[path.joined(separator: "/")] = values?.contentModificationDate ?? .distantPast
-            } else if ["sf2", "dls"].contains(url.pathExtension.lowercased()) {
-                files.append(path)
+        var pending: [[String]] = [[]]
+        while let folder = pending.popLast() {
+            let folderPath = ([gameDirectory.path] + folder).joined(separator: "/")
+            var subfolders: [[String]] = []
+            for entry in FolderEntry.list(folderPath) {
+                try Task.checkCancellation()
+                guard !entry.name.hasPrefix("."),
+                    entry.isFolder
+                        || ["sf2", "dls"].contains((entry.name as NSString).pathExtension.lowercased()),
+                    let values = try? URL(
+                        fileURLWithPath: "\(folderPath)/\(entry.name)", isDirectory: entry.isFolder
+                    ).resourceValues(forKeys: [.isHiddenKey, .contentModificationDateKey]),
+                    values.isHidden != true
+                else { continue }
+                let path = folder + [entry.name]
+                if entry.isFolder {
+                    folders[path.joined(separator: "/")] = values.contentModificationDate ?? .distantPast
+                    subfolders.append(path)
+                } else {
+                    files.append(path)
+                }
             }
+            pending += subfolders.reversed()
         }
         let sorted = files.sorted {
             $0.count != $1.count

@@ -44,7 +44,7 @@ final class SweepPlanTests: XCTestCase {
         let old = blob("old", daysOld: 8)
 
         let deletions = SweepPlan.blobsToDelete(
-            manifests: [manifest(naming: ["referenced"])],
+            referenced: SweepPlan.referencedHashes(in: [manifest(naming: ["referenced"])]),
             blobs: [young, old],
             now: now)
 
@@ -59,7 +59,7 @@ final class SweepPlanTests: XCTestCase {
 
         XCTAssertEqual(
             SweepPlan.blobsToDelete(
-                manifests: [], blobs: [justInside, justOutside], now: now),
+                referenced: [], blobs: [justInside, justOutside], now: now),
             [justOutside.path])
     }
 
@@ -67,7 +67,7 @@ final class SweepPlanTests: XCTestCase {
         let future = blob("future", daysOld: -3)
 
         XCTAssertTrue(
-            SweepPlan.blobsToDelete(manifests: [], blobs: [future], now: now).isEmpty)
+            SweepPlan.blobsToDelete(referenced: [], blobs: [future], now: now).isEmpty)
     }
 
     // MARK: - The mark
@@ -77,7 +77,7 @@ final class SweepPlanTests: XCTestCase {
 
         XCTAssertTrue(
             SweepPlan.blobsToDelete(
-                manifests: [manifest(naming: ["referenced"])],
+                referenced: SweepPlan.referencedHashes(in: [manifest(naming: ["referenced"])]),
                 blobs: [referenced],
                 now: now
             ).isEmpty)
@@ -89,7 +89,9 @@ final class SweepPlanTests: XCTestCase {
         let orphan = blob("orphan", daysOld: 90)
 
         let deletions = SweepPlan.blobsToDelete(
-            manifests: [manifest(naming: ["first"]), manifest(naming: ["second"])],
+            referenced: SweepPlan.referencedHashes(in: [
+                manifest(naming: ["first"]), manifest(naming: ["second"]),
+            ]),
             blobs: [first, second, orphan],
             now: now)
 
@@ -104,7 +106,7 @@ final class SweepPlanTests: XCTestCase {
         let orphan = blob("orphan", daysOld: 90)
 
         let deletions = SweepPlan.blobsToDelete(
-            manifests: [manifest(naming: ["whole"], chunks: ["chunk-a"])],
+            referenced: SweepPlan.referencedHashes(in: [manifest(naming: ["whole"], chunks: ["chunk-a"])]),
             blobs: [chunk, orphan],
             now: now)
 
@@ -137,19 +139,19 @@ final class SweepPlanTests: XCTestCase {
         ].map { BlobObject(path: $0, modifiedAt: old) }
 
         XCTAssertTrue(
-            SweepPlan.blobsToDelete(manifests: [], blobs: strangers, now: now).isEmpty)
+            SweepPlan.blobsToDelete(referenced: [], blobs: strangers, now: now).isEmpty)
     }
 
     func testTheDeletionsComeBackSortedByPath() {
         let blobs = ["e", "c", "a", "d", "b"].map { blob($0, daysOld: 30) }
 
-        let deletions = SweepPlan.blobsToDelete(manifests: [], blobs: blobs, now: now)
+        let deletions = SweepPlan.blobsToDelete(referenced: [], blobs: blobs, now: now)
 
         XCTAssertEqual(deletions.count, 5)
         XCTAssertEqual(deletions, deletions.sorted())
     }
 
     func testAnEmptyNamespaceDeletesNothing() {
-        XCTAssertTrue(SweepPlan.blobsToDelete(manifests: [], blobs: [], now: now).isEmpty)
+        XCTAssertTrue(SweepPlan.blobsToDelete(referenced: [], blobs: [], now: now).isEmpty)
     }
 }

@@ -76,7 +76,7 @@ compile_commands.json
 *.swp
 *.swo
 *~
-ios/Empo/src/App/GitInfo.generated.swift
+ios/Empo/src/App/GitInfo.generated.*
 
 *.md
 !/docs/**/*.md
