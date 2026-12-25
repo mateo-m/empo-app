@@ -1142,6 +1142,12 @@ final class BackupStateStoreTests: XCTestCase {
         try store.database.run("DELETE FROM manifest_size")
         try store.saveMissingSize(of: ib)
         XCTAssertEqual(try savedSizes(store.database, targetId: "t1"), [:])
+
+        // The replacement can also keep the snapshot id.
+        try store.recordUploadedManifest(
+            sizedManifest("Ib", [7]), snapshotId: ib.snapshotId, targetId: "t1", uploadedAt: now)
+        try store.saveMissingSize(of: ib)
+        XCTAssertEqual(try savedSizes(store.database, targetId: "t1"), [ibKey: 7])
     }
 
     func testRemovingATargetDropsItsStatus() throws {
