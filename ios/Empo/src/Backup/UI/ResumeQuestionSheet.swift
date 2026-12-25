@@ -119,7 +119,8 @@ struct ResumeQuestionAsk: Identifiable {
     func answer(_ answer: Answer) {
         switch side {
         case .backupRun:
-            BackupScheduler.shared.answerResume(backupAction(answer), gameName: gameName)
+            BackupScheduler.shared.answerResume(
+                backupAction(answer), record: record, gameName: gameName)
         case .restore:
             let action = restoreAction(answer)
             RestoreCoordinator.shared.answerResume(action, record: record)

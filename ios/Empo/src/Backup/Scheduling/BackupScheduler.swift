@@ -300,19 +300,29 @@ final class BackupScheduler {
         }
     }
 
-    func answerResume(_ action: BackupResumeQuestion.Action, gameName: String) {
-        guard let store else { return }
-        do {
-            let record = try store.intent(kind: .interruptedRun)
-            let effect = BackupResumeQuestion.effect(of: action)
-            if effect.startsRunNow, let gameKey = record?.gameKey {
-                pressBackUpNow(.game(gameKey: gameKey, gameName: gameName))
+    /// The answer takes the record the sheet showed. A run that ends
+    /// while the sheet is open clears the stored one.
+    func answerResume(
+        _ action: BackupResumeQuestion.Action, record: BackupIntentRecord, gameName: String
+    ) {
+        let effect = BackupResumeQuestion.effect(of: action)
+        if effect.startsRunNow {
+            pressBackUpNow(
+                record.gameKey.map { .game(gameKey: $0, gameName: gameName) } ?? .library)
+        }
+        guard !effect.keepsRecord else { return }
+        // The catch-up run of 7.3 can start with the sheet open, and
+        // it reads the staged files.
+        let pass = inFlight
+        if pass != nil { pauseTheRun() }
+        Task {
+            _ = await pass?.value
+            do {
+                try store?.clearIntent(kind: .interruptedRun)
+                if effect.cleansStagingAndOutbox { Self.cleanStagingAndOutbox() }
+            } catch {
+                BackupLog.line("BackupScheduler", "The resume answer was not applied: \(error)")
             }
-            guard !effect.keepsRecord else { return }
-            try store.clearIntent(kind: .interruptedRun)
-            if effect.cleansStagingAndOutbox { Self.cleanStagingAndOutbox() }
-        } catch {
-            BackupLog.line("BackupScheduler", "The resume answer was not applied: \(error)")
         }
     }
 
