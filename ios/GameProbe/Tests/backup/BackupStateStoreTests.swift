@@ -877,6 +877,273 @@ final class BackupStateStoreTests: XCTestCase {
             ])
     }
 
+    // MARK: - The saved size of each manifest
+
+    private func sizedManifest(_ folderName: String, _ sizes: [Int64]) -> SnapshotManifest {
+        var made = manifest(containerFolderName: folderName, hashes: sizes.map { hash("\($0)") })
+        for index in sizes.indices { made.entries[index].size = sizes[index] }
+        return made
+    }
+
+    /// The sum each manifest gives when it is decoded, straight from
+    /// the rows.
+    private func decodedUsage(_ database: SQLiteDatabase, targetId: String) throws -> [String: Int64] {
+        let rows = try database.query(
+            "SELECT gameKey, manifest FROM uploaded_manifest WHERE targetId = ?", [.text(targetId)])
+        var usage: [String: Int64] = [:]
+        for row in rows {
+            guard let key = row[0].string, let payload = row[1].data,
+                let manifest = try? SnapshotManifest.decode(json: payload)
+            else { continue }
+            usage[key] = manifest.entries.reduce(0) { $0 + $1.size }
+        }
+        return usage
+    }
+
+    private func savedSizes(_ database: SQLiteDatabase, targetId: String) throws -> [String: Int64] {
+        let rows = try database.query(
+            "SELECT gameKey, bytes FROM manifest_size WHERE targetId = ?", [.text(targetId)])
+        return Dictionary(uniqueKeysWithValues: rows.map { ($0[0].string!, $0[1].int64!) })
+    }
+
+    private func damageTheManifest(_ database: SQLiteDatabase, targetId: String, gameKey: String) throws {
+        try database.run(
+            "UPDATE uploaded_manifest SET manifest = x'7b' WHERE targetId = ? AND gameKey = ?",
+            [.text(targetId), .text(gameKey)])
+    }
+
+    func testTheUsageEqualsTheDecodedManifestsAfterRandomChanges() throws {
+        struct Seeded: RandomNumberGenerator {
+            var state: UInt64
+            mutating func next() -> UInt64 {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                return state ^ (state >> 32)
+            }
+        }
+        let targets = ["target-a", "target-b"]
+        let games = ["Ib", "Yume Nikki", "OFF", "Mad Father"]
+        for seed in 1...8 as ClosedRange<UInt64> {
+            var random = Seeded(state: seed)
+            var store = try BackupStateStore(url: databaseURL)
+            defer {
+                store.close()
+                BackupStateStore.removeDatabaseFiles(at: databaseURL)
+            }
+            for step in 0..<150 {
+                let target = targets.randomElement(using: &random)!
+                let game = games.randomElement(using: &random)!
+                let gameKey = BackupKeys.gameKey(containerFolderName: game)
+                let change = Int.random(in: 0..<16, using: &random)
+                switch change {
+                case 0..<7:
+                    let sizes = (0..<Int.random(in: 0...4, using: &random)).map { _ in
+                        Int64.random(in: 0...5_000_000_000, using: &random)
+                    }
+                    try store.recordUploadedManifest(
+                        sizedManifest(game, sizes), snapshotId: "s\(step)", targetId: target,
+                        uploadedAt: now)
+                case 7..<9:
+                    try store.clearUploadedManifest(targetId: target, gameKey: gameKey)
+                case 9:
+                    try store.clearNamespaceState(targetId: target)
+                case 10:
+                    try store.removeTarget(targetId: target)
+                case 11..<13:
+                    try store.saveMissingManifestSizes()
+                case 13:
+                    // A count that stopped in the middle.
+                    try store.database.run(
+                        "DELETE FROM manifest_size WHERE gameKey = ?", [.text(gameKey)])
+                case 14:
+                    // An unreadable manifest of an older build.
+                    try store.database.run(
+                        "DELETE FROM manifest_size WHERE targetId = ? AND gameKey = ?",
+                        [.text(target), .text(gameKey)])
+                    try damageTheManifest(store.database, targetId: target, gameKey: gameKey)
+                default:
+                    // An older file takes the place of this one.
+                    try store.database.replaceSizesWithVersion7()
+                    store.close()
+                    store = try BackupStateStore(url: databaseURL)
+                    XCTAssertEqual(store.openOutcome, .opened)
+                }
+                for target in targets {
+                    let decoded = try decodedUsage(store.database, targetId: target)
+                    let usage = try store.usage(targetId: target)
+                    let note = "seed \(seed), step \(step), change \(change)"
+                    XCTAssertEqual(
+                        Dictionary(uniqueKeysWithValues: usage.map { ($0.gameKey, $0.bytes) }), decoded,
+                        note)
+                    for game in games {
+                        let gameKey = BackupKeys.gameKey(containerFolderName: game)
+                        XCTAssertEqual(
+                            try store.storedBytes(targetId: target, gameKey: gameKey),
+                            decoded[gameKey] ?? 0, note)
+                    }
+                    for (gameKey, bytes) in try savedSizes(store.database, targetId: target) {
+                        XCTAssertEqual(bytes, decoded[gameKey], note)
+                    }
+                }
+            }
+        }
+    }
+
+    func testUsageReadsNoManifestThatHasASavedSize() throws {
+        let store = try makeStore()
+        defer { store.close() }
+        let snapshot = sizedManifest("Ib", [10, 20])
+        try store.recordUploadedManifest(
+            snapshot, snapshotId: "s1", targetId: "t1", uploadedAt: now)
+        // A read of the manifest now finds no size.
+        try damageTheManifest(store.database, targetId: "t1", gameKey: snapshot.gameKey)
+
+        XCTAssertEqual(
+            try store.usage(targetId: "t1"), [TargetGameUsage(gameKey: snapshot.gameKey, bytes: 30)])
+        XCTAssertEqual(try store.storedBytes(targetId: "t1", gameKey: snapshot.gameKey), 30)
+        let plan = try store.database.query(
+            """
+            EXPLAIN QUERY PLAN SELECT m.gameKey, s.bytes FROM uploaded_manifest AS m
+            LEFT JOIN manifest_size AS s ON s.targetId = m.targetId AND s.gameKey = m.gameKey
+            WHERE m.targetId = 't1'
+            """
+        ).compactMap { $0.last?.string }
+        XCTAssertTrue(plan.contains { $0.contains("m USING COVERING INDEX") }, "\(plan)")
+    }
+
+    /// Makes a file of version 7 with two readable manifests on each
+    /// of two targets and one that does not decode.
+    private func makeVersion7File() throws {
+        let store = try BackupStateStore(url: databaseURL)
+        for target in ["t1", "t2"] {
+            try store.recordUploadedManifest(
+                sizedManifest("Ib", [10, 20]), snapshotId: "s1", targetId: target, uploadedAt: now)
+            try store.recordUploadedManifest(
+                sizedManifest("OFF", [5]), snapshotId: "s1", targetId: target, uploadedAt: now)
+        }
+        let damaged = sizedManifest("Damaged", [7])
+        try store.recordUploadedManifest(
+            damaged, snapshotId: "s1", targetId: "t1", uploadedAt: now)
+        try damageTheManifest(store.database, targetId: "t1", gameKey: damaged.gameKey)
+        try store.database.replaceSizesWithVersion7()
+        store.close()
+    }
+
+    private let ibKey = BackupKeys.gameKey(containerFolderName: "Ib")
+    private let offKey = BackupKeys.gameKey(containerFolderName: "OFF")
+    private let damagedKey = BackupKeys.gameKey(containerFolderName: "Damaged")
+
+    private func assertVersion7Usage(
+        _ store: BackupStateStore, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        for target in ["t1", "t2"] {
+            XCTAssertEqual(
+                try store.usage(targetId: target),
+                [
+                    TargetGameUsage(gameKey: ibKey, bytes: 30),
+                    TargetGameUsage(gameKey: offKey, bytes: 5),
+                ], file: file, line: line)
+        }
+        XCTAssertEqual(
+            try store.storedBytes(targetId: "t1", gameKey: damagedKey), 0, file: file, line: line)
+    }
+
+    func testTheOpenOfVersion7CountsNoManifestAndTheUsageStaysTheSame() throws {
+        try makeVersion7File()
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try savedSizes(store.database, targetId: "t1"), [:])
+        try assertVersion7Usage(store)
+
+        try store.saveMissingManifestSizes()
+
+        XCTAssertEqual(
+            try savedSizes(store.database, targetId: "t1"), [ibKey: 30, offKey: 5])
+        XCTAssertEqual(
+            try savedSizes(store.database, targetId: "t2"), [ibKey: 30, offKey: 5])
+        try assertVersion7Usage(store)
+    }
+
+    func testVersion5And6ReachTheSavedSizes() throws {
+        for version in [5, 6] as [Int32] {
+            BackupStateStore.removeDatabaseFiles(at: databaseURL)
+            let snapshot = sizedManifest("Ib", [10, 20])
+            let raw = try SQLiteDatabase(url: databaseURL)
+            if version == 5 {
+                try raw.execute(Self.version5Schema)
+                try raw.setUserVersion(5)
+            } else {
+                raw.close()
+                try BackupStateStore(url: databaseURL).close()
+            }
+            let old = try SQLiteDatabase(url: databaseURL)
+            if version == 6 { try old.replaceCheckpointWithVersion6() }
+            try old.run(
+                "INSERT INTO uploaded_manifest VALUES ('t1', ?, 's1', ?, 1000)",
+                [.text(snapshot.gameKey), .blob(try snapshot.jsonData())])
+            old.close()
+            raw.close()
+
+            let store = try BackupStateStore(url: databaseURL)
+            defer { store.close() }
+
+            XCTAssertEqual(store.openOutcome, .opened, "version \(version)")
+            XCTAssertEqual(try store.storedBytes(targetId: "t1", gameKey: snapshot.gameKey), 30)
+            try store.saveMissingManifestSizes()
+            XCTAssertEqual(
+                try savedSizes(store.database, targetId: "t1"), [snapshot.gameKey: 30],
+                "version \(version)")
+        }
+    }
+
+    func testASizeCountThatStopsInTheMiddleGoesOnFromThere() throws {
+        try makeVersion7File()
+        let store = try BackupStateStore(url: databaseURL)
+        try store.database.run(
+            """
+            CREATE TRIGGER stop BEFORE INSERT ON manifest_size
+            WHEN (SELECT COUNT(*) FROM manifest_size) = 2 BEGIN SELECT RAISE(ABORT, 'stopped'); END
+            """)
+        XCTAssertThrowsError(try store.saveMissingManifestSizes())
+        try store.database.run("DROP TRIGGER stop")
+        store.close()
+
+        let next = try BackupStateStore(url: databaseURL)
+        defer { next.close() }
+        XCTAssertEqual(
+            try next.database.query("SELECT COUNT(*) FROM manifest_size"), [[.integer(2)]])
+        try assertVersion7Usage(next)
+
+        try next.saveMissingManifestSizes()
+
+        XCTAssertEqual(
+            try next.database.query("SELECT COUNT(*) FROM manifest_size"), [[.integer(4)]])
+        try assertVersion7Usage(next)
+    }
+
+    func testALateSizeOfAReplacedOrDeletedManifestIsNotSaved() throws {
+        try makeVersion7File()
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+        let ib = try XCTUnwrap(try store.lastUploadedManifest(targetId: "t1", gameKey: ibKey))
+        let off = try XCTUnwrap(try store.lastUploadedManifest(targetId: "t1", gameKey: offKey))
+        try store.recordUploadedManifest(
+            sizedManifest("Ib", [100]), snapshotId: "s2", targetId: "t1", uploadedAt: now)
+        try store.clearUploadedManifest(targetId: "t1", gameKey: offKey)
+
+        try store.saveMissingSize(of: ib)
+        try store.saveMissingSize(of: off)
+
+        XCTAssertEqual(try savedSizes(store.database, targetId: "t1"), [ibKey: 100])
+
+        // The replacement can come from a build that saves no size.
+        try store.database.run("DELETE FROM manifest_size")
+        try store.saveMissingSize(of: ib)
+        XCTAssertEqual(try savedSizes(store.database, targetId: "t1"), [:])
+    }
+
     func testRemovingATargetDropsItsStatus() throws {
         let store = try BackupStateStore(url: nil)
         defer { store.close() }
@@ -950,9 +1217,17 @@ final class BackupStateStoreTests: XCTestCase {
 }
 
 extension SQLiteDatabase {
+    /// Gives a file of this build the tables of version 7, which had
+    /// no manifest sizes.
+    func replaceSizesWithVersion7() throws {
+        try execute("DROP TABLE manifest_size")
+        try setUserVersion(7)
+    }
+
     /// Gives a file of this build the checkpoint table of version 6,
     /// empty.
     func replaceCheckpointWithVersion6() throws {
+        try replaceSizesWithVersion7()
         try execute("DROP TABLE checkpoint_blob")
         try execute(
             """

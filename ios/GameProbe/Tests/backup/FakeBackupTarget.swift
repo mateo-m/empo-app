@@ -189,8 +189,11 @@ actor FakeBackupTarget: BackupProvider {
         }
     }
 
+    private(set) var quotaReads = 0
+
     func quota() async throws(BackupProviderError) -> QuotaReading? {
-        try await gate.request { [self] () async throws(BackupProviderError) -> QuotaReading? in
+        quotaReads += 1
+        return try await gate.request { [self] () async throws(BackupProviderError) -> QuotaReading? in
             if let error = await fault(.quota, path: nil, phase: nil) { throw error }
             return await currentQuota()
         }

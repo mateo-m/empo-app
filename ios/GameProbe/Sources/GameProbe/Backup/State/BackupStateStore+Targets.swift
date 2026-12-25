@@ -148,16 +148,18 @@ extension BackupStateStore {
     /// what every run ever uploaded.
     public func usage(targetId: String) throws -> [TargetGameUsage] {
         let rows = try database.query(
-            "SELECT gameKey, manifest FROM uploaded_manifest WHERE targetId = ?",
+            """
+            SELECT m.gameKey, s.bytes FROM uploaded_manifest AS m
+            LEFT JOIN manifest_size AS s ON s.targetId = m.targetId AND s.gameKey = m.gameKey
+            WHERE m.targetId = ?
+            """,
             [.text(targetId)])
         var usage: [TargetGameUsage] = []
         for row in rows {
-            guard let key = row[0].string, let payload = row[1].data,
-                let manifest = try? SnapshotManifest.decode(json: payload)
+            guard let key = row[0].string,
+                let bytes = try row[1].int64 ?? decodedSize(targetId: targetId, gameKey: key)
             else { continue }
-            usage.append(
-                TargetGameUsage(
-                    gameKey: key, bytes: manifest.entries.reduce(0) { $0 + $1.size }))
+            usage.append(TargetGameUsage(gameKey: key, bytes: bytes))
         }
         return usage.sorted {
             $0.bytes != $1.bytes ? $0.bytes > $1.bytes : $0.gameKey < $1.gameKey

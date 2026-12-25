@@ -270,6 +270,10 @@ public struct SnapshotManifest: Codable, Equatable, Sendable {
         BackupKeys.gameKey(containerFolderName: containerFolderName)
     }
 
+    public var totalSize: Int64 {
+        entries.reduce(0) { $0 + $1.size }
+    }
+
     /// What a reader may do with the namespace this manifest is in,
     /// per 5.16. The manifests of the namespace answer the question,
     /// not the `format.json` of a target another device may have

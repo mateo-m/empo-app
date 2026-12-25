@@ -45,7 +45,7 @@ public enum BackupStateRebuild: Equatable, Sendable {
 public final class BackupStateStore {
 
     /// The schema this build writes. Raise it when a table changes.
-    public static let schemaVersion: Int32 = 7
+    public static let schemaVersion: Int32 = 8
 
     /// What the open did. `needsRebuildFromTarget` reads it.
     public let openOutcome: BackupStateOpen
@@ -115,6 +115,7 @@ public final class BackupStateStore {
                 let version = try database.userVersion
                 if version < 6 { try migrateFrom5(database) }
                 if version < 7 { try migrateFrom6(database) }
+                if version < 8 { try migrateFrom7(database) }
                 try database.setUserVersion(schemaVersion)
             }
             return (database, .opened)
@@ -221,6 +222,22 @@ public final class BackupStateStore {
         try database.execute("DROP TABLE run_checkpoint")
     }
 
+    /// The sizes stay out, because the first open after an update is
+    /// on the main thread and a size needs the whole manifest.
+    /// `saveMissingManifestSizes` adds them later.
+    private static func migrateFrom7(_ database: SQLiteDatabase) throws {
+        try database.execute(
+            """
+            CREATE TABLE manifest_size (
+                targetId TEXT NOT NULL,
+                gameKey TEXT NOT NULL,
+                bytes INTEGER NOT NULL,
+                PRIMARY KEY (targetId, gameKey),
+                FOREIGN KEY (targetId, gameKey) REFERENCES uploaded_manifest ON DELETE CASCADE
+            ) WITHOUT ROWID
+            """)
+    }
+
     /// Version 5 kept each posted notification as `<cause>@<target
     /// id>` text, and a removed target left its keys behind. Only the
     /// keys of a target the store still knows move.
@@ -272,6 +289,13 @@ public final class BackupStateStore {
             uploadedAt REAL NOT NULL,
             PRIMARY KEY (targetId, gameKey)
         );
+        CREATE TABLE IF NOT EXISTS manifest_size (
+            targetId TEXT NOT NULL,
+            gameKey TEXT NOT NULL,
+            bytes INTEGER NOT NULL,
+            PRIMARY KEY (targetId, gameKey),
+            FOREIGN KEY (targetId, gameKey) REFERENCES uploaded_manifest ON DELETE CASCADE
+        ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS checkpoint_blob (
             targetId TEXT NOT NULL,
             gameKey TEXT NOT NULL,

@@ -142,6 +142,9 @@ extension SnapshotEngine {
     /// that fails leaves the run as it was and waits for the next.
     func sweepWhenDue(_ context: RunContext) async {
         let request = context.request
+        // No decision is stronger than overdue, so a trigger that
+        // skips it never sweeps and needs no reading.
+        guard BackupTriggerPlan.runsSweep(request.trigger, decision: .runOverdue) else { return }
         do {
             let decision = try await sweepDecision(for: request.descriptor)
             guard BackupTriggerPlan.runsSweep(request.trigger, decision: decision) else { return }
