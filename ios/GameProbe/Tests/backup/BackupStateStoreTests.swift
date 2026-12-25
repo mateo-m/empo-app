@@ -465,6 +465,8 @@ final class BackupStateStoreTests: XCTestCase {
         try insertOldCheckpoint(raw, targetId: "target-a", gameKey: "def", blobs: "[\(two)]")
         try insertOldCheckpoint(raw, targetId: "target-b", gameKey: "abc", blobs: "[\(one)]")
         try insertOldCheckpoint(raw, targetId: "target-c", gameKey: "abc", blobs: "[]")
+        try insertOldCheckpoint(
+            raw, targetId: "target-c", gameKey: "ghi", blobs: "[\"\(hash("one")):unknown\"]")
         try insertOldCheckpoint(raw, targetId: "target-c", gameKey: "def", blobs: "not a list")
     }
 
