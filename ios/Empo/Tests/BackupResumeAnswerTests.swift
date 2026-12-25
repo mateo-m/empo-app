@@ -50,6 +50,9 @@ final class BackupResumeAnswerTests: XCTestCase {
         aside.appendingPathComponent(folder.lastPathComponent)
     }
 
+    // The Simulator has no BGTaskScheduler, so the pass starts at once. On
+    // a device the system picks the time.
+    #if targetEnvironment(simulator)
     func testResumeStartsABackupAfterTheRecordIsGone() async {
         let started = expectation(description: "a pass starts")
         let runner = ScriptedRunner { started.fulfill() }
@@ -60,6 +63,7 @@ final class BackupResumeAnswerTests: XCTestCase {
         await fulfillment(of: [started], timeout: 5)
         XCTAssertEqual(runner.scopes, [.oneGame(gameKey: "game-a")])
     }
+    #endif
 
     func testStopEndsTheRunBeforeItDeletesTheStagedFiles() async throws {
         try setTheStoredRecord(record)
