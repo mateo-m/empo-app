@@ -15,17 +15,6 @@ set -euo pipefail
 SOURCE="${1:?usage: $0 <url or file> <sha256> <folder>}"
 SHA256="${2:?usage: $0 <url or file> <sha256> <folder>}"
 DEST="${3:?usage: $0 <url or file> <sha256> <folder>}"
-CACHE="${EMPO_RELEASE_CACHE:-$HOME/Library/Caches/empo-releases}"
-# The name holds the source too, so a pin with a new version and the old
-# sha256 fails, and does not get the old release from the cache.
-ENTRY="$CACHE/$(printf '%s %s' "$SOURCE" "$SHA256" | shasum -a 256 | cut -d ' ' -f 1)"
-
-# Two worktrees can ask for the same tarball at the same time. The
-# second one waits, and then finds it in the cache. `curl` and `tar`
-# inherit the descriptor, so the lock stays until the last of them ends.
-mkdir -p "$CACHE"
-exec 9>>"$ENTRY.lock"
-lockf 9
 
 check_sha256() {
     local ACTUAL
@@ -36,29 +25,43 @@ check_sha256() {
     fi
 }
 
-if [ -d "$ENTRY" ]; then
-    # A local file can change while its pin stays the same.
-    if [ -f "$SOURCE" ]; then
-        check_sha256 "$SOURCE"
-    fi
-else
+# A local build is for a test in one worktree, so it stays out of the
+# cache. The copy is there because a build can replace the file between
+# the check and `tar`.
+if [ -f "$SOURCE" ]; then
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "$WORK"' EXIT
+    cp -c "$SOURCE" "$WORK/release.tar.gz"
+    check_sha256 "$WORK/release.tar.gz"
+    tar -xzf "$WORK/release.tar.gz" -C "$DEST"
+    exit 0
+fi
+
+CACHE="${EMPO_RELEASE_CACHE:-$HOME/Library/Caches/empo-releases}"
+# The name holds the URL too, so a pin with a new version and the old
+# sha256 fails, and does not get the old release from the cache.
+ENTRY="$CACHE/$(printf '%s %s' "$SOURCE" "$SHA256" | shasum -a 256 | cut -d ' ' -f 1)"
+
+# Two worktrees can ask for the same tarball at the same time. The
+# second one waits, and then finds it in the cache. `curl` and `tar`
+# inherit the descriptor, so the lock stays until the last of them ends.
+mkdir -p "$CACHE"
+exec 9>>"$ENTRY.lock"
+lockf 9
+
+if [ ! -d "$ENTRY" ]; then
     rm -rf "$ENTRY".??????
     WORK="$(mktemp -d "$ENTRY.XXXXXX")"
     trap 'rm -rf "$WORK"' EXIT
-    TARBALL="$WORK/release.tar.gz"
-    if [ -f "$SOURCE" ]; then
-        # A build can replace the file between the check and `tar`.
-        cp -c "$SOURCE" "$TARBALL"
-    else
-        echo "==> fetching $SOURCE"
-        curl -fL --retry 3 -o "$TARBALL" "$SOURCE"
-    fi
-    check_sha256 "$TARBALL"
+    echo "==> fetching $SOURCE"
+    curl -fL --retry 3 -o "$WORK/release.tar.gz" "$SOURCE"
+    check_sha256 "$WORK/release.tar.gz"
     mkdir "$WORK/files"
-    tar -xzf "$TARBALL" -C "$WORK/files"
+    tar -xzf "$WORK/release.tar.gz" -C "$WORK/files"
     mv "$WORK/files" "$ENTRY"
 fi
 
+# Only a fetch adds a release, so a cleanup in each fetch is enough.
 # Each use renews the date, so this deletes only old releases. Another
 # worktree can start to use one at this moment, so the date counts only
 # under the lock of that release. A release in use stays. The move comes
