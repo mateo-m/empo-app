@@ -24,44 +24,6 @@ public struct UploadedManifestRecord: Equatable, Sendable {
     }
 }
 
-/// Where a run stopped, so the next one carries on instead of
-/// starting again, per SPEC 6.2.
-public struct RunCheckpoint: Equatable, Sendable {
-    public var targetId: String
-    public var gameKey: String
-    public var snapshotId: String
-    public var uploadedBytes: Int64
-    /// The member paths that still have no confirmed blob.
-    public var pendingPaths: [String]
-    /// The blobs this run already put on the target and confirmed
-    /// durable.
-    ///
-    /// A run that died before its manifest landed leaves those blobs
-    /// orphaned, and no manifest names them. The resumed run reads
-    /// this list to reuse them, and the sweep keeps every blob it
-    /// names.
-    public var confirmedBlobs: [ConfirmedBlob]
-    public var updatedAt: Date
-
-    public init(
-        targetId: String,
-        gameKey: String,
-        snapshotId: String,
-        uploadedBytes: Int64 = 0,
-        pendingPaths: [String] = [],
-        confirmedBlobs: [ConfirmedBlob] = [],
-        updatedAt: Date
-    ) {
-        self.targetId = targetId
-        self.gameKey = gameKey
-        self.snapshotId = snapshotId
-        self.uploadedBytes = uploadedBytes
-        self.pendingPaths = pendingPaths
-        self.confirmedBlobs = confirmedBlobs
-        self.updatedAt = updatedAt
-    }
-}
-
 /// One blob a run put on the target and confirmed, with the
 /// algorithm it went up with.
 ///
@@ -77,19 +39,6 @@ public struct ConfirmedBlob: Equatable, Sendable {
     public init(hash: String, compression: BlobCompression) {
         self.hash = hash
         self.compression = compression
-    }
-
-    /// `<hash>:<algorithm>`, the form the checkpoint column holds.
-    public var text: String {
-        "\(hash):\(compression.rawValue)"
-    }
-
-    public init?(text: String) {
-        let parts = text.split(separator: ":", maxSplits: 1)
-        guard parts.count == 2,
-            let compression = BlobCompression(rawValue: String(parts[1]))
-        else { return nil }
-        self.init(hash: String(parts[0]), compression: compression)
     }
 }
 

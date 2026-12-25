@@ -1,3 +1,4 @@
+import CSQLite
 import Foundation
 
 /// What the open did, per SPEC 6.3.
@@ -44,7 +45,7 @@ public enum BackupStateRebuild: Equatable, Sendable {
 public final class BackupStateStore {
 
     /// The schema this build writes. Raise it when a table changes.
-    public static let schemaVersion: Int32 = 6
+    public static let schemaVersion: Int32 = 7
 
     /// What the open did. `needsRebuildFromTarget` reads it.
     public let openOutcome: BackupStateOpen
@@ -63,6 +64,10 @@ public final class BackupStateStore {
                 let (database, outcome) = try Self.openFile(at: url)
                 self.database = database
                 self.openOutcome = outcome
+            } catch let error as SQLiteError where error.code == SQLITE_FULL {
+                // The disk has no room to move an older schema. The
+                // file is still whole, and the next open tries again.
+                throw error
             } catch {
                 Self.removeDatabaseFiles(at: url)
                 let database = try SQLiteDatabase(url: url)
@@ -103,8 +108,15 @@ public final class BackupStateStore {
         if version == schemaVersion {
             return (database, .opened)
         }
-        if version == 5 {
-            try database.transaction { try migrateFrom5(database) }
+        if (5..<schemaVersion).contains(version) {
+            try database.transaction {
+                // Another open of this file can finish the move while
+                // this one waits for the write lock.
+                let version = try database.userVersion
+                if version < 6 { try migrateFrom5(database) }
+                if version < 7 { try migrateFrom6(database) }
+                try database.setUserVersion(schemaVersion)
+            }
             return (database, .opened)
         }
         // The cache is never truth, per 6.3, so any other version
@@ -178,7 +190,35 @@ public final class BackupStateStore {
             ALTER TABLE staleness_v6 RENAME TO staleness;
             """)
         try movePostedNotifications(database)
-        try database.setUserVersion(schemaVersion)
+    }
+
+    /// Version 6 kept the blobs of a paused run as one JSON list of
+    /// `<hash>:<algorithm>`. The run resumes from them and the sweep
+    /// keeps them, so every one moves.
+    private static func migrateFrom6(_ database: SQLiteDatabase) throws {
+        try database.execute(
+            """
+            CREATE TABLE checkpoint_blob (
+                targetId TEXT NOT NULL,
+                gameKey TEXT NOT NULL,
+                hash TEXT NOT NULL,
+                compression TEXT NOT NULL,
+                PRIMARY KEY (targetId, gameKey, hash)
+            ) WITHOUT ROWID
+            """)
+        for row in try database.query(
+            "SELECT targetId, gameKey, confirmedBlobs FROM run_checkpoint")
+        {
+            let list = Data((row[2].string ?? "").utf8)
+            for text in (try? JSONDecoder().decode([String].self, from: list)) ?? [] {
+                let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
+                guard parts.count == 2, BlobCompression(rawValue: parts[1]) != nil else { continue }
+                try database.run(
+                    "INSERT OR IGNORE INTO checkpoint_blob VALUES (?, ?, ?, ?)",
+                    [row[0], row[1], .text(parts[0]), .text(parts[1])])
+            }
+        }
+        try database.execute("DROP TABLE run_checkpoint")
     }
 
     /// Version 5 kept each posted notification as `<cause>@<target
@@ -232,16 +272,13 @@ public final class BackupStateStore {
             uploadedAt REAL NOT NULL,
             PRIMARY KEY (targetId, gameKey)
         );
-        CREATE TABLE IF NOT EXISTS run_checkpoint (
+        CREATE TABLE IF NOT EXISTS checkpoint_blob (
             targetId TEXT NOT NULL,
             gameKey TEXT NOT NULL,
-            snapshotId TEXT NOT NULL,
-            uploadedBytes INTEGER NOT NULL,
-            pendingPaths TEXT NOT NULL,
-            confirmedBlobs TEXT NOT NULL,
-            updatedAt REAL NOT NULL,
-            PRIMARY KEY (targetId, gameKey)
-        );
+            hash TEXT NOT NULL,
+            compression TEXT NOT NULL,
+            PRIMARY KEY (targetId, gameKey, hash)
+        ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS snapshot_ledger (
             targetId TEXT NOT NULL,
             gameKey TEXT NOT NULL,
@@ -346,7 +383,7 @@ public final class BackupStateStore {
     /// history and the staleness clocks belong to the target and
     /// stay, per the split of 5.12.
     private static let namespaceScopedTables = [
-        "uploaded_manifest", "run_checkpoint", "snapshot_ledger",
+        "uploaded_manifest", "checkpoint_blob", "snapshot_ledger",
     ]
 
     /// Drops every row that describes what one namespace holds.
@@ -379,21 +416,5 @@ public final class BackupStateStore {
     func changeCount() throws -> Int {
         let rows = try database.query("SELECT changes()")
         return Int(rows.first?.first?.int64 ?? 0)
-    }
-
-    /// A short list of paths goes in one column as JSON. A row per
-    /// path would buy nothing: nothing queries inside these lists.
-    static func encodeList(_ values: [String]) -> String {
-        guard let data = try? JSONEncoder().encode(values),
-            let text = String(data: data, encoding: .utf8)
-        else { return "[]" }
-        return text
-    }
-
-    static func decodeList(_ text: String) -> [String] {
-        guard let data = text.data(using: .utf8),
-            let values = try? JSONDecoder().decode([String].self, from: data)
-        else { return [] }
-        return values
     }
 }

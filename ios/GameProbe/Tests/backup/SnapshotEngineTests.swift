@@ -451,8 +451,152 @@ final class SnapshotEngineTests: XCTestCase {
         XCTAssertEqual(manifestPaths(target).count, 0)
         let store = try BackupStateStore(url: stateURL)
         defer { store.close() }
-        let checkpoint = try store.checkpoint(targetId: targetId, gameKey: key(gameName))
-        XCTAssertEqual(checkpoint?.confirmedBlobs ?? [], [])
+        XCTAssertEqual(
+            try store.checkpointBlobs(targetId: targetId, gameKey: key(gameName)), [])
+    }
+
+    // MARK: - The checkpoint of a run that stopped
+
+    private var stateURL: URL {
+        tempRoot.appendingPathComponent("state.sqlite")
+    }
+
+    /// Runs the game until `count` files are on the target, as a run
+    /// that a game start stops.
+    private func stopARun(after count: Int, on target: FakeBackupTarget) async throws {
+        let engine = try makeEngine(
+            target, observer: RunGate(membersBeforeTheGame: count), stateURL: stateURL)
+        let stopped = await engine.run(request(games: [game(gameName)]))
+        XCTAssertEqual(stopped.stop, .gameStarted)
+        XCTAssertEqual(blobPaths(target).count, count)
+    }
+
+    func testANewLaunchSendsOnlyTheFilesTheStoppedRunDidNot() async throws {
+        try makeGameTree(gameName)
+        let target = makeTarget()
+        try await stopARun(after: 3, on: target)
+
+        let resumed = await (try makeEngine(target, stateURL: stateURL))
+            .run(request(games: [game(gameName)]))
+
+        XCTAssertEqual(resumed.stream(key(gameName))?.uploadedBlobCount, 1)
+        try assertEveryBlobOfTheLastSnapshotIsThere(resumed, on: target)
+        let store = try BackupStateStore(url: stateURL)
+        defer { store.close() }
+        XCTAssertEqual(try store.checkpointBlobHashes(targetId: targetId), [])
+    }
+
+    func testARunThatVersion6PausedSendsOnlyTheRest() async throws {
+        try makeGameTree(gameName)
+        let target = makeTarget()
+        try await stopARun(after: 3, on: target)
+        let store = try BackupStateStore(url: stateURL)
+        let blobs = try store.checkpointBlobs(targetId: targetId, gameKey: key(gameName))
+        store.close()
+        XCTAssertEqual(blobs.count, 3)
+        let raw = try SQLiteDatabase(url: stateURL)
+        try raw.replaceCheckpointWithVersion6()
+        let list = blobs.map { "\"\($0.hash):\($0.compression.rawValue)\"" }.joined(separator: ",")
+        try raw.run(
+            "INSERT INTO run_checkpoint VALUES (?, ?, 's1', 10, '[]', ?, 1000)",
+            [.text(targetId), .text(key(gameName)), .text("[\(list)]")])
+        raw.close()
+
+        let engine = try makeEngine(target, stateURL: stateURL)
+        clock.advance(8 * 86_400)
+        try await sweepNow(engine)
+        XCTAssertEqual(blobPaths(target).count, 3)
+        let resumed = await engine.run(request(games: [game(gameName)]))
+
+        XCTAssertEqual(resumed.stream(key(gameName))?.uploadedBlobCount, 1)
+        try assertEveryBlobOfTheLastSnapshotIsThere(resumed, on: target)
+    }
+
+    func testTheSweepKeepsTheBlobsOfAStoppedRun() async throws {
+        try makeGameTree(gameName)
+        let target = makeTarget()
+        try await stopARun(after: 3, on: target)
+        let engine = try makeEngine(target, stateURL: stateURL)
+
+        clock.advance(8 * 86_400)
+        try await sweepNow(engine)
+
+        XCTAssertEqual(blobPaths(target).count, 3)
+    }
+
+    func testABlobThatChangedDuringItsUploadStaysOutOfTheCheckpoint() async throws {
+        let size = Int(SnapshotEngine.compressionSizeLimit) + 1
+        let save = try makeGameTree(gameName).appendingPathComponent("Game/save1.dat")
+        try write(String(repeating: "s", count: size), to: save)
+        let target = makeTarget()
+        await target.addFault(.crashBeforeTheManifest())
+        let engine = try makeEngine(
+            target, observer: WriteBeforeItsUpload(file: save, sizeBytes: Int64(size)),
+            stateURL: stateURL)
+        var inPlace = request(games: [game(gameName)])
+        inPlace.freeSpaceBytes = Int64(size) + 1_000_000
+
+        _ = await engine.run(inPlace)
+
+        XCTAssertEqual(blobPaths(target).count, 4)
+        let store = try BackupStateStore(url: stateURL)
+        defer { store.close() }
+        let blobs = try store.checkpointBlobs(targetId: targetId, gameKey: key(gameName))
+        XCTAssertEqual(blobs.count, 3)
+        for blob in blobs {
+            let path = paths.blobPath(
+                hash: blob.hash, fanOutWidth: FormatDescriptor.version1FanOutWidth)
+            let stored = try XCTUnwrap(target.contents(atPath: path))
+            let bytes = try BlobCodec.decode(stored, algorithm: blob.compression)
+            XCTAssertEqual(ContentHash.hex(of: bytes), blob.hash)
+        }
+    }
+
+    func testABlobTheCheckpointCouldNotSaveIsSavedWithTheNextOne() async throws {
+        try makeGameTree(gameName)
+        let store = try BackupStateStore(url: stateURL)
+        try store.database.execute(
+            "CREATE TRIGGER held BEFORE INSERT ON checkpoint_blob BEGIN SELECT RAISE(ABORT, 'held'); END")
+        store.close()
+        let target = makeTarget()
+        await target.addFault(.crashBeforeTheManifest())
+        let engine = try makeEngine(
+            target, observer: FreesTheCheckpoint(stateURL: stateURL, atConfirm: 3),
+            stateURL: stateURL)
+
+        _ = await engine.run(request(games: [game(gameName)]))
+
+        let after = try BackupStateStore(url: stateURL)
+        defer { after.close() }
+        XCTAssertEqual(
+            try after.checkpointBlobs(targetId: targetId, gameKey: key(gameName)).count, 4)
+    }
+
+    /// A checkpoint that writes its whole list after each file grows
+    /// with the square of the file count.
+    func testTheCheckpointWritesEachBlobOnce() async throws {
+        let root = try makeGameTree(gameName)
+        for index in 0..<60 {
+            try write("slot \(index)", to: root.appendingPathComponent("Game/save\(index + 2).dat"))
+        }
+        let store = try BackupStateStore(url: stateURL)
+        try store.database.execute("CREATE TABLE written (hash TEXT)")
+        for event in ["INSERT", "UPDATE"] {
+            try store.database.execute(
+                "CREATE TRIGGER count_\(event) AFTER \(event) ON checkpoint_blob BEGIN INSERT INTO written VALUES (NEW.hash); END"
+            )
+        }
+        store.close()
+        let target = makeTarget()
+
+        let result = await (try makeEngine(target, stateURL: stateURL))
+            .run(request(games: [game(gameName)]))
+
+        XCTAssertEqual(result.stream(key(gameName))?.uploadedBlobCount, 64)
+        let after = try BackupStateStore(url: stateURL)
+        defer { after.close() }
+        let written = try after.database.query("SELECT count(*) FROM written").first?.first?.int64
+        XCTAssertEqual(written, 64)
     }
 
     func testAResumedRunKeepsTheAlgorithmTheOrphanBlobsWentUpWith() async throws {
@@ -3002,6 +3146,28 @@ actor RunGate: BackupRunObserver {
 
     func runMayGoOn() -> Bool {
         confirmCount < membersBeforeTheGame
+    }
+}
+
+/// Lets the checkpoint take rows again once a set number of members
+/// landed on the target.
+actor FreesTheCheckpoint: BackupRunObserver {
+
+    let stateURL: URL
+    let atConfirm: Int
+    private var confirmCount = 0
+
+    init(stateURL: URL, atConfirm: Int) {
+        self.stateURL = stateURL
+        self.atConfirm = atConfirm
+    }
+
+    func runPlanned(streamKey: String, bytes: Int64) {}
+
+    func runConfirmed(streamKey: String, bytes: Int64) {
+        confirmCount += 1
+        guard confirmCount == atConfirm else { return }
+        try? SQLiteDatabase(url: stateURL).execute("DROP TRIGGER held")
     }
 }
 

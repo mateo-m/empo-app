@@ -378,34 +378,120 @@ final class BackupStateStoreTests: XCTestCase {
 
     // MARK: - Checkpoints, dirty flags, and pending deletions
 
-    func testACheckpointRoundTrips() throws {
+    func testACheckpointHoldsTheBlobsOfItsOwnTargetAndGame() throws {
         let store = try makeStore()
         defer { store.close() }
-        let checkpoint = RunCheckpoint(
-            targetId: targetId,
-            gameKey: "abc",
-            snapshotId: "20260501T000000Z-aabbcc",
-            uploadedBytes: 4_194_304,
-            pendingPaths: ["Game/Save1.rvdata2", "Game/Save2.rvdata2"],
-            confirmedBlobs: [
-                ConfirmedBlob(hash: hash("one"), compression: .zlib),
-                ConfirmedBlob(hash: hash("two"), compression: .stored),
-            ],
-            updatedAt: now)
+        let one = ConfirmedBlob(hash: hash("one"), compression: .zlib)
+        let two = ConfirmedBlob(hash: hash("two"), compression: .stored)
+        try store.addCheckpointBlobs([one], targetId: "target-a", gameKey: "abc")
+        try store.addCheckpointBlobs([two], targetId: "target-a", gameKey: "abc")
+        try store.addCheckpointBlobs([one], targetId: "target-a", gameKey: "def")
+        try store.addCheckpointBlobs([one], targetId: "target-b", gameKey: "abc")
 
-        try store.saveCheckpoint(checkpoint)
+        XCTAssertEqual(
+            try store.checkpointBlobs(targetId: "target-a", gameKey: "abc"),
+            [one, two].sorted { $0.hash < $1.hash })
+        XCTAssertEqual(
+            try store.checkpointBlobHashes(targetId: "target-a"), [one.hash, two.hash])
+        XCTAssertEqual(try store.checkpointBlobHashes(targetId: "target-b"), [one.hash])
 
-        XCTAssertEqual(try store.checkpoint(targetId: targetId, gameKey: "abc"), checkpoint)
-        try store.clearCheckpoint(targetId: targetId, gameKey: "abc")
-        XCTAssertNil(try store.checkpoint(targetId: targetId, gameKey: "abc"))
+        try store.clearCheckpoint(targetId: "target-a", gameKey: "abc")
+
+        XCTAssertEqual(try store.checkpointBlobs(targetId: "target-a", gameKey: "abc"), [])
+        XCTAssertEqual(try store.checkpointBlobs(targetId: "target-a", gameKey: "def"), [one])
+        XCTAssertEqual(try store.checkpointBlobs(targetId: "target-b", gameKey: "abc"), [one])
+
+        try store.clearNamespaceState(targetId: "target-a")
+
+        XCTAssertEqual(try store.checkpointBlobHashes(targetId: "target-a"), [])
+        XCTAssertEqual(try store.checkpointBlobHashes(targetId: "target-b"), [one.hash])
     }
 
-    func testAConfirmedBlobReadsBackAsText() {
-        let blob = ConfirmedBlob(hash: hash("one"), compression: .zlib)
+    func testABlobThatGoesUpAgainKeepsItsNewAlgorithm() throws {
+        let store = try makeStore()
+        defer { store.close() }
+        let first = ConfirmedBlob(hash: hash("one"), compression: .zlib)
+        let again = ConfirmedBlob(hash: hash("one"), compression: .stored)
 
-        XCTAssertEqual(ConfirmedBlob(text: blob.text), blob)
-        XCTAssertNil(ConfirmedBlob(text: hash("one")))
-        XCTAssertNil(ConfirmedBlob(text: "\(hash("one")):brotli"))
+        try store.addCheckpointBlobs([first], targetId: targetId, gameKey: "abc")
+        try store.addCheckpointBlobs([again], targetId: targetId, gameKey: "abc")
+
+        XCTAssertEqual(try store.checkpointBlobs(targetId: targetId, gameKey: "abc"), [again])
+    }
+
+    // MARK: - The checkpoint of a run an older build paused
+
+    private func insertOldCheckpoint(
+        _ raw: SQLiteDatabase, targetId: String, gameKey: String, blobs: String
+    ) throws {
+        try raw.run(
+            "INSERT INTO run_checkpoint VALUES (?, ?, 's1', 10, '[\"Game/a\"]', ?, 1000)",
+            [.text(targetId), .text(gameKey), .text(blobs)])
+    }
+
+    private func assertTheOldCheckpointsMoved(
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let one = ConfirmedBlob(hash: hash("one"), compression: .zlib)
+        let two = ConfirmedBlob(hash: hash("two"), compression: .stored)
+        // The second open proves the move happens once.
+        for _ in 0..<2 {
+            let store = try BackupStateStore(url: databaseURL)
+            defer { store.close() }
+            XCTAssertEqual(store.openOutcome, .opened, file: file, line: line)
+            XCTAssertEqual(
+                try store.checkpointBlobs(targetId: "target-a", gameKey: "abc"),
+                [one, two].sorted { $0.hash < $1.hash }, file: file, line: line)
+            XCTAssertEqual(
+                try store.checkpointBlobs(targetId: "target-a", gameKey: "def"), [two],
+                file: file, line: line)
+            XCTAssertEqual(
+                try store.checkpointBlobs(targetId: "target-b", gameKey: "abc"), [one],
+                file: file, line: line)
+            XCTAssertEqual(
+                try store.checkpointBlobHashes(targetId: "target-c"), [], file: file, line: line)
+            XCTAssertEqual(
+                try store.dirtyGames().map(\.gameKey).contains("kept"), true,
+                file: file, line: line)
+            XCTAssertFalse(
+                try store.database.tableNames().contains("run_checkpoint"), file: file, line: line)
+        }
+    }
+
+    private func insertOldCheckpoints(_ raw: SQLiteDatabase) throws {
+        let one = "\"\(hash("one")):zlib\""
+        let two = "\"\(hash("two")):stored\""
+        try insertOldCheckpoint(raw, targetId: "target-a", gameKey: "abc", blobs: "[\(one),\(two)]")
+        try insertOldCheckpoint(raw, targetId: "target-a", gameKey: "def", blobs: "[\(two)]")
+        try insertOldCheckpoint(raw, targetId: "target-b", gameKey: "abc", blobs: "[\(one)]")
+        try insertOldCheckpoint(raw, targetId: "target-c", gameKey: "abc", blobs: "[]")
+        try insertOldCheckpoint(
+            raw, targetId: "target-c", gameKey: "ghi", blobs: "[\"\(hash("one")):unknown\"]")
+        try insertOldCheckpoint(raw, targetId: "target-c", gameKey: "def", blobs: "not a list")
+    }
+
+    func testVersion6KeepsEveryBlobOfAPausedRun() throws {
+        let store = try BackupStateStore(url: databaseURL)
+        try store.markDirty(gameKey: "kept", targetIds: ["target-a"], at: now)
+        store.close()
+        let raw = try SQLiteDatabase(url: databaseURL)
+        try raw.replaceCheckpointWithVersion6()
+        try insertOldCheckpoints(raw)
+        raw.close()
+
+        try assertTheOldCheckpointsMoved()
+    }
+
+    func testVersion5KeepsEveryBlobOfAPausedRun() throws {
+        let raw = try SQLiteDatabase(url: databaseURL)
+        try raw.execute(Self.version5Schema)
+        try raw.execute(
+            "INSERT INTO dirty_game (gameKey, markedAt, reason) VALUES ('kept', 1000, 'play')")
+        try insertOldCheckpoints(raw)
+        try raw.setUserVersion(5)
+        raw.close()
+
+        try assertTheOldCheckpointsMoved()
     }
 
     func testADirtyGameClears() throws {
@@ -813,10 +899,9 @@ final class BackupStateStoreTests: XCTestCase {
 
         try store.recordUploadedManifest(
             snapshot, snapshotId: "s1", targetId: targetId, uploadedAt: now)
-        try store.saveCheckpoint(
-            RunCheckpoint(
-                targetId: targetId, gameKey: gameKey, snapshotId: "s1", uploadedBytes: 1,
-                pendingPaths: ["Game/Save0.rvdata2"], confirmedBlobs: [], updatedAt: now))
+        try store.addCheckpointBlobs(
+            [ConfirmedBlob(hash: hash("one"), compression: .zlib)],
+            targetId: targetId, gameKey: gameKey)
         try store.recordSnapshot(
             SnapshotLedgerEntry(
                 targetId: targetId, gameKey: gameKey, snapshotId: "s1", createdAt: now))
@@ -840,7 +925,7 @@ final class BackupStateStoreTests: XCTestCase {
         try store.removeTarget(targetId: targetId)
 
         XCTAssertNil(try store.lastUploadedManifest(targetId: targetId, gameKey: gameKey))
-        XCTAssertNil(try store.checkpoint(targetId: targetId, gameKey: gameKey))
+        XCTAssertEqual(try store.checkpointBlobs(targetId: targetId, gameKey: gameKey), [])
         XCTAssertEqual(try store.snapshots(targetId: targetId, gameKey: gameKey), [])
         XCTAssertNil(try store.lastSweep(targetId: targetId))
         XCTAssertNil(try store.targetStatus(targetId: targetId))
@@ -863,5 +948,27 @@ final class BackupStateStoreTests: XCTestCase {
                 targetId: targetId, gameKey: "game", snapshotId: "s1", createdAt: now))
 
         XCTAssertEqual(try store.snapshots(targetId: targetId, gameKey: "game"), [oneOff])
+    }
+}
+
+extension SQLiteDatabase {
+    /// Gives a file of this build the checkpoint table of version 6,
+    /// empty.
+    func replaceCheckpointWithVersion6() throws {
+        try execute("DROP TABLE checkpoint_blob")
+        try execute(
+            """
+            CREATE TABLE run_checkpoint (
+                targetId TEXT NOT NULL,
+                gameKey TEXT NOT NULL,
+                snapshotId TEXT NOT NULL,
+                uploadedBytes INTEGER NOT NULL,
+                pendingPaths TEXT NOT NULL,
+                confirmedBlobs TEXT NOT NULL,
+                updatedAt REAL NOT NULL,
+                PRIMARY KEY (targetId, gameKey)
+            )
+            """)
+        try setUserVersion(6)
     }
 }
