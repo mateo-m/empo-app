@@ -331,7 +331,8 @@ final class GameScriptProfileTests: XCTestCase {
         let files = [
             "Game.ini": "[Game]", "Data/Scripts.rxdata": "", "Data/Scripts/a/Main.rb": "x = 1",
             "Data/Scripts/b/Main.rb": "x = 1", "Data/Scripts/Poke\u{301}mon.rb": "",
-            "Fix/Early.rb": "", "mkxp.json": "{\"preloadScript\": \"Fix/Early.rb\"}",
+            "Fix/Early.rb": "", "../Shared/Early.rb": "",
+            "mkxp.json": "{\"preloadScript\": [\"Fix/Early.rb\", \"../Shared/Early.rb\"]}",
         ]
         for (file, text) in files {
             let url = dir.appendingPathComponent(file)
@@ -361,8 +362,9 @@ final class GameScriptProfileTests: XCTestCase {
 
     func testInputsDigestChangesWithEachScriptFile() throws {
         let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? fm.removeItem(at: dir) }
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let dir = root.appendingPathComponent("Game")
         try makeScriptedGame(at: dir)
         let main = dir.appendingPathComponent("Data/Scripts/a/Main.rb")
         let date = Date(timeIntervalSince1970: 1_000_000)

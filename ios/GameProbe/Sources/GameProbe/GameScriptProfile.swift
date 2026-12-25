@@ -120,13 +120,16 @@ public enum GameScriptProfile {
     public static func inputsDigest(gameDirectory: URL) -> String {
         // A folder listing resolves symlinks (`/var` to `/private/var`),
         // and a script that `mkxp.json` names keeps the path it came with.
-        let root = gameDirectory.resolvingSymlinksInPath().path
+        let root = gameDirectory.resolvingSymlinksInPath().pathComponents
         let lines = inputFiles(gameDirectory: gameDirectory).map { file in
             // A linked file keeps its own name, because the name of a DLL
             // picks the Ruby.
-            let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().path
-            let path = "\(folder)/\(file.lastPathComponent)"
-            let name = path.hasPrefix(root) ? String(path.dropFirst(root.count)) : path
+            let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
+            // `mkxp.json` can name a script outside the game folder.
+            let shared = zip(root, folder).prefix { $0 == $1 }.count
+            let name =
+                (Array(repeating: "..", count: root.count - shared) + folder.dropFirst(shared)
+                + [file.lastPathComponent]).joined(separator: "/")
             let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             let date = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
             return "\(name) \(values?.fileSize ?? -1) \(date)"
