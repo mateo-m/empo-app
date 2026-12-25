@@ -21,8 +21,7 @@
 # next. A job-completed hook on that runner that cleans the checkout
 # must keep them, as the prepare-xcode-project action does.
 # A GitHub-hosted Mac keeps the same folders in the GitHub cache. A pull
-# request reads the cache of its own earlier runs, or else the cache of
-# main. A pull request cannot read the cache of another pull request.
+# request reads the ones that main saved, and saves none of its own.
 
 name: CI
 
@@ -53,7 +52,8 @@ jobs:
   # A docs-only change cannot break the GameProbe tests or an app build,
   # so those jobs skip. A push to main also skips them when a pull
   # request run already passed on the same source tree. On a push, the
-  # Mac jobs run all the same, to save the build data of main.
+  # Mac build and the Swift package tests run all the same, to save the
+  # build data of main.
   #
   # The skip MUST be a job-level `if:`, never a workflow-level
   # `paths-ignore`. The ruleset requires the "CI" context. A workflow
@@ -380,9 +380,12 @@ jobs:
   # The three Mac jobs run at the same time on GitHub-hosted runners.
   # The self-hosted Macs have two runners, so there one job waits. Each
   # job keeps its build data in the runner's tool cache, which no job
-  # deletes, so the next run of the job builds only what changed. They
-  # run on each push to main, also when the gate skips the other jobs,
-  # so main saves the build data that the next pull request reads.
+  # deletes, so the next run of the job builds only what changed. The
+  # Swift package tests and the Mac build run on each push to main, also
+  # when the gate skips the other jobs, so main saves the build data that
+  # the next pull request reads. The Simulator build does not: it takes
+  # 20 minutes on main, and the pull requests of the repository owner use
+  # the build data of the self-hosted Mac.
   #
   # macOS is the only runner that can run every check: Linux
   # Foundation has no legacy text encodings. EMPO_TESTS_NO_SKIP=1 turns a skip
@@ -412,7 +415,7 @@ jobs:
   simulator:
     name: Simulator build
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'push'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ fromJSON(needs.changes.outputs.simulator_runner) }}
     timeout-minutes: 60
     steps:
@@ -453,6 +456,8 @@ jobs:
           STATE="$(xcrun simctl list devices -j | jq -r --arg udid "$UDID" '.devices[][] | select(.udid == $udid) | .state')"
           [ "$STATE" = Booted ] || xcrun simctl boot "$UDID"
 
+      # The project builds arm64 only, but its setting does not reach the
+      # Swift packages. ARCHS here keeps them from an Intel build too.
       - name: Build the app and its tests (iOS Simulator)
         working-directory: ios/Empo
         run: |
@@ -462,6 +467,7 @@ jobs:
             -scheme Empo \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$DERIVED_DATA" \
+            ARCHS=arm64 \
             build-for-testing 2>&1 | tail -n 60
 
       - name: Start the app on the runner's Simulator

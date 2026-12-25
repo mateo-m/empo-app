@@ -73,7 +73,7 @@ final class VersionMarkerTests: XCTestCase {
         XCTAssertNotEqual(marker(), before)
     }
 
-    func testAFileThatIsAlwaysOutDoesNotMoveTheMarker() throws {
+    func testAFontDoesNotMoveTheMarker() throws {
         let before = marker()
         let fonts = gameDirectory.appendingPathComponent("Fonts", isDirectory: true)
         try FileManager.default.createDirectory(at: fonts, withIntermediateDirectories: true)
