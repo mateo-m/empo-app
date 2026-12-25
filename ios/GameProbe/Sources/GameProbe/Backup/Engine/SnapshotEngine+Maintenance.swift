@@ -178,11 +178,11 @@ extension SnapshotEngine {
     ) async throws -> [String] {
         try await refuseAnotherWriter(paths: paths, deviceId: deviceId)
 
-        let manifests = try await everyManifest(in: paths)
+        let referenced = try await everyReferencedHash(in: paths)
         let listed = try await list(prefix: paths.blobsPrefix + "/")
         let namespacePrefix = paths.namespacePrefix + "/"
 
-        let blobs = listed.compactMap { object -> BlobObject? in
+        let blobs = listed.lazy.compactMap { object -> BlobObject? in
             guard let modifiedAt = object.modifiedAt,
                 object.path.hasPrefix(namespacePrefix)
             else { return nil }
@@ -192,7 +192,7 @@ extension SnapshotEngine {
         }
 
         let doomed = SweepPlan.blobsToDelete(
-            manifests: manifests, held: try store.checkpointBlobHashes(targetId: targetId),
+            referenced: referenced, held: try store.checkpointBlobHashes(targetId: targetId),
             blobs: blobs, now: now)
         let full = doomed.map { namespacePrefix + $0 }
         if !full.isEmpty {
@@ -226,22 +226,28 @@ extension SnapshotEngine {
         }
     }
 
-    /// Every manifest in the namespace, for the mark of 5.11.
+    /// Every hash the manifests of the namespace name, for the mark
+    /// of 5.11.
+    ///
+    /// It keeps no manifest. The snapshots of one game name mostly the
+    /// same blobs, so together the manifests can take over 10 times
+    /// the memory of the hashes.
     ///
     /// The sweep is the one operation that lists on the backup path,
     /// per 6.3, so it is the one operation that can see manifests
     /// this device's cache never recorded.
-    func everyManifest(in paths: BackupNamespacePaths) async throws -> [SnapshotManifest] {
-        var manifests: [SnapshotManifest] = []
+    private func everyReferencedHash(in paths: BackupNamespacePaths) async throws -> Set<String> {
+        var hashes = Set<String>()
         for prefix in [paths.gamesPrefix + "/", paths.preferencesPrefix + "/"] {
             for object in try await list(prefix: prefix) {
                 guard BackupNamespacePaths.snapshotId(ofManifestPath: object.path) != nil,
                     let data = try await fetch(object.path)
                 else { continue }
-                manifests.append(try SnapshotManifest.decode(compressed: data))
+                hashes.formUnion(
+                    SweepPlan.referencedHashes(in: [try SnapshotManifest.decode(compressed: data)]))
             }
         }
-        return manifests
+        return hashes
     }
 
     func list(prefix: String) async throws -> [RemoteObject] {

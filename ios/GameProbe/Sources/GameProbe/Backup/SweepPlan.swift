@@ -67,17 +67,15 @@ public enum SweepPlan {
     /// paused run will reuse without an upload, so they stay at any
     /// age.
     public static func blobsToDelete(
-        manifests: [SnapshotManifest],
+        referenced: Set<String>,
         held: Set<String> = [],
-        blobs: [BlobObject],
+        blobs: some Sequence<BlobObject>,
         now: Date
     ) -> [String] {
-        let referenced = referencedHashes(in: manifests).union(held)
-        return
-            blobs
+        blobs
             .filter { blob in
                 guard let hash = blob.hash else { return false }
-                guard !referenced.contains(hash) else { return false }
+                guard !referenced.contains(hash), !held.contains(hash) else { return false }
                 return now.timeIntervalSince(blob.modifiedAt) > margin
             }
             .map(\.path)
