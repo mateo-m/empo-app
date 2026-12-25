@@ -65,14 +65,27 @@ public struct RestoreScan: Sendable {
     /// `device.json` read per namespace. It reads no manifest: Dropbox
     /// takes about half a second for each read and answers 429 above
     /// four at a time, so 100 backups took 20 seconds.
+    ///
+    /// On a target that lists folder by folder it leaves out the blobs,
+    /// and with them `totalBytes`. `totalBytes(ofNamespace:)` gives that
+    /// one, after a walk of every blob folder.
     public func namespaceRows(
         thisNamespaceId: String?, thisDeviceId: String?
     ) async throws -> [BackupNamespaceRow] {
         let prefix = BackupNamespacePaths(root: descriptor.root, namespaceId: "").devicesPrefix + "/"
-        let objects = Dictionary(
-            grouping: try await provider.list(prefix: prefix).filter { $0.path.hasPrefix(prefix) }
+        let leavesOutBlobs = provider.capabilities.listsFolderByFolder
+        var objects = Dictionary(
+            grouping: try await provider.listShallow(prefix: prefix).filter { $0.path.hasPrefix(prefix) }
         ) { String($0.path.dropFirst(prefix.count).split(separator: "/").first ?? "") }
         .filter { !$0.key.isEmpty }
+        if leavesOutBlobs {
+            for id in objects.keys {
+                let paths = BackupNamespacePaths(root: descriptor.root, namespaceId: id)
+                objects[id] =
+                    try await provider.list(prefix: paths.gamesPrefix + "/")
+                    + provider.list(prefix: paths.preferencesPrefix + "/")
+            }
+        }
 
         let records = try await withThrowingTaskGroup(of: (String, DeviceRecord?).self) { group in
             for id in objects.keys {
@@ -107,7 +120,7 @@ public struct RestoreScan: Sendable {
                 deviceName: record?.name ?? id,
                 snapshotCount: manifests.count,
                 gameCount: gameKeys.count,
-                totalBytes: provider.capabilities.listReportsSize
+                totalBytes: provider.capabilities.listReportsSize && !leavesOutBlobs
                     ? owned.reduce(0) { $0 + $1.sizeBytes } : nil,
                 oldestSnapshotAt: dates.min(),
                 newestSnapshotAt: dates.max(),
@@ -115,6 +128,14 @@ public struct RestoreScan: Sendable {
                 isEarlierSpace: id != thisNamespaceId && thisDeviceId != nil
                     && record?.deviceId == thisDeviceId)
         }
+    }
+
+    /// Every object under one namespace, or `nil` where the location's
+    /// listing gives no real size.
+    public func totalBytes(ofNamespace id: String) async throws -> Int64? {
+        guard provider.capabilities.listReportsSize else { return nil }
+        let paths = BackupNamespacePaths(root: descriptor.root, namespaceId: id)
+        return try await provider.list(prefix: paths.namespacePrefix + "/").reduce(0) { $0 + $1.sizeBytes }
     }
 
     /// One game's rows in every namespace of the target, per 11.3.

@@ -38,8 +38,18 @@ struct NamespaceListScreen: View {
         failed = false
         do {
             rows = try await model.namespaces(of: targetId)
+            await readTheMissingSizes()
         } catch {
             failed = true
+        }
+    }
+
+    private func readTheMissingSizes() async {
+        for id in (rows ?? []).filter({ $0.totalBytes == nil }).map(\.namespaceId) {
+            guard let bytes = try? await model.totalBytes(of: targetId, namespaceId: id),
+                let index = rows?.firstIndex(where: { $0.namespaceId == id })
+            else { continue }
+            rows?[index].totalBytes = bytes
         }
     }
 

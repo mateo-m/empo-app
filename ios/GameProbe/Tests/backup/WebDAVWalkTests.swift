@@ -70,6 +70,31 @@ final class WebDAVWalkTests: XCTestCase {
         XCTAssertEqual(asked[0].count, asked[1].count, "\(asked[1])")
     }
 
+    func testTheDeviceListLeavesTheBlobFoldersToTheSize() async throws {
+        try seedDevice("ns1", games: 40)
+        // No file of its own, so the shallow listing goes deeper into it.
+        try files.seed(
+            path: paths("deep").blobPath(hash: "abcdef", fanOutWidth: 2), contents: Data("save".utf8))
+        let target = FakeWebDAVTarget(files: files)
+
+        let rows = try await scan(target).namespaceRows(thisNamespaceId: "ns1", thisDeviceId: nil)
+
+        let asked = await target.asked
+        let blobs = paths("ns1").blobsPrefix
+        XCTAssertFalse(asked.contains { $0.hasPrefix(blobs) }, "\(asked)")
+        let whole = try await RestoreScan(provider: files, descriptor: descriptor)
+            .namespaceRows(thisNamespaceId: "ns1", thisDeviceId: nil)
+        XCTAssertEqual(rows.map(\.totalBytes), [nil, nil])
+        XCTAssertEqual(rows.map(\.snapshotCount), [0, 40])
+
+        var filled = rows
+        for index in filled.indices {
+            filled[index].totalBytes = try await scan(target)
+                .totalBytes(ofNamespace: filled[index].namespaceId)
+        }
+        XCTAssertEqual(filled, whole)
+    }
+
     func testTheShallowListingNamesTheDevicesOfTheFullListing() async throws {
         try seedDevice("ns1", games: 3)
         try seedDevice("Téléphone de Zoë", games: 1)
@@ -159,7 +184,7 @@ private actor FakeWebDAVTarget: BackupProvider {
         var endsAFolderWithASlash: Bool { self == .path || self == .wholeURL }
     }
 
-    nonisolated let capabilities = TargetCapabilities()
+    nonisolated let capabilities = WebDAV.capabilities(answersQuota: false)
     private let files: FakeBackupTarget
     private let shape: HrefShape
     private let offlineAt: String?
@@ -206,19 +231,21 @@ private actor FakeWebDAVTarget: BackupProvider {
                 var isFolder: ObjCBool = false
                 _ = FileManager.default.fileExists(
                     atPath: folder.appendingPathComponent(name).path, isDirectory: &isFolder)
-                return entry(collection + "/" + name, isFolder: isFolder.boolValue)
+                let path = folder.appendingPathComponent(name).path
+                let size = try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int
+                return entry(collection + "/" + name, isFolder: isFolder.boolValue, size: size ?? 0)
             }
         return Data("<d:multistatus xmlns:d=\"DAV:\">\(entries.joined())</d:multistatus>".utf8)
     }
 
-    private func entry(_ path: String, isFolder: Bool) -> String {
+    private func entry(_ path: String, isFolder: Bool, size: Int = 0) -> String {
         let href =
             (shape.isWholeURL ? "https://cloud.example.com" : "") + server.absolutePath(path)
             + (isFolder && shape.endsAFolderWithASlash ? "/" : "")
         return """
             <d:response><d:href>\(href.replacingOccurrences(of: "&", with: "&amp;"))</d:href>\
             <d:propstat><d:prop><d:resourcetype>\(isFolder ? "<d:collection/>" : "")</d:resourcetype>\
-            </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+            <d:getcontentlength>\(size)</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
             """
     }
 
