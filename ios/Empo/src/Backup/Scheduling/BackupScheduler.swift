@@ -259,13 +259,14 @@ final class BackupScheduler {
     }
 
     /// Stops the pass in flight and starts no pass until `body` ends.
-    /// A pass it stopped or refused runs again after that.
-    func withRunsHeld<T>(_ body: () async -> T) async -> T {
+    /// A pass it refused runs after that, and so does the pass it
+    /// stopped unless `restartsThePass` is false.
+    func withRunsHeld<T>(restartsThePass: Bool = true, _ body: () async -> T) async -> T {
         holds += 1
         if let pass = inFlight {
             pauseTheRun()
             _ = await pass.value
-            runAskedDuringHold = true
+            if restartsThePass { runAskedDuringHold = true }
         }
         let result = await body()
         holds -= 1
@@ -313,15 +314,14 @@ final class BackupScheduler {
         guard !effect.keepsRecord else { return }
         // The catch-up run of 7.3 can start with the sheet open, and
         // it reads the staged files.
-        let pass = inFlight
-        if pass != nil { pauseTheRun() }
         Task {
-            _ = await pass?.value
-            do {
-                try store?.clearIntent(kind: .interruptedRun)
-                if effect.cleansStagingAndOutbox { Self.cleanStagingAndOutbox() }
-            } catch {
-                BackupLog.line("BackupScheduler", "The resume answer was not applied: \(error)")
+            await withRunsHeld(restartsThePass: false) {
+                do {
+                    try store?.clearIntent(kind: .interruptedRun)
+                    if effect.cleansStagingAndOutbox { Self.cleanStagingAndOutbox() }
+                } catch {
+                    BackupLog.line("BackupScheduler", "The resume answer was not applied: \(error)")
+                }
             }
         }
     }

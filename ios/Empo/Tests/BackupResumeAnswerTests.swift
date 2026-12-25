@@ -31,30 +31,40 @@ final class BackupResumeAnswerTests: XCTestCase {
     }
 
     func testResumeStartsABackupAfterTheRecordIsGone() async {
-        let pass = RecordedPass()
-        scheduler.runner = pass
+        let started = expectation(description: "a pass starts")
+        let runner = ScriptedRunner { started.fulfill() }
+        scheduler.runner = runner
 
         scheduler.answerResume(.resume, record: record, gameName: "Ib")
 
-        let scope = await pass.nextScope()
-        XCTAssertEqual(scope, .oneGame(gameKey: "game-a"))
+        await fulfillment(of: [started], timeout: 5)
+        XCTAssertEqual(runner.scopes, [.oneGame(gameKey: "game-a")])
     }
 
     func testStopEndsTheRunBeforeItDeletesTheStagedFiles() async throws {
         try setTheStoredRecord(record)
         let staged = BackupRoot.layout.staging.appendingPathComponent("resume-answer")
         try Data("save".utf8).write(to: staged)
-        let pass = PassThatReads(staged)
-        scheduler.runner = pass
-        let run = Task { await scheduler.run(trigger: .foreground) }
-        await pass.started()
+        let exists = { FileManager.default.fileExists(atPath: staged.path) }
+        let started = expectation(description: "a pass starts")
+        var foundTheFileAtTheEnd = false
+        let runner = ScriptedRunner {
+            started.fulfill()
+            try? await Task.sleep(for: .seconds(600))
+            foundTheFileAtTheEnd = exists()
+        }
+        scheduler.runner = runner
+        Task { await scheduler.run(trigger: .foreground) }
+        await fulfillment(of: [started], timeout: 5)
 
         scheduler.answerResume(.stop, record: record, gameName: "Ib")
-        _ = await run.value
 
-        XCTAssertTrue(pass.foundTheFileAtTheEnd)
-        while FileManager.default.fileExists(atPath: staged.path) { await Task.yield() }
+        let deleted = expectation(for: NSPredicate { _, _ in !exists() }, evaluatedWith: nil)
+        await fulfillment(of: [deleted], timeout: 5)
+        await scheduler.runAfterHold?.value
+        XCTAssertTrue(foundTheFileAtTheEnd)
         XCTAssertNil(try storedRecord())
+        XCTAssertEqual(runner.scopes.count, 1)
     }
 
     private func setTheStoredRecord(_ record: BackupIntentRecord?) throws {
@@ -74,41 +84,19 @@ final class BackupResumeAnswerTests: XCTestCase {
     }
 }
 
+/// Runs `script` as each pass.
 @MainActor
-private final class RecordedPass: BackupRunning {
-    private let scopes = AsyncStream.makeStream(of: BackupScanScope.self)
+private final class ScriptedRunner: BackupRunning {
+    private let script: () async -> Void
+    private(set) var scopes: [BackupScanScope] = []
+
+    init(_ script: @escaping () async -> Void) { self.script = script }
 
     func runBackup(
         scope: BackupScanScope, trigger: BackupTrigger, progress: Progress?
     ) async -> BackupPassResult {
-        scopes.continuation.yield(scope)
+        scopes.append(scope)
+        await script()
         return BackupPassResult(didFinish: true)
-    }
-
-    func nextScope() async -> BackupScanScope? {
-        for await scope in scopes.stream { return scope }
-        return nil
-    }
-}
-
-@MainActor
-private final class PassThatReads: BackupRunning {
-    private let file: URL
-    private let start = AsyncStream.makeStream(of: Void.self)
-    private(set) var foundTheFileAtTheEnd = false
-
-    init(_ file: URL) { self.file = file }
-
-    func runBackup(
-        scope: BackupScanScope, trigger: BackupTrigger, progress: Progress?
-    ) async -> BackupPassResult {
-        start.continuation.yield()
-        try? await Task.sleep(for: .seconds(600))
-        foundTheFileAtTheEnd = FileManager.default.fileExists(atPath: file.path)
-        return BackupPassResult()
-    }
-
-    func started() async {
-        for await _ in start.stream { return }
     }
 }
