@@ -189,7 +189,7 @@ actor WebDAVTarget: BackupProvider {
             // caller asked what is under it, not whether it exists.
             if answer.status == WebDAV.Status.notFound { continue }
             try check(answer)
-            walk.read(answer.body, of: collection)
+            try walk.read(answer.body, of: collection)
         }
         return walk.objects
     }

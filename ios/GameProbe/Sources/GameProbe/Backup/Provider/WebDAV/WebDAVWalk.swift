@@ -38,7 +38,15 @@ public struct WebDAVWalk: Sendable {
         return nil
     }
 
-    public mutating func read(_ body: Data, of collection: String) {
+    /// Throws `offline` where the answer stops before its end.
+    /// `URLSession` reports no error for a connection that drops in the
+    /// middle of a body, and the sweep would delete the blobs of each
+    /// manifest that the lost part named.
+    public mutating func read(
+        _ body: Data, of collection: String
+    ) throws(BackupProviderError) {
+        let xml = String(data: body, encoding: .utf8) ?? ""
+        guard !DAVXML.blocks("multistatus", in: xml).isEmpty else { throw .offline }
         let entries = WebDAV.entries(fromBody: body)
         let objects = server.objects(fromEntries: entries)
             .filter { $0.path.hasPrefix(prefix) }

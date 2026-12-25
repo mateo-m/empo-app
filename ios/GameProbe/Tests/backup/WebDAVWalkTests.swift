@@ -125,6 +125,26 @@ final class WebDAVWalkTests: XCTestCase {
             }
         }
     }
+
+    func testAnAnswerCutShortIsAnErrorForEveryListing() async throws {
+        try seedDevice("ns1", games: 2)
+        let devices = paths("").devicesPrefix
+        for folder in [devices, paths("ns1").namespacePrefix] {
+            let target = FakeWebDAVTarget(files: files, cutAt: folder)
+            do {
+                let ids = try await scan(target).namespaceIds()
+                XCTFail("\(folder) was cut short, and the scan named \(ids)")
+            } catch {
+                XCTAssertEqual(error as? BackupProviderError, .offline)
+            }
+            do {
+                let objects = try await target.list(prefix: devices + "/")
+                XCTFail("\(folder) was cut short, and the listing held \(objects.count) objects")
+            } catch {
+                XCTAssertEqual(error, .offline)
+            }
+        }
+    }
 }
 
 /// A WebDAV server over the folder of a `FakeBackupTarget`. It walks
@@ -143,14 +163,16 @@ private actor FakeWebDAVTarget: BackupProvider {
     private let files: FakeBackupTarget
     private let shape: HrefShape
     private let offlineAt: String?
+    private let cutAt: String?
     private let server = WebDAVServer(
         address: URL(string: "https://cloud.example.com/dav/alice%20b")!, username: "alice")
     private(set) var asked: [String] = []
 
-    init(files: FakeBackupTarget, shape: HrefShape = .path, offlineAt: String? = nil) {
+    init(files: FakeBackupTarget, shape: HrefShape = .path, offlineAt: String? = nil, cutAt: String? = nil) {
         self.files = files
         self.shape = shape
         self.offlineAt = offlineAt
+        self.cutAt = cutAt
     }
 
     func list(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
@@ -167,7 +189,7 @@ private actor FakeWebDAVTarget: BackupProvider {
             asked.append(collection)
             if collection == offlineAt { throw .offline }
             guard let body = answer(for: collection) else { continue }
-            walk.read(body, of: collection)
+            try walk.read(collection == cutAt ? body.prefix(body.count / 2) : body, of: collection)
         }
         return walk.objects
     }
