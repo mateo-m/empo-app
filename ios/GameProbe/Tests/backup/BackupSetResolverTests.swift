@@ -36,6 +36,7 @@ final class BackupSetResolverTests: XCTestCase {
                 "EmpoState/backup.json",
                 "EmpoState/game_settings.json",
                 "Game/Data/Scripts.rxdata",
+                "Game/Fonts/pixel.ttf",
                 "Game/Game.ini",
                 "Game/Game.rxdata",
                 "Game/Graphics/title.png",
@@ -88,15 +89,12 @@ final class BackupSetResolverTests: XCTestCase {
         XCTAssertNil(set.members.first { $0.path == "Game/patch.exe" }?.detectionSource)
     }
 
-    // MARK: - Always out, per 3.2
-
-    func testFontsStayOutOfBothModes() {
-        for mode in BackupMode.allCases {
-            XCTAssertFalse(
-                paths(resolve(mode: mode)).contains("Game/Fonts/pixel.ttf"),
-                "Fonts joined the \(mode.rawValue) set")
-        }
+    func testSlimModeHoldsTheFontsTheUserMarked() {
+        XCTAssertTrue(
+            paths(resolve(mode: .slim, marks: ["Game/Fonts"])).contains("Game/Fonts/pixel.ttf"))
     }
+
+    // MARK: - Always out, per 3.2
 
     func testArtworkStaysOutAndMetadataJSONStaysIn() {
         for mode in BackupMode.allCases {
@@ -306,7 +304,7 @@ final class BackupSetResolverTests: XCTestCase {
         let full = BackupSetResolver.resolve(GameBackupSetRequest(containerURL: tree, mode: .full))
         XCTAssertEqual(
             full.emptyDirectories,
-            ["Game/Links", "Game/Moved", "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE"])
+            ["Game/Fonts/Old", "Game/Links", "Game/Moved", "Game/Patch/Audio/BGM", "Game/Patch/Audio/SE"])
 
         let slim = BackupSetResolver.resolve(GameBackupSetRequest(containerURL: tree, mode: .slim))
         XCTAssertEqual(slim.emptyDirectories, [])

@@ -131,7 +131,7 @@ final class SessionLogger {
 
         let header = [
             "\(AppInfo.name) debug log",
-            "commit: \(GitInfo.commit)\(GitInfo.dirty ? " (dirty)" : "")",
+            GitInfo.commitLine,
             "core: \(core.framework) \(core.version)",
             "game: \(game.title) [\(game.id)]",
             "session: \(Self.sessionLogStampFormatter.string(from: start))",

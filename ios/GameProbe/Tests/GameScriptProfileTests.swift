@@ -1768,11 +1768,21 @@ final class GameScriptProfileTests: XCTestCase {
             return key
         }
         func le(_ value: UInt32) -> [UInt8] { (0..<4).map { UInt8(truncatingIfNeeded: value >> (8 * UInt32($0))) } }
-        func encrypt(_ data: Data, key: UInt32) -> [UInt8] {
+        // Word by word: a debug build takes seconds to go through a 32 MB
+        // file byte by byte.
+        func encrypt(_ data: Data, key: UInt32) -> Data {
             var key = key
-            return data.enumerated().map { index, byte in
-                defer { if index % 4 == 3 { key = key &* 7 &+ 3 } }
-                return byte ^ UInt8(truncatingIfNeeded: key >> (8 * UInt32(index % 4)))
+            var words = [UInt32](repeating: 0, count: (data.count + 3) / 4)
+            return words.withUnsafeMutableBytes { bytes in
+                data.copyBytes(to: bytes)
+                let words = bytes.bindMemory(to: UInt32.self)
+                var index = 0
+                while index < words.count {
+                    words[index] ^= key.littleEndian
+                    key = key &* 7 &+ 3
+                    index += 1
+                }
+                return Data(bytes.prefix(data.count))
             }
         }
         var out = Array("RGSSAD\0".utf8) + [UInt8(version)]
