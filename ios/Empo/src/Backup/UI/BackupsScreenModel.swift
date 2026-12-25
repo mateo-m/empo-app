@@ -386,6 +386,15 @@ final class BackupsScreenModel {
             thisNamespaceId: try BackupKeychain.namespaceId(), thisDeviceId: BackupDevice.id)
     }
 
+    /// The size of a namespace that `namespaces(of:)` gave none for.
+    func totalBytes(of targetId: String, namespaceId: String) async throws -> Int64? {
+        guard let descriptor = targets.first(where: { $0.id == targetId })?.descriptor,
+            let provider = await BackupTargets.provider(for: descriptor)
+        else { return nil }
+        return try await RestoreScan(provider: provider, descriptor: descriptor)
+            .totalBytes(ofNamespace: namespaceId)
+    }
+
     /// What one namespace holds, per 11.3. The trailing game
     /// section carries the snapshots that match no installed game,
     /// and the preference snapshots are the rollback points of 10.9.

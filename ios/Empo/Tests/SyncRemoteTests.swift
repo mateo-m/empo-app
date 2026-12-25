@@ -10,10 +10,16 @@ final class SyncRemoteTests: XCTestCase {
 
     private struct FolderProvider: BackupProvider {
         let files: [String: Data]
+        var isOffline = false
         let capabilities = TargetCapabilities()
 
         func list(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
-            files.keys.filter { $0.hasPrefix(prefix) }.sorted().map {
+            throw .rejected(message: "the whole tree is not needed")
+        }
+
+        func listShallow(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
+            if isOffline { throw .offline }
+            return files.keys.filter { $0.hasPrefix(prefix) }.sorted().map {
                 RemoteObject(path: $0, sizeBytes: Int64(files[$0]?.count ?? 0), modifiedAt: nil)
             }
         }
@@ -54,5 +60,14 @@ final class SyncRemoteTests: XCTestCase {
         XCTAssertNotNil(namespaces[0].document)
         XCTAssertEqual(namespaces[1].record?.syncGroupId, "g1")
         XCTAssertEqual(namespaces[2].record?.syncGroupId, "g1")
+    }
+
+    func testAFailedListingIsNotAnEmptyLocation() async {
+        let failed = await SyncRemote.namespaces(
+            root: "Empo", provider: FolderProvider(files: [:], isOffline: true))
+        XCTAssertNil(failed)
+
+        let empty = await SyncRemote.namespaces(root: "Empo", provider: FolderProvider(files: [:]))
+        XCTAssertEqual(empty?.count, 0)
     }
 }

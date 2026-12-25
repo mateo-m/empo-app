@@ -21,16 +21,22 @@ public struct TargetCapabilities: Equatable, Sendable {
     /// placeholder until the metadata query reports the real one.
     public var listReportsSize: Bool
 
+    /// Whether `list` pays a round trip for each folder. The blobs of
+    /// one namespace alone sit in up to 256 folders.
+    public var listsFolderByFolder: Bool
+
     public init(
         canQueryQuota: Bool = false,
         supportsBackgroundTransfer: Bool = true,
         maxFileSize: Int64? = nil,
-        listReportsSize: Bool = true
+        listReportsSize: Bool = true,
+        listsFolderByFolder: Bool = false
     ) {
         self.canQueryQuota = canQueryQuota
         self.supportsBackgroundTransfer = supportsBackgroundTransfer
         self.maxFileSize = maxFileSize
         self.listReportsSize = listReportsSize
+        self.listsFolderByFolder = listsFolderByFolder
     }
 
     /// What the target screen shows in place of a usage bar, per

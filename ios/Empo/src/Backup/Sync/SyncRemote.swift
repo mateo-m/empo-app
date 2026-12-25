@@ -36,7 +36,7 @@ enum SyncRemote {
         let prefix = empo.devicesPrefix + "/"
         let objects: [RemoteObject]
         do {
-            objects = try await provider.list(prefix: prefix)
+            objects = try await provider.listShallow(prefix: prefix)
         } catch {
             BackupLog.line("SyncRemote", "\(prefix) was not listed: \(error)")
             return nil

@@ -12,6 +12,7 @@ struct NamespaceListScreen: View {
     let targetId: String
 
     @State private var rows: [BackupNamespaceRow]?
+    @State private var loadCount = 0
     @State private var confirmation: NamespaceDeleteConfirmationItem?
     @State private var failed = false
 
@@ -26,6 +27,7 @@ struct NamespaceListScreen: View {
         .navigationTitle("Devices")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .task(id: loadCount) { await readTheMissingSizes() }
         .sheet(item: $confirmation) { item in
             NamespaceDeleteSheet(confirmation: item.confirmation) {
                 try await model.deleteNamespace(item.namespaceId, targetId: targetId)
@@ -38,8 +40,20 @@ struct NamespaceListScreen: View {
         failed = false
         do {
             rows = try await model.namespaces(of: targetId)
+            loadCount += 1
         } catch {
             failed = true
+        }
+    }
+
+    /// Runs apart from `load`, because the delete sheet closes when
+    /// `load` ends, and a size can take a walk of a whole device.
+    private func readTheMissingSizes() async {
+        for id in (rows ?? []).filter({ $0.totalBytes == nil }).map(\.namespaceId) {
+            guard let bytes = try? await model.totalBytes(of: targetId, namespaceId: id),
+                let index = rows?.firstIndex(where: { $0.namespaceId == id })
+            else { continue }
+            rows?[index].totalBytes = bytes
         }
     }
 

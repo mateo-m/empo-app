@@ -19,7 +19,7 @@ import Foundation
 /// it lives in the app.
 public enum WebDAV {
 
-    /// The five flags of 8.3, per 9.5 and 9.7.
+    /// The flags of 8.3, per 9.5 and 9.7.
     ///
     /// `answersQuota` comes from the permission check of 8.7, which
     /// asks the one server this target writes to. `maxFileSize` is
@@ -28,7 +28,8 @@ public enum WebDAV {
         TargetCapabilities(
             canQueryQuota: answersQuota,
             supportsBackgroundTransfer: true,
-            maxFileSize: nil)
+            maxFileSize: nil,
+            listsFolderByFolder: true)
     }
 
     // MARK: - The six methods of 9.5

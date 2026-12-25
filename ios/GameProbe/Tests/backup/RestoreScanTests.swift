@@ -182,6 +182,18 @@ final class RestoreScanTests: XCTestCase {
         XCTAssertEqual(names, ["iPad", "iPhone"])
     }
 
+    func testATargetWithNoFoldersIsListedOnceForItsDevices() async throws {
+        try seed(namespace: "ns1", deviceName: "iPad", games: ["Quest"])
+        try seed(namespace: "ns2", deviceName: "iPhone", games: ["Quest"])
+        let flat = SlowTarget(wrapping: target)
+
+        let ids = try await RestoreScan(provider: flat, descriptor: descriptor).namespaceIds()
+
+        XCTAssertEqual(ids, ["ns1", "ns2"])
+        let listed = await flat.listed
+        XCTAssertEqual(listed, ["Empo/devices/"])
+    }
+
     func testANamespaceWithNoDeviceRecordTakesItsIdAsTheName() async throws {
         let paths = BackupNamespacePaths(root: descriptor.root, namespaceId: "ns9")
         let manifest = SnapshotManifest(mode: .slim, containerFolderName: "Quest")
@@ -206,11 +218,13 @@ private actor SlowTarget: BackupProvider {
     nonisolated let capabilities = TargetCapabilities()
     private var running = 0
     private(set) var mostAtOnce = 0
+    private(set) var listed: [String] = []
 
     init(wrapping inner: FakeBackupTarget) { self.inner = inner }
 
     func list(prefix: String) async throws(BackupProviderError) -> [RemoteObject] {
-        try await inner.list(prefix: prefix)
+        listed.append(prefix)
+        return try await inner.list(prefix: prefix)
     }
 
     func put(localFile: URL, path: String) async throws(BackupProviderError) {
