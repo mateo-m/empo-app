@@ -16,20 +16,30 @@ extension BackupStateStore {
         targetId: String,
         uploadedAt: Date
     ) throws {
-        try database.run(
-            """
-            INSERT INTO uploaded_manifest
-                (targetId, gameKey, snapshotId, manifest, uploadedAt)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT (targetId, gameKey) DO UPDATE SET
-                snapshotId = excluded.snapshotId,
-                manifest = excluded.manifest,
-                uploadedAt = excluded.uploadedAt
-            """,
-            [
-                .text(targetId), .text(manifest.gameKey), .text(snapshotId),
-                .blob(try manifest.jsonData()), .real(uploadedAt.timeIntervalSince1970),
-            ])
+        let gameKey = manifest.gameKey
+        let payload = try manifest.jsonData()
+        try database.transaction {
+            try database.run(
+                """
+                INSERT INTO uploaded_manifest
+                    (targetId, gameKey, snapshotId, manifest, uploadedAt)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (targetId, gameKey) DO UPDATE SET
+                    snapshotId = excluded.snapshotId,
+                    manifest = excluded.manifest,
+                    uploadedAt = excluded.uploadedAt
+                """,
+                [
+                    .text(targetId), .text(gameKey), .text(snapshotId),
+                    .blob(payload), .real(uploadedAt.timeIntervalSince1970),
+                ])
+            try database.run(
+                """
+                INSERT INTO manifest_size (targetId, gameKey, bytes) VALUES (?, ?, ?)
+                ON CONFLICT (targetId, gameKey) DO UPDATE SET bytes = excluded.bytes
+                """,
+                [.text(targetId), .text(gameKey), .integer(manifest.totalSize)])
+        }
     }
 
     public func lastUploadedManifest(
@@ -63,6 +73,56 @@ extension BackupStateStore {
         try database.run(
             "DELETE FROM uploaded_manifest WHERE targetId = ? AND gameKey = ?",
             [.text(targetId), .text(gameKey)])
+    }
+
+    // MARK: - Manifest sizes
+
+    /// What the newest manifest of one game holds on one target.
+    public func storedBytes(targetId: String, gameKey: String) throws -> Int64 {
+        let rows = try database.query(
+            "SELECT bytes FROM manifest_size WHERE targetId = ? AND gameKey = ?",
+            [.text(targetId), .text(gameKey)])
+        return try rows.first?[0].int64 ?? decodedSize(targetId: targetId, gameKey: gameKey) ?? 0
+    }
+
+    func decodedSize(targetId: String, gameKey: String) throws -> Int64? {
+        try lastUploadedManifest(targetId: targetId, gameKey: gameKey)?.manifest.totalSize
+    }
+
+    /// Saves the size of each manifest from before version 8.
+    ///
+    /// It decodes every one of them, so call it off the main thread.
+    /// Each size is its own write, so a kill keeps the sizes already
+    /// saved and the next call goes on from there.
+    public func saveMissingManifestSizes() throws {
+        let rows = try database.query(
+            """
+            SELECT m.targetId, m.gameKey FROM uploaded_manifest AS m
+            LEFT JOIN manifest_size AS s ON s.targetId = m.targetId AND s.gameKey = m.gameKey
+            WHERE s.bytes IS NULL
+            """)
+        for row in rows {
+            guard let targetId = row[0].string, let gameKey = row[1].string,
+                let record = try lastUploadedManifest(targetId: targetId, gameKey: gameKey)
+            else { continue }
+            try saveMissingSize(of: record)
+        }
+    }
+
+    /// A run can replace or delete the manifest while its size is
+    /// counted, so the write needs the same snapshot and no size.
+    func saveMissingSize(of record: UploadedManifestRecord) throws {
+        try database.run(
+            """
+            INSERT INTO manifest_size (targetId, gameKey, bytes)
+            SELECT targetId, gameKey, ? FROM uploaded_manifest
+            WHERE targetId = ? AND gameKey = ? AND snapshotId = ?
+            ON CONFLICT DO NOTHING
+            """,
+            [
+                .integer(record.manifest.totalSize), .text(record.targetId), .text(record.gameKey),
+                .text(record.snapshotId),
+            ])
     }
 
     // MARK: - The snapshot ledger

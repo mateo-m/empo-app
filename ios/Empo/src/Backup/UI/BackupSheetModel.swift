@@ -132,8 +132,7 @@ final class BackupSheetModel {
     private func readTheStore(_ descriptors: [TargetDescriptor], store: BackupStateStore?) {
         guard let store else { return }
         storedBytes = descriptors.reduce(0) { total, descriptor in
-            let rows = (try? store.usage(targetId: descriptor.id)) ?? []
-            return total + (rows.first { $0.gameKey == gameKey }?.bytes ?? 0)
+            total + ((try? store.storedBytes(targetId: descriptor.id, gameKey: gameKey)) ?? 0)
         }
     }
 

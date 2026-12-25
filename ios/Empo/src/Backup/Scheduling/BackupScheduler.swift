@@ -92,6 +92,19 @@ final class BackupScheduler {
             self.observeAppLifetime()
             self.appDidBecomeActive()
             self.countTheRunsThatVanished()
+            self.saveTheMissingManifestSizes()
+        }
+    }
+
+    private func saveTheMissingManifestSizes() {
+        guard let store = try? BackupRoot.openStateStore() else { return }
+        Task.detached(priority: .utility) {
+            defer { store.close() }
+            do {
+                try store.saveMissingManifestSizes()
+            } catch {
+                BackupLog.line("BackupScheduler", "The manifest sizes were not saved: \(error)")
+            }
         }
     }
 

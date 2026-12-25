@@ -825,6 +825,45 @@ final class SnapshotEngineTests: XCTestCase {
         XCTAssertEqual(blobPaths(target).count, 4)
     }
 
+    func testOnlyATriggerThatCanSweepReadsWhatTheSweepNeeds() async throws {
+        try makeGameTree(gameName)
+        let target = makeTarget(
+            capabilities: TargetCapabilities(canQueryQuota: true), quotaLimitBytes: 1_000_000)
+        let engine = try makeEngine(target)
+        _ = await engine.run(request(games: [game(gameName)]))
+
+        let reads: [(BackupTrigger, Int)] = [
+            (.sessionEndOrBackground, 0), (.manual, 0), (.foreground, 1), (.nightly, 1),
+        ]
+        for (trigger, expected) in reads {
+            let before = await target.quotaReads
+            let result = await engine.run(request(games: [game(gameName)], trigger: trigger))
+            let after = await target.quotaReads
+            XCTAssertEqual(result.outcome, .success)
+            XCTAssertEqual(after - before, expected, "\(trigger)")
+        }
+    }
+
+    func testAForegroundRunTakesTheSweepOnceItIsOverdue() async throws {
+        try makeGameTree(gameName)
+        let target = makeTarget()
+        let engine = try makeEngine(target)
+        _ = await engine.run(request(games: [game(gameName)]))
+        _ = await engine.run(request(games: [game(gameName)], trigger: .nightly))
+        let orphan = paths.blobPath(
+            hash: String(repeating: "b", count: 64),
+            fanOutWidth: FormatDescriptor.version1FanOutWidth)
+        try target.seed(path: orphan, contents: Data("orphan".utf8))
+
+        clock.advance(8 * 86_400)
+        _ = await engine.run(request(games: [game(gameName)], trigger: .foreground))
+        XCTAssertTrue(blobPaths(target).contains(orphan))
+
+        clock.advance(23 * 86_400)
+        _ = await engine.run(request(games: [game(gameName)], trigger: .foreground))
+        XCTAssertFalse(blobPaths(target).contains(orphan))
+    }
+
     func testTheSweepStaysQueuedWhileTheTargetReportsRoomToSpare() async throws {
         try makeGameTree(gameName)
         let target = makeTarget(
