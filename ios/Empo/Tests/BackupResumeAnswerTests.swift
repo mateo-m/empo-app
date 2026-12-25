@@ -15,19 +15,39 @@ final class BackupResumeAnswerTests: XCTestCase {
     private let record = BackupIntentRecord(
         targetId: "resume-answer", gameKey: "game-a",
         work: .run(uploadedBytes: 200, remainingBytes: 100), createdAt: Date())
+    private let workFolders = [BackupRoot.layout.staging, BackupRoot.layout.outbox]
+    private let aside = FileManager.default.temporaryDirectory
+        .appendingPathComponent("resume-answer-\(UUID().uuidString)")
     private var runnerBefore: (any BackupRunning)!
+    private var recordBefore: BackupIntentRecord?
 
+    // Stop empties both folders, so what they held waits elsewhere.
     override func setUp() async throws {
         try await super.setUp()
         XCTAssertTrue(BackupRoot.prepare())
         runnerBefore = scheduler.runner
+        recordBefore = try storedRecord()
+        try FileManager.default.createDirectory(at: aside, withIntermediateDirectories: true)
+        for folder in workFolders {
+            try FileManager.default.moveItem(at: folder, to: asideCopy(of: folder))
+        }
+        XCTAssertTrue(BackupRoot.prepare())
         try setTheStoredRecord(nil)
     }
 
     override func tearDown() async throws {
         scheduler.runner = runnerBefore
-        try setTheStoredRecord(nil)
+        try setTheStoredRecord(recordBefore)
+        for folder in workFolders {
+            try FileManager.default.removeItem(at: folder)
+            try FileManager.default.moveItem(at: asideCopy(of: folder), to: folder)
+        }
+        try FileManager.default.removeItem(at: aside)
         try await super.tearDown()
+    }
+
+    private func asideCopy(of folder: URL) -> URL {
+        aside.appendingPathComponent(folder.lastPathComponent)
     }
 
     func testResumeStartsABackupAfterTheRecordIsGone() async {
