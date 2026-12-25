@@ -688,10 +688,8 @@ final class ImportPipeline {
 
 private enum ImportPipelineService {
     static func prepareSource(for request: QueuedImportRequest) async throws -> ImportPreparedSource {
-        try await Task(priority: .userInitiated) {
-            try prepareSourceSync(for: request)
-        }
-        .value
+        await ImportTemporaryDirectory.staleCleanup.value
+        return try prepareSourceSync(for: request)
     }
 
     static func probeChoices(
@@ -713,6 +711,7 @@ private enum ImportPipelineService {
 
             let fm = FileManager.default
             guard ArchiveExtractor.Format(extension: url.pathExtension) != nil else {
+                try Task.checkCancellation()
                 // A folder with a packed exe gets a private copy, so
                 // the probe can unpack into it without touching the
                 // user's folder.
@@ -752,6 +751,8 @@ private enum ImportPipelineService {
             }
 
             #if os(iOS)
+            // No cancel check here: the caller deletes the picker's copy
+            // only after this move.
             do {
                 try fm.moveItem(at: url, to: archiveCopyURL)
             } catch {
@@ -759,6 +760,7 @@ private enum ImportPipelineService {
             }
             #else
             // The Mac open panel and a drop give the user's own file, not a copy.
+            try Task.checkCancellation()
             try fm.copyItem(at: url, to: archiveCopyURL)
             #endif
             copied = true
