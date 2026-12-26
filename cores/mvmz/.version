@@ -1,5 +1,5 @@
 # The MV/MZ core release from github.com/mateo-m/mvmz-apple-mobile that
 # cores/mvmz/fetch.sh downloads. The release notes give the sha256.
-MVMZ_CORE_VERSION=v15
-MVMZ_CORE_SHA256=e75588fc6ac4025dbcc8f96952cd1a38483676946800c032ddcbaf3f0bd998b8
+MVMZ_CORE_VERSION=v16
+MVMZ_CORE_SHA256=77a341e092419a88cbfb814a114b11338392ba1783d7b760feb1e0acda7723dd
 MVMZ_CORE_ASSET=mvmz-ios.tar.gz

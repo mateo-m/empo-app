@@ -1,5 +1,5 @@
 # The PSDK core release from github.com/mateo-m/psdk-apple-mobile that
 # cores/psdk/fetch.sh downloads. The release notes give the sha256.
-PSDK_CORE_VERSION=v8
-PSDK_CORE_SHA256=170f9bb2870460885b21a60265fd3d35da38bf7e1d6293fce6a4ee5dec1389e4
+PSDK_CORE_VERSION=v9
+PSDK_CORE_SHA256=04a832d2dd643008e8bbb6580f7b24cf6c20ae7155df8c9a17f041316e5bbe9b
 PSDK_CORE_ASSET=psdk-ios.tar.gz
