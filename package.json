@@ -14,15 +14,15 @@
     "controls:schema": "bun tools/generate-controls-schema.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
-    "blume": "^2.3.0",
+    "blume": "^2.3.2",
     "bun-plugin-tailwind": "^0.1.2",
-    "lefthook": "2.3.2",
+    "lefthook": "2.3.3",
     "markdownlint-cli": "0.50.1",
-    "oxfmt": "0.82.0",
+    "oxfmt": "0.83.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
