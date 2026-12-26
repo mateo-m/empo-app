@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.14.2",
+          "buildVersion": "991",
+          "date": "2026-12-26",
+          "localizedDescription": "Fixed\n• Keep a game's fonts in a whole-game backup\n• Start the backup when resume comes after the automatic one ended\n• Report no size limit so Essentials games draw tiles low in tall tilesets\n• Give bitmaps a memory address so games keep the screenshot in a save\n• Load still GIFs larger than the GPU texture limit\n• Fill the whole screen when a viewport covers it at high resolution\n• Let a check for a missing constant raise NameError so scripts skip add-ons a game lacks\n• Read and write the pixels the player sees in high-res mode\n• Draw every map tile when a frame has many draws\n\nFaster\n• Download only the Sentry binary that Empo links\n• Share the downloaded cores and ANGLE between worktrees\n• Stop the game folder search at the first match\n• Stop blank rows after a switch between grid and list\n• Keep only the blob hashes while the cleanup reads the snapshots\n• Search a game for its sound font without a query for each file\n• Keep the script scan of each game after an app update\n• Save one row per uploaded file instead of the whole list\n• Look up watched files instead of comparing every file with each one\n• Find the devices on a WebDAV server without reading every folder\n• Delete the leftovers of a killed import in the background\n• Save the size of each game instead of reading every file list\n• Read file types from the folder listing when a game starts\n• List a folder again for a missing file only when the folder changed\n• Show mv pictures while an ogg track converts\n\nOther changes\n• Keep the commit id out of the Swift module\n• Update the core and ANGLE pins",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.14.2/Empo-ios.ipa",
+          "size": 102379649,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.14.1",
           "buildVersion": "967",
           "date": "2026-12-21",
