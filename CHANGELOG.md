@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.14.2 - 2026-12-26
+
+### Bug Fixes
+
+- Keep a game's fonts in a whole-game backup (#398) ([`0d83909`](https://github.com/mateo-m/empo-app/commit/0d8390973498c58ec06fb2ab77efc87b5f64fb52))
+- Start the backup when resume comes after the automatic one ended (#399) ([`38ccc40`](https://github.com/mateo-m/empo-app/commit/38ccc405e4b038eeb31506caa69b35f278e0b247))
+- Report no size limit so Essentials games draw tiles low in tall tilesets (mateo-m/mkxp-z-apple-mobile#154) ([`a611af9`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/a611af939e22b46bff604d270f25e26cf8bc46bc))
+- Give bitmaps a memory address so games keep the screenshot in a save (mateo-m/mkxp-z-apple-mobile#160) ([`8e6c678`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/8e6c6788ef7299149ac4385d403444f9e9bb8771))
+- Load still GIFs larger than the GPU texture limit (mateo-m/mkxp-z-apple-mobile#156) ([`8bdb229`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/8bdb2299f4b7e6d91dd30e61ca1d3f9ad603e986))
+- Fill the whole screen when a viewport covers it at high resolution (mateo-m/mkxp-z-apple-mobile#155) ([`5c10112`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/5c1011295da88f7df2371301100f1aad075b5b00))
+- Let a check for a missing constant raise NameError so scripts skip add-ons a game lacks (mateo-m/mkxp-z-apple-mobile#158) ([`7803535`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/7803535e82971cfa8efa24564f0ab3193f024072))
+- Read and write the pixels the player sees in high-res mode (mateo-m/mkxp-z-apple-mobile#157) ([`2e5aef4`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/2e5aef4a7e6b5f6cf139b52071322e5ee64edae3))
+- Draw every map tile when a frame has many draws (mateo-m/psdk-apple-mobile#11) ([`9a9c44e`](https://github.com/mateo-m/psdk-apple-mobile/commit/9a9c44e18830f01c88e7d8cd1dc436827fabb4dc))
+
+### Other
+
+- Keep the commit id out of the Swift module (#382) ([`b74c47f`](https://github.com/mateo-m/empo-app/commit/b74c47fd6d778ff246b20f65d95d9689510dc9f3))
+- Update the core and ANGLE pins (#400) ([`1e62f8e`](https://github.com/mateo-m/empo-app/commit/1e62f8ed11af17009566a30067ac9d985b627b18))
+
+### Performance
+
+- Download only the Sentry binary that Empo links (#379) ([`2355f26`](https://github.com/mateo-m/empo-app/commit/2355f2695d444f3e494a1113702622b13ab8ca3d))
+- Share the downloaded cores and ANGLE between worktrees (#380) ([`64f437c`](https://github.com/mateo-m/empo-app/commit/64f437c3fa56250375c1da1868ace2b05263c9da))
+- Stop the game folder search at the first match (#389) ([`652be62`](https://github.com/mateo-m/empo-app/commit/652be620321b8804bcc5fac3c4ea5443a877c3fb))
+- Stop blank rows after a switch between grid and list (#391) ([`1c60a46`](https://github.com/mateo-m/empo-app/commit/1c60a463f2a9e64dca27907ef8f25faf55c052b4))
+- Keep only the blob hashes while the cleanup reads the snapshots (#397) ([`ab9128f`](https://github.com/mateo-m/empo-app/commit/ab9128fb3a01b7019a6cf5d3606bb2d6ec305caf))
+- Search a game for its sound font without a query for each file (#388) ([`0ffea50`](https://github.com/mateo-m/empo-app/commit/0ffea50c0732dea0ce452f05552e31b4330b83ce))
+- Keep the script scan of each game after an app update (#387) ([`c8dc1fd`](https://github.com/mateo-m/empo-app/commit/c8dc1fd09dbcb70a6b0378f0e0d4c004ca8bacbb))
+- Save one row per uploaded file instead of the whole list (#390) ([`b29bbaa`](https://github.com/mateo-m/empo-app/commit/b29bbaaa578198ca19a9baf39a0865c1eb6013d0))
+- Look up watched files instead of comparing every file with each one (#393) ([`56adda4`](https://github.com/mateo-m/empo-app/commit/56adda42f3a9e2a6284a712f20aa37430aacaf13))
+- Find the devices on a WebDAV server without reading every folder (#394) ([`83b60e3`](https://github.com/mateo-m/empo-app/commit/83b60e3c18ecde26f0c7198f5239830868399d0b))
+- Delete the leftovers of a killed import in the background (#392) ([`e1b17c2`](https://github.com/mateo-m/empo-app/commit/e1b17c2ff409dc593e1d9391a6c614ff5a5be205))
+- Save the size of each game instead of reading every file list (#395) ([`f67649d`](https://github.com/mateo-m/empo-app/commit/f67649d86eff3f4cc86a29993537e2edca707b41))
+- Read file types from the folder listing when a game starts (mateo-m/mkxp-z-apple-mobile#152) ([`c0f858d`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/c0f858dec731d836aa75b127ea0043bf19ed48b2))
+- List a folder again for a missing file only when the folder changed (mateo-m/mkxp-z-apple-mobile#153) ([`5a4f43b`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/5a4f43bf6805425c801fb1d8d2711dd4511a6ae7))
+- Show mv pictures while an ogg track converts (mateo-m/mvmz-apple-mobile#19) ([`0009511`](https://github.com/mateo-m/mvmz-apple-mobile/commit/000951182447cc832ec51f33a1d9343caed25ebb))
+
 ## 0.14.1 - 2026-12-21
 
 ### Bug Fixes
