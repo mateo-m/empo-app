@@ -209,9 +209,9 @@ jobs:
             https://github.com/getsentry/sentry-cli/releases/download/3.8.2/sentry-cli-Darwin-universal
           echo "$SENTRY_CLI_SHA256  $RUNNER_TEMP/sentry-cli" | shasum -a 256 --check --strict
           chmod +x "$RUNNER_TEMP/sentry-cli"
-          # When files share chunks, Rustrak builds only some of them in
-          # the first upload and reports no error. Each pass sends the
-          # chunks again for the files still missing.
+          # When Rustrak stores an executable before its dSYM, the dSYM
+          # replaces it, and Rustrak then asks for the executable again
+          # (rustrak/rustrak#820). Each pass sends the files still missing.
           for pass in 1 2 3 4 5; do
             # Rustrak ignores the org.
             if "$RUNNER_TEMP/sentry-cli" \
