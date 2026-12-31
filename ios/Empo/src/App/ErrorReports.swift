@@ -17,6 +17,9 @@ enum ErrorReports {
     static func apply(enabled: Bool, dsn: String = ErrorReports.dsn) {
         if enabled, !dsn.isEmpty {
             guard !SentrySDK.isEnabled else { return }
+            // The SDK sends the freeze of the last launch soon after it
+            // starts, and the player can leave Empo again before that.
+            let leftAt = UserDefaults.standard.object(forKey: DefaultsKey.lastResignActive) as? Date
             SentrySDK.start { options in
                 options.dsn = dsn
                 // Sideload tools sign each copy with a new bundle ID, such
@@ -54,7 +57,7 @@ enum ErrorReports {
                 // waits for the server. The SDK keeps unsent reports on
                 // disk, so nothing is lost without the wait.
                 options.shutdownTimeInterval = 0
-                options.beforeSend = beforeSend
+                options.beforeSend = { beforeSend($0, leftAt: leftAt) }
                 options.beforeSendLog = beforeSendLog
             }
         } else if SentrySDK.isEnabled {
@@ -62,8 +65,8 @@ enum ErrorReports {
         }
     }
 
-    nonisolated static func beforeSend(_ event: Event) -> Event? {
-        guard !isOtherAppCrash(event), !isFreezeThatEnded(event) else { return nil }
+    nonisolated static func beforeSend(_ event: Event, leftAt: Date? = nil) -> Event? {
+        guard !isOtherAppCrash(event), !isFreezeThatEnded(event, leftAt: leftAt) else { return nil }
         // Both stay the same for each install: the SDK sets the user to
         // an install ID when no user is set.
         event.user = nil
@@ -121,12 +124,10 @@ enum ErrorReports {
     /// only when its main thread runs, so the freeze ended before that.
     /// The SDK counts freezes with short gaps as one, so this also drops
     /// the few where the player left in a gap and Empo froze again.
-    private nonisolated static func isFreezeThatEnded(_ event: Event) -> Bool {
+    private nonisolated static func isFreezeThatEnded(_ event: Event, leftAt: Date?) -> Bool {
         guard event.exceptions?.first?.mechanism?.type == "AppHang" else { return false }
         guard event.level == .fatal else { return true }
-        guard let frozeAt = event.timestamp,
-            let leftAt = UserDefaults.standard.object(forKey: DefaultsKey.lastResignActive) as? Date
-        else { return false }
+        guard let frozeAt = event.timestamp, let leftAt else { return false }
         return leftAt > frozeAt
     }
 

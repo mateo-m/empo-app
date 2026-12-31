@@ -115,17 +115,10 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
     }
 
     func testDropsAFreezeThatEndedBeforeThePlayerLeft() {
-        let key = DefaultsKey.lastResignActive
-        let saved = UserDefaults.standard.object(forKey: key)
-        defer { UserDefaults.standard.set(saved, forKey: key) }
         let event = freeze(level: .fatal)
         event.timestamp = Date(timeIntervalSince1970: 1000)
-
-        UserDefaults.standard.set(Date(timeIntervalSince1970: 1001), forKey: key)
-        XCTAssertNil(ErrorReports.beforeSend(event))
-
-        UserDefaults.standard.set(Date(timeIntervalSince1970: 999), forKey: key)
-        XCTAssertNotNil(ErrorReports.beforeSend(event))
+        XCTAssertNil(ErrorReports.beforeSend(event, leftAt: Date(timeIntervalSince1970: 1001)))
+        XCTAssertNotNil(ErrorReports.beforeSend(event, leftAt: Date(timeIntervalSince1970: 999)))
     }
 
     func testDropsTheBundleID() {
