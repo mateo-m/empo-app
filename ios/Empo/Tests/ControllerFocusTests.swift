@@ -205,6 +205,23 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, bottom.id)
     }
 
+    func testTheFocusShowsAgainAfterAGameUnlessATouchCameFirst() {
+        addTarget("game", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        focus.handle(.activate)
+
+        focus.yieldToGame()
+        XCTAssertFalse(focus.isActive)
+        // Each frame of the game yields again.
+        focus.yieldToGame()
+        focus.tick()
+        XCTAssertTrue(focus.isActive)
+
+        focus.yieldToGame()
+        focus.deactivate()
+        focus.tick()
+        XCTAssertFalse(focus.isActive)
+    }
+
     func testFocusGoesToTheNearestTargetWhenTheFocusedOneGoesAway() {
         let near = addTarget("near", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         let gone = addTarget("gone", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)

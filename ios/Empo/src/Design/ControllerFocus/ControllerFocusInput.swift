@@ -100,7 +100,7 @@ final class ControllerFocusInput: NSObject {
         // while the button is down.
         guard acceptsInput() else {
             repeating = nil
-            focus.deactivate()
+            focus.yieldToGame()
             return
         }
         // Two arms of a D-pad pressed at once are one diagonal push.

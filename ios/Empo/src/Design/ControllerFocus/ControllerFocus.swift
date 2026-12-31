@@ -113,6 +113,8 @@ final class ControllerFocus {
     /// A target of the top scope, or nil.
     private(set) var focusedID: ControllerFocusTargetID?
     private(set) var isActive = false
+    /// True while a game has the controller of a user who was navigating.
+    @ObservationIgnored private var isYielded = false
 
     @ObservationIgnored weak var window: UIWindow?
     @ObservationIgnored private var targets: [ControllerFocusTargetID: Registration] = [:]
@@ -248,6 +250,10 @@ final class ControllerFocus {
     /// targets register after the sheet appears, and lazy rows register
     /// only once a scroll brings them in, so focus resolves here.
     func tick() {
+        if isYielded {
+            isYielded = false
+            isActive = true
+        }
         guard isActive, !isCovered else { return }
         registerBarButtons()
         if let pendingMove, let current = focusedTarget {
@@ -269,8 +275,17 @@ final class ControllerFocus {
         barRing.update(around: focusedTarget)
     }
 
+    /// Hides the ring while a game has the controller. The next tick shows
+    /// it again, unless a touch comes first.
+    func yieldToGame() {
+        guard isActive else { return }
+        deactivate()
+        isYielded = true
+    }
+
     func deactivate() {
         isActive = false
+        isYielded = false
         pendingMove = nil
         barRing.update(around: nil)
     }
