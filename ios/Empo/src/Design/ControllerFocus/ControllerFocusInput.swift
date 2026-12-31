@@ -82,7 +82,10 @@ final class ControllerFocusInput: NSObject {
         }
         let presses = PadInput.allCases.filter { pressed.contains($0) && !held.contains($0) }
         held = pressed
-        if let repeating, !held.contains(repeating.input) { self.repeating = nil }
+        if let repeating, !held.contains(repeating.input) {
+            // The other arm of a diagonal push can still be down.
+            self.repeating = held.first(where: \.repeats).map { ($0, link.timestamp + Self.repeatDelay) }
+        }
         // A press during play stays the game's, even when a sheet opens
         // while the button is down.
         guard acceptsInput() else {

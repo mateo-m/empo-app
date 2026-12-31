@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
+import GameController
 import UIKit
 import XCTest
 
@@ -270,6 +271,47 @@ final class ControllerFocusTests: XCTestCase {
         let scrolled = expectation(
             for: NSPredicate { _, _ in scrollView.contentOffset.y > 300 }, evaluatedWith: nil)
         wait(for: [scrolled], timeout: 5)
+    }
+
+    func testAMoveThatWaitsForAScrollDoesNotCarryOverIntoASheet() {
+        let scrollView = scrollView(height: 600, content: 2000)
+        addTarget("row", CGRect(x: 0, y: 100, width: 100, height: 50), in: root, on: scrollView)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+
+        let sheet = ControllerFocusScopeID()
+        open(sheet)
+        let top = addTarget("sheet top", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
+        addTarget("sheet bottom", CGRect(x: 0, y: 500, width: 100, height: 50), in: sheet)
+        focus.tick()
+        focus.tick()
+
+        XCTAssertEqual(focus.focusedID, top.id)
+    }
+
+    // MARK: - Input
+
+    func testAHeldDirectionTakesOverWhenTheOtherArmOfADiagonalLetsGo() throws {
+        let slider = addTarget("slider", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let beside = addTarget("beside", CGRect(x: 200, y: 0, width: 100, height: 50), in: root)
+        let pad = GCController.withExtendedGamepad()
+        let dpad = try XCTUnwrap(pad.extendedGamepad?.dpad)
+        let input = ControllerFocusInput(focus: focus) { true }
+        input.start()
+        NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
+        focus.handle(.activate)
+        XCTAssertEqual(focus.focusedID, slider.id)
+
+        dpad.setValueForXAxis(1, yAxis: 1)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        XCTAssertEqual(focus.focusedID, slider.id, "up is first, and nothing is above")
+        dpad.setValueForXAxis(1, yAxis: 0)
+
+        let moved = expectation(
+            for: NSPredicate { [unowned self] _, _ in focus.focusedID == beside.id }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 5)
+        dpad.setValueForXAxis(0, yAxis: 0)
+        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
     }
 
     // MARK: - Helpers

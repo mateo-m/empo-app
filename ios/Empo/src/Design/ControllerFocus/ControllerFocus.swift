@@ -129,10 +129,12 @@ final class ControllerFocus {
         nextOrder += 1
         hasScopeOverRoot = scopes.count > 1
         focusedID = nil
+        pendingMove = nil
     }
 
     func closeScope(_ id: ControllerFocusScopeID) {
         guard scopes.removeValue(forKey: id) != nil else { return }
+        pendingMove = nil
         hasScopeOverRoot = scopes.count > 1
         if focusedTarget == nil {
             focusedID = nil
