@@ -86,3 +86,23 @@ custom_rules:
     regex: 'static let [a-zA-Z]+ *= *"'
     message: "Name the key in PreferenceKeys with its backup class, per SPEC 10.1."
     severity: error
+
+  # A controller reaches a sheet's buttons and closes the sheet with B
+  # only when the sheet opens a focus scope. The Design folder holds
+  # the wrappers. scripts/controller-focus-codemod.sh moves old code.
+  controller_focus_sheet:
+    excluded: ".*/src/Design/.*"
+    name: "Sheet without controller focus"
+    regex: '\.(sheet|fullScreenCover)\(\s*(isPresented|item)\s*:'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use .empoSheet or .empoFullScreenCover so a controller can use the sheet."
+    severity: error
+  # A plain button style draws no focus ring and a controller can't
+  # press the button.
+  controller_focus_plain_button:
+    excluded: ".*/src/Design/.*"
+    name: "Plain button without controller focus"
+    regex: '\.buttonStyle\(\s*(\.plain|PlainButtonStyle\(\))\s*\)'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use .buttonStyle(.empoPlain) so a controller can press the button."
+    severity: error
