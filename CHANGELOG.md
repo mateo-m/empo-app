@@ -6,6 +6,7 @@
 
 - Send the pixels of set_pixel to the GPU in one upload so trainer battles do not freeze (mateo-m/mkxp-z-apple-mobile#162) ([`02338af`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/02338af9ffb1465c559387a12fef6d08d6e0420f))
 - Write ANGLE's error messages to the debug log so a report shows why graphics did not start (mateo-m/mkxp-z-apple-mobile#163) ([`f36cee3`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/f36cee30c0d28a8332b41d1ccf6f4ff4ba653355))
+- Turn off error reports without waiting for the server (#408) ([`39758ef`](https://github.com/mateo-m/empo-app/commit/39758ef238d41b03a4652e83defd3ab4e4bc89e2))
 
 ### Other
 
