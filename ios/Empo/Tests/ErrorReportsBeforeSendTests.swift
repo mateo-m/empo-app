@@ -114,6 +114,44 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
         XCTAssertNil(ErrorReports.beforeSend(freeze(level: .error)))
     }
 
+    func testDropsAFreezeThatEndedBeforeThePlayerLeft() {
+        let key = DefaultsKey.lastResignActive
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        let event = freeze(level: .fatal)
+        event.timestamp = Date(timeIntervalSince1970: 1000)
+
+        UserDefaults.standard.set(Date(timeIntervalSince1970: 1001), forKey: key)
+        XCTAssertNil(ErrorReports.beforeSend(event))
+
+        UserDefaults.standard.set(Date(timeIntervalSince1970: 999), forKey: key)
+        XCTAssertNotNil(ErrorReports.beforeSend(event))
+    }
+
+    func testAFreezeHoldsNoInstallPathAndNoThreadName() {
+        let folder = "/private/var/containers/Bundle/Application/3F2504E0/Empo.app"
+        func stack() -> SentryStacktrace {
+            let frame = Frame()
+            frame.package = "\(folder)/Empo"
+            return SentryStacktrace(frames: [frame], registers: [:])
+        }
+        let event = freeze(level: .fatal)
+        event.exceptions?.first?.stacktrace = stack()
+        let thread = SentryThread(threadId: 1)
+        thread.name = "Scene_Map.rb:12"
+        thread.stacktrace = stack()
+        event.threads = [thread]
+        let image = DebugMeta()
+        image.codeFile = "\(folder)/Frameworks/MkxpCore.framework/MkxpCore"
+        event.debugMeta = [image]
+
+        let sent = ErrorReports.beforeSend(event)
+        XCTAssertEqual(sent?.exceptions?.first?.stacktrace?.frames.first?.package, "Empo")
+        XCTAssertEqual(sent?.threads?.first?.stacktrace?.frames.first?.package, "Empo")
+        XCTAssertNil(sent?.threads?.first?.name)
+        XCTAssertEqual(sent?.debugMeta?.first?.codeFile, "MkxpCore")
+    }
+
     func testDropsTheInstallIDOfALog() {
         let log = SentryLog(
             level: .warn, body: "The game ended while Empo was in the background.",

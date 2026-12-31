@@ -55,6 +55,9 @@ final class CrashTracker {
         ] {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
+                    if !isActive {
+                        UserDefaults.standard.set(Date(), forKey: DefaultsKey.lastResignActive)
+                    }
                     self?.session?.appActive = isActive
                     self?.rewriteMarker()
                 }

@@ -57,6 +57,7 @@ public enum PreferenceKeys {
     /// stays on the device that made it.
     public static let rubyGameRunner = PreferenceEntry("rubyGameRunner", .deviceLocal)
     public static let lastGameReport = PreferenceEntry("lastGameReport", .neverStored)
+    public static let lastResignActive = PreferenceEntry("lastResignActive", .neverStored)
     /// It names an app group of this install's Files add-on.
     public static let dataAppGroup = PreferenceEntry("dataAppGroup", .deviceLocal)
     public static let quitClosesGamesWithoutAsking = PreferenceEntry(
@@ -122,7 +123,8 @@ public enum PreferenceKeys {
     public static let all: [PreferenceEntry] = [
         theme, interfaceHaptics, controllerHaptics, respectsSilentMode, controlsEditSnapToGrid, errorReports,
         debugMode, debugLogs, maxLogFiles, showViewportBounds, showTouchZone, pointerInjection, caBundleLastRefresh,
-        rubyGameRunner, lastGameReport, dataAppGroup, quitClosesGamesWithoutAsking,
+        rubyGameRunner, lastGameReport, lastResignActive, dataAppGroup,
+        quitClosesGamesWithoutAsking,
         libraryDisplayMode, librarySortOption, showContinuePlaying, titlePosition,
         cleanupInvalidGames, pendingDuplicateGameNames, pendingSaveRecoveries, controllerMapGlobal,
         layoutProfilesGameNoticeShown, layoutProfilesDefault, viewportBoundsR, viewportBoundsG,

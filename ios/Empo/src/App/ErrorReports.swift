@@ -68,7 +68,25 @@ enum ErrorReports {
         // an install ID when no user is set.
         event.user = nil
         event.context?["app"]?["device_app_hash"] = nil
+        removeInstallPathsAndThreadNames(event)
         return event
+    }
+
+    /// The stacks of a freeze hold the full path of each binary, and the
+    /// bundle path holds an ID that stays the same for each install. Ruby
+    /// names a thread after the game's file that started it.
+    private nonisolated static func removeInstallPathsAndThreadNames(_ event: Event) {
+        let threads = event.threads ?? []
+        let stacks = threads.map(\.stacktrace) + (event.exceptions ?? []).map(\.stacktrace)
+        for frame in stacks.flatMap({ $0?.frames ?? [] }) {
+            frame.package = frame.package.map { ($0 as NSString).lastPathComponent }
+        }
+        for image in event.debugMeta ?? [] {
+            image.codeFile = image.codeFile.map { ($0 as NSString).lastPathComponent }
+        }
+        for thread in threads {
+            thread.name = nil
+        }
     }
 
     /// The SDK sets the user of a log to the install ID when no user is set.
@@ -95,9 +113,17 @@ enum ErrorReports {
             && binaries.allSatisfy { binary in binary.map { !executables.contains($0) } ?? false }
     }
 
-    /// The SDK sends a freeze as fatal when Empo ended during it.
+    /// The SDK sends a freeze as fatal when Empo ended before the SDK saw
+    /// new frames. It sees none after Empo leaves the screen, so it also
+    /// does that for a freeze that ended there. Empo learns that it left
+    /// only when its main thread runs, so the freeze ended before that.
     private nonisolated static func isFreezeThatEnded(_ event: Event) -> Bool {
-        event.exceptions?.first?.mechanism?.type == "AppHang" && event.level != .fatal
+        guard event.exceptions?.first?.mechanism?.type == "AppHang" else { return false }
+        guard event.level == .fatal else { return true }
+        guard let frozeAt = event.timestamp,
+            let leftAt = UserDefaults.standard.object(forKey: DefaultsKey.lastResignActive) as? Date
+        else { return false }
+        return leftAt > frozeAt
     }
 
     /// The game's title and its session log. Nil when debug logs are off.

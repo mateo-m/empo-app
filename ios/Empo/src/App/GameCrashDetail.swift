@@ -14,7 +14,7 @@ struct GameCrashDetail: Codable, Equatable {
     /// Nil on Mac, which sends no memory warning.
     var memoryWarning: Bool?
     /// False after the player opened the app switcher, or something else
-    /// covered Empo. Nil in a marker from Empo 0.14.3 or earlier.
+    /// covered Empo. Nil on Mac.
     var appActive: Bool?
 
     struct RubyVersion: Codable, Equatable {
