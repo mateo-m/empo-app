@@ -10,7 +10,7 @@ enum ErrorReports {
     /// writes the backtrace of a script error just before the message.
     private static let logTailBytes = 256 * 1024
 
-    nonisolated static var dsn: String {
+    private nonisolated static var dsn: String {
         (Bundle.main.object(forInfoDictionaryKey: "EmpoSentryDSN") as? String) ?? ""
     }
 
