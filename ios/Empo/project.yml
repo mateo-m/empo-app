@@ -590,6 +590,8 @@ targets:
           - Design/SheetBarButton.swift
           - Design/PauseSnapshotOverlay.swift
           - Design/SplashIcons.swift
+          # Controller focus covers the iOS app only for now.
+          - Design/ControllerFocus
           - Settings/SettingsView.swift
           - Hints
           # Backups run on iOS only for now.
