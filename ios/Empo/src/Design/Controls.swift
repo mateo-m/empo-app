@@ -182,22 +182,27 @@ struct EmpoDisclosureGroup<Label: View, Content: View>: View {
 }
 
 extension EmpoDisclosureGroup where Label == EmpoDisclosureTitle {
+    init(_ title: LocalizedStringResource, @ViewBuilder content: @escaping () -> Content) {
+        self.init(content: content) { EmpoDisclosureTitle(title: Text(title), toggle: $0) }
+    }
+
+    @_disfavoredOverload
     init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
-        self.init(content: content) { EmpoDisclosureTitle(title: title, toggle: $0) }
+        self.init(content: content) { EmpoDisclosureTitle(title: Text(title), toggle: $0) }
     }
 }
 
 struct EmpoDisclosureTitle: View {
-    let title: String
+    let title: Text
     let toggle: () -> Void
 
     var body: some View {
         #if os(iOS)
-        Text(title)
+        title
             .frame(maxWidth: .infinity, alignment: .leading)
             .controllerFocusable(action: toggle)
         #else
-        Text(title)
+        title
         #endif
     }
 }

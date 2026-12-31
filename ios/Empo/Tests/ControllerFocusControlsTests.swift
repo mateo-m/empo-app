@@ -94,6 +94,26 @@ final class ControllerFocusControlsTests: XCTestCase {
         XCTAssertEqual(model.option, "a")
     }
 
+    func testAPickerWithNoOptionsIgnoresPresses() async throws {
+        let model = Model()
+        try await show(Text("None").controllerFocusAdjustable(model.binding(\.option), options: []))
+
+        focus.handle(.move(.right))
+        focus.handle(.move(.left))
+        focus.handle(.activate)
+        XCTAssertEqual(model.option, "a")
+    }
+
+    func testADisclosureTitleIsTranslatedOnlyWhenItIsWrittenInTheCode() {
+        let tool = "RGSS"
+        let written = EmpoDisclosureGroup("RGSS") { EmptyView() }
+        let read = EmpoDisclosureGroup(tool) { EmptyView() }
+
+        XCTAssertEqual(written.label {}.title, Text(LocalizedStringResource("RGSS")))
+        XCTAssertEqual(read.label {}.title, Text(verbatim: "RGSS"))
+        XCTAssertNotEqual(written.label {}.title, read.label {}.title)
+    }
+
     func testAOpensThePageOfANavigationLinkInAList() async throws {
         let model = Model()
         try await show(

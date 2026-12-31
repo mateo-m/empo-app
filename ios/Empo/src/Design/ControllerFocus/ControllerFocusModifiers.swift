@@ -75,13 +75,17 @@ extension View {
     func controllerFocusAdjustable<Value: Equatable>(
         _ selection: Binding<Value>, options: [Value]
     ) -> some View {
-        // Two presses can come before the next body pass.
-        func index() -> Int { options.firstIndex(of: selection.wrappedValue) ?? 0 }
+        // Reads the selection on each press, because two presses can come
+        // before the next body pass.
+        func select(_ next: (_ index: Int) -> Int) {
+            guard !options.isEmpty else { return }
+            selection.wrappedValue = options[next(options.firstIndex(of: selection.wrappedValue) ?? 0)]
+        }
         return modifier(
             ControllerFocusTargetModifier(
                 ring: .card,
-                activate: { _ in selection.wrappedValue = options[(index() + 1) % options.count] },
-                adjust: { selection.wrappedValue = options[min(max(index() + $0, 0), options.count - 1)] }))
+                activate: { _ in select { ($0 + 1) % options.count } },
+                adjust: { steps in select { min(max($0 + steps, 0), options.count - 1) } }))
     }
 
     /// Whether the controls inside get the first focus of their page.
