@@ -128,6 +128,14 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
         XCTAssertNotNil(ErrorReports.beforeSend(event))
     }
 
+    func testDropsTheBundleID() {
+        let event = Event(level: .error)
+        event.context = ["app": ["app_identifier": "com.player.empo", "app_name": "Empo"]]
+        let app = ErrorReports.beforeSend(event)?.context?["app"]
+        XCTAssertNil(app?["app_identifier"])
+        XCTAssertNotNil(app?["app_name"])
+    }
+
     func testAFreezeHoldsNoInstallPathAndNoThreadName() {
         let folder = "/private/var/containers/Bundle/Application/3F2504E0/Empo.app"
         func stack() -> SentryStacktrace {

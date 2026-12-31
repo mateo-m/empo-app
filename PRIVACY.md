@@ -37,8 +37,8 @@ list of the functions that ran in Empo at that time, the version of Empo, and
 details of the device.
 
 When Empo on iPhone or iPad stops responding and closes before it recovers, Empo
-sends a report at the next launch. It holds the list of the functions that ran in Empo at that
-time, the version of Empo, and details of the device.
+sends a report at the next launch. It holds the list of the functions that ran
+in Empo at that time, the version of Empo, and details of the device.
 
 Once a day, iOS tells Empo how many times it closed Empo in the background. When
 iOS closed Empo to free memory, Empo sends these counts to Rustrak, with the

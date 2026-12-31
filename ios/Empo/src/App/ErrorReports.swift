@@ -68,6 +68,8 @@ enum ErrorReports {
         // an install ID when no user is set.
         event.user = nil
         event.context?["app"]?["device_app_hash"] = nil
+        // A sideload tool can put the player's name in the bundle ID.
+        event.context?["app"]?["app_identifier"] = nil
         removeInstallPathsAndThreadNames(event)
         return event
     }
@@ -117,6 +119,8 @@ enum ErrorReports {
     /// new frames. It sees none after Empo leaves the screen, so it also
     /// does that for a freeze that ended there. Empo learns that it left
     /// only when its main thread runs, so the freeze ended before that.
+    /// The SDK counts freezes with short gaps as one, so this also drops
+    /// the few where the player left in a gap and Empo froze again.
     private nonisolated static func isFreezeThatEnded(_ event: Event) -> Bool {
         guard event.exceptions?.first?.mechanism?.type == "AppHang" else { return false }
         guard event.level == .fatal else { return true }
