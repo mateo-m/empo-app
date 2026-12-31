@@ -209,12 +209,21 @@ jobs:
             https://github.com/getsentry/sentry-cli/releases/download/3.8.2/sentry-cli-Darwin-universal
           echo "$SENTRY_CLI_SHA256  $RUNNER_TEMP/sentry-cli" | shasum -a 256 --check --strict
           chmod +x "$RUNNER_TEMP/sentry-cli"
-          # Rustrak ignores the org.
-          "$RUNNER_TEMP/sentry-cli" \
-            --header "CF-Access-Client-Id:$CF_ACCESS_CLIENT_ID" \
-            --header "CF-Access-Client-Secret:$CF_ACCESS_CLIENT_SECRET" \
-            debug-files upload --org _ --project empo-app \
-            --type dsym --wait-for 600 "$IOS_PRODUCTS" "$MAC_PRODUCTS"
+          # When files share chunks, Rustrak builds only some of them in
+          # the first upload and reports no error. Each pass sends the
+          # chunks again for the files still missing.
+          for pass in 1 2 3 4 5; do
+            # Rustrak ignores the org.
+            if "$RUNNER_TEMP/sentry-cli" \
+              --header "CF-Access-Client-Id:$CF_ACCESS_CLIENT_ID" \
+              --header "CF-Access-Client-Secret:$CF_ACCESS_CLIENT_SECRET" \
+              debug-files upload --org _ --project empo-app \
+              --type dsym --wait-for 600 "$IOS_PRODUCTS" "$MAC_PRODUCTS"; then
+              exit 0
+            fi
+            echo "::warning::Upload pass $pass did not finish. Sending the missing files again."
+          done
+          exit 1
 
   tag:
     name: Create the tag
