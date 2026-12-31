@@ -104,6 +104,8 @@ private struct DetentAnimator: UIViewRepresentable {
 
     final class Coordinator {
         var currentHeight: CGFloat = 0
+        /// The detent that SwiftUI made for `firstHeight`.
+        var firstDetent: UISheetPresentationController.Detent?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -121,16 +123,19 @@ private struct DetentAnimator: UIViewRepresentable {
             DispatchQueue.main.async { firstHeight = height }
             return
         }
-        guard height != context.coordinator.currentHeight else { return }
-        context.coordinator.currentHeight = height
+        let coordinator = context.coordinator
+        guard height != coordinator.currentHeight else { return }
+        coordinator.currentHeight = height
         DispatchQueue.main.async {
             guard let sheet = Self.sheet(of: view) else { return }
+            if coordinator.firstDetent == nil { coordinator.firstDetent = sheet.detents.first }
+            let firstDetent = coordinator.firstDetent
             let id = UISheetPresentationController.Detent.Identifier("empo-\(Int(height))")
             let detent = UISheetPresentationController.Detent.custom(identifier: id) { context in
-                // A custom detent measures above the bottom safe
-                // area. SwiftUI's `.height` measures to the screen
-                // edge. Take the safe area off so the two agree.
-                height - context.containerTraitCollection.safeAreaBottom(of: view)
+                // iOS decides whether SwiftUI's `.height` counts the
+                // bottom safe area, so this takes the difference from
+                // the detent that SwiftUI made.
+                height + (firstDetent?.resolvedValue(in: context) ?? firstHeight) - firstHeight
             }
             sheet.animateChanges {
                 sheet.detents = [detent]
@@ -150,11 +155,5 @@ private struct DetentAnimator: UIViewRepresentable {
             responder = current.next
         }
         return nil
-    }
-}
-
-extension UITraitCollection {
-    fileprivate func safeAreaBottom(of view: UIView) -> CGFloat {
-        view.window?.safeAreaInsets.bottom ?? 0
     }
 }
