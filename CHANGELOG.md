@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.4 - 2026-12-31
+
+### Features
+
+- Report freezes, and whether the player had left before a crash (#414) ([`177b4c0`](https://github.com/mateo-m/empo-app/commit/177b4c04033ca3b9e3a9eaa22c0ea30341a5442f))
+
 ## 0.14.3 - 2026-12-31
 
 ### Bug Fixes
