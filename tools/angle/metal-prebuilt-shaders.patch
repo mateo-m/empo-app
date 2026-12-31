@@ -1,0 +1,90 @@
+ANGLE compiles its Metal shaders at run time on iOS, because Chromium's SDK
+has no Metal compiler for iOS. eglInitialize then needs the system's shader
+compiler service, and fails when that service dies. Compile them here, with
+Xcode's metal tool, for every platform.
+
+diff --git a/src/libANGLE/renderer/metal/BUILD.gn b/src/libANGLE/renderer/metal/BUILD.gn
+index 96e9ee8..7b21143 100644
+--- a/src/libANGLE/renderer/metal/BUILD.gn
++++ b/src/libANGLE/renderer/metal/BUILD.gn
+@@ -8,7 +8,21 @@ import("../../../../gni/angle.gni")
+ import("metal_backend.gni")
+ 
+ if (metal_internal_shader_compilation_supported) {
+-  import("//build/config/mac/mac_sdk.gni")
++  if (is_ios) {
++    import("//build/config/apple/mobile_config.gni")
++    import("//build/config/ios/ios_sdk_overrides.gni")
++    _metal_target = "air64-apple-ios$ios_deployment_target"
++    if (target_environment == "simulator") {
++      _metal_sdk = "iphonesimulator"
++      _metal_target += "-simulator"
++    } else {
++      _metal_sdk = "iphoneos"
++    }
++  } else {
++    import("//build/config/mac/mac_sdk.gni")
++    _metal_target = "air64-apple-macos$mac_deployment_target"
++    _metal_sdk = "macosx"
++  }
+ }
+ 
+ assert(is_mac || is_ios)
+@@ -37,24 +51,19 @@ if (metal_internal_shader_compilation_supported) {
+     sources = [ _metal_internal_shaders_metal_source ]
+ 
+     args = [
+-      mac_bin_path + "metal",
++      "xcrun",
++      "-sdk",
++      _metal_sdk,
++      "metal",
++      "-target",
++      _metal_target,
++      "-std=metal3.0",
++      "-fpreserve-invariance",
+       "-c",
+       rebase_path(_metal_internal_shaders_metal_source, root_build_dir),
+       "-o",
+       rebase_path(_metal_internal_shaders_air_file, root_build_dir),
+     ]
+-
+-    if (is_mac) {
+-      args += [
+-        "--std=macos-metal2.1",
+-        "-mmacosx-version-min=10.14",
+-      ]
+-    } else if (is_ios) {
+-      args += [
+-        "--std=ios-metal2.1",
+-        "-mios-version-min=12",
+-      ]
+-    }
+   }
+ 
+   _metal_internal_shaders_metallib_file =
+@@ -70,7 +79,10 @@ if (metal_internal_shader_compilation_supported) {
+     deps = [ ":angle_metal_internal_shaders_to_air" ]
+ 
+     args = [
+-      mac_bin_path + "metallib",
++      "xcrun",
++      "-sdk",
++      _metal_sdk,
++      "metallib",
+       rebase_path(_metal_internal_shaders_air_file, root_build_dir),
+       "-o",
+       rebase_path(_metal_internal_shaders_metallib_file, root_build_dir),
+diff --git a/src/libANGLE/renderer/metal/metal_backend.gni b/src/libANGLE/renderer/metal/metal_backend.gni
+index d3a8a1d..ba1a997 100644
+--- a/src/libANGLE/renderer/metal/metal_backend.gni
++++ b/src/libANGLE/renderer/metal/metal_backend.gni
+@@ -93,7 +93,7 @@ metal_backend_sources = [
+ # Building internal shaders for iOS is not supported. The Chromium Mac SDK does not have all the required files.
+ # This is also an issue when cross-compiling for mac.
+ metal_internal_shader_compilation_supported =
+-    angle_has_build && !is_ios && target_os == host_os
++    angle_has_build
+ 
+ metal_internal_shaders_header =
+     "$root_gen_dir/angle/mtl_internal_shaders_metallib.h"
