@@ -75,12 +75,13 @@ extension View {
     func controllerFocusAdjustable<Value: Equatable>(
         _ selection: Binding<Value>, options: [Value]
     ) -> some View {
-        let index = options.firstIndex(of: selection.wrappedValue) ?? 0
+        // Two presses can come before the next body pass.
+        func index() -> Int { options.firstIndex(of: selection.wrappedValue) ?? 0 }
         return modifier(
             ControllerFocusTargetModifier(
                 ring: .card,
-                activate: { _ in selection.wrappedValue = options[(index + 1) % options.count] },
-                adjust: { selection.wrappedValue = options[min(max(index + $0, 0), options.count - 1)] }))
+                activate: { _ in selection.wrappedValue = options[(index() + 1) % options.count] },
+                adjust: { selection.wrappedValue = options[min(max(index() + $0, 0), options.count - 1)] }))
     }
 
     /// Whether the controls inside get the first focus of their page.
@@ -157,8 +158,9 @@ private struct ControllerFocusValueModifier: ViewModifier {
 
     private func adjust(by steps: Int) {
         let current = ((value - range.lowerBound) / step).rounded()
-        let next = min(range.lowerBound + (current + Double(steps)) * step, range.upperBound)
-        guard next >= range.lowerBound, next != value else { return }
+        let stepped = range.lowerBound + (current + Double(steps)) * step
+        let next = min(max(stepped, range.lowerBound), range.upperBound)
+        guard next != value else { return }
         if !isEditing {
             isEditing = true
             onEditingChanged(true)
@@ -234,7 +236,10 @@ private struct ControllerFocusTargetModifier: ViewModifier {
             .onAppear(perform: register)
             .onChange(of: registration) { register() }
             .onChange(of: isFocused) { if !isFocused { onBlur() } }
-            .onDisappear { ControllerFocus.shared.unregister(target) }
+            .onDisappear {
+                ControllerFocus.shared.unregister(target)
+                onBlur()
+            }
     }
 
     private func register() {

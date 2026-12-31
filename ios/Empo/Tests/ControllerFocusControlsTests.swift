@@ -62,6 +62,26 @@ final class ControllerFocusControlsTests: XCTestCase {
         try await waitUntil { model.edits == [true, false] }
     }
 
+    func testASliderReachesItsLowEndFromAValueSetByTouch() async throws {
+        let model = Model()
+        model.value = 0.21
+        try await show(EmpoSlider(value: model.binding(\.value), in: 0.2...1))
+
+        focus.handle(.move(.left))
+        XCTAssertEqual(model.value, 0.2)
+    }
+
+    func testASliderEndsItsEditWhenItGoesAway() async throws {
+        let model = Model()
+        try await show(DisappearingSlider(model: model))
+
+        focus.handle(.move(.right))
+        XCTAssertEqual(model.edits, [true])
+
+        model.option = "hidden"
+        try await waitUntil { model.edits == [true, false] }
+    }
+
     func testASegmentedPickerStopsAtItsEndsAndAGoesAround() async throws {
         let model = Model()
         try await show(SegmentedHost(model: model))
@@ -69,7 +89,6 @@ final class ControllerFocusControlsTests: XCTestCase {
         for expected in ["b", "c", "c"] {
             focus.handle(.move(.right))
             XCTAssertEqual(model.option, expected)
-            try await waitForUpdate()
         }
         focus.handle(.activate)
         XCTAssertEqual(model.option, "a")
@@ -90,6 +109,26 @@ final class ControllerFocusControlsTests: XCTestCase {
         try await waitUntil { model.option == "opened" }
     }
 
+    func testRightGoesThroughTheButtonOfARowBeforeWhatIsBesideTheRow() async throws {
+        let model = Model()
+        try await show(
+            HStack {
+                Color.clear
+                    .frame(width: 200, height: 80)
+                    .controllerFocusable { model.option = "row" }
+                    .overlay(alignment: .trailing) { Button("Inside") { model.option = "inside" } }
+                Button("Beside") { model.option = "beside" }
+            })
+
+        for (direction, expected) in [
+            (ControllerFocusDirection.right, "inside"), (.right, "beside"), (.left, "inside"), (.left, "row"),
+        ] {
+            focus.handle(.move(direction))
+            focus.handle(.activate)
+            XCTAssertEqual(model.option, expected)
+        }
+    }
+
     // MARK: - Helpers
 
     /// Puts `content` on screen with its first control in focus.
@@ -104,11 +143,7 @@ final class ControllerFocusControlsTests: XCTestCase {
             focus.tick()
             return focus.focusedID != nil && focus.focusedID != before
         }
-        try await waitForUpdate()
-    }
-
-    /// The controls read their new value in the next body pass.
-    private func waitForUpdate() async throws {
+        // The controls learn that they have the focus in the next body pass.
         try await Task.sleep(for: .milliseconds(50))
     }
 
@@ -129,6 +164,16 @@ private final class Model {
 
     func binding<Value>(_ path: ReferenceWritableKeyPath<Model, Value>) -> Binding<Value> {
         Binding(get: { self[keyPath: path] }, set: { self[keyPath: path] = $0 })
+    }
+}
+
+private struct DisappearingSlider: View {
+    let model: Model
+
+    var body: some View {
+        if model.option != "hidden" {
+            EmpoSlider(value: model.binding(\.value), in: 0...1) { model.edits.append($0) }
+        }
     }
 }
 

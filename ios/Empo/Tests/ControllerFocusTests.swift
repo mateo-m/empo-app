@@ -109,6 +109,22 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertNil(ControllerFocus.nestedTarget(from: row.frame, direction: .down, candidates: [button]))
     }
 
+    func testLeftVisitsEachButtonInsideARowBeforeTheRow() {
+        let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 60))
+        let first = (id: ControllerFocusTargetID(), frame: CGRect(x: 280, y: 10, width: 40, height: 40))
+        let last = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 10, width: 40, height: 40))
+
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: row.frame, direction: .right, candidates: [last, first]),
+            first.id)
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: last.frame, direction: .left, candidates: [row, first]),
+            first.id)
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: first.frame, direction: .left, candidates: [row, last]), row.id
+        )
+    }
+
     // MARK: - Focus and scopes
 
     func testTheFirstInputOnlyShowsTheFocus() {

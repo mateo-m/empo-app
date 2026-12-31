@@ -349,8 +349,8 @@ final class ControllerFocus {
         }
         let frames = candidates.map { (id: $0.target.id, frame: $0.frame) }
         let next =
-            Self.nextTarget(from: origin, direction: direction, candidates: frames)
-            ?? Self.nestedTarget(from: origin, direction: direction, candidates: frames)
+            Self.nestedTarget(from: origin, direction: direction, candidates: frames)
+            ?? Self.nextTarget(from: origin, direction: direction, candidates: frames)
         guard let next, let target = targets[next]?.target else { return false }
         focus(target)
         return true
@@ -434,20 +434,22 @@ final class ControllerFocus {
         .id
     }
 
-    /// A row can hold a button of its own. Right or left goes from the row
-    /// into the button on that side, and from the button back to the row.
+    /// A row can hold buttons of its own. Right or left goes from the row
+    /// to the nearest button on that side, then from button to button, and
+    /// from the last one back to the row.
     static func nestedTarget(
         from origin: CGRect,
         direction: ControllerFocusDirection,
         candidates: [(id: ControllerFocusTargetID, frame: CGRect)]
     ) -> ControllerFocusTargetID? {
         guard direction == .left || direction == .right else { return nil }
-        let from = AxisRect(origin, direction)
-        return candidates.first { candidate in
-            (origin.contains(candidate.frame) || candidate.frame.contains(origin))
-                && AxisRect(candidate.frame, direction).alongMid > from.alongMid
-        }?
-        .id
+        func middle(_ frame: CGRect) -> CGFloat { AxisRect(frame, direction).alongMid }
+        let ahead = candidates.filter { middle($0.frame) > middle(origin) }
+        let inside = ahead.filter { origin.contains($0.frame) }
+        if let nearest = inside.min(by: { middle($0.frame) < middle($1.frame) }) { return nearest.id }
+        guard let row = ahead.first(where: { $0.frame.contains(origin) }) else { return nil }
+        let siblings = candidates.filter { $0.id != row.id && row.frame.contains($0.frame) }
+        return nextTarget(from: origin, direction: direction, candidates: siblings) ?? row.id
     }
 
     /// Reading order: rows top to bottom, each row leading to trailing.
