@@ -86,7 +86,12 @@ final class ControllerInputManager: InputManager<String> {
             }
         }
 
+        // A button that is still down opened the game from the library, so
+        // the reader's first poll must not press it in the game.
+        let wasSuppressed = suppressInjection
+        suppressInjection = true
         reader.start()
+        suppressInjection = wasSuppressed
     }
 
     func stop() {
