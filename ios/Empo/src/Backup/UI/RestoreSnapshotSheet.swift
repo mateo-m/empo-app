@@ -50,7 +50,7 @@ struct RestoreSnapshotSheet: View {
             }
         }
         .interactiveDismissDisabled(isRestoring)
-        .sheet(
+        .empoSheet(
             item: $sheets.presented, onDismiss: { sheets.closed() },
             content: { sheet in
                 switch sheet {
@@ -198,7 +198,7 @@ struct VersionMarkerSheetView: View {
                         .padding(Spacing.lg)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.empoPlain)
                 }
             }
         }

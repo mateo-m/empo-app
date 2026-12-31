@@ -98,7 +98,7 @@ struct ImportButton: View {
             } label: {
                 importButtonLabel(collapsed: collapsed)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
             // Label text is either hidden ("+" only, collapsed state)
             // or localised to "Import game". Either way VoiceOver
             // needs a stable announcement that doesn't flip between

@@ -269,11 +269,11 @@ struct GameLibraryView: View {
 
     private var libraryPresentedContent: some View {
         libraryScene
-            .sheet(isPresented: $showsBackups) {
+            .empoSheet(isPresented: $showsBackups) {
                 NavigationStack { BackupsScreen() }
                     .tint(.brand)
             }
-            .sheet(
+            .empoSheet(
                 item: resumeAskBinding,
                 onDismiss: { launchPrompts.done(.resumeQuestion) },
                 content: { ask in ResumeQuestionSheet(ask: ask) }
@@ -1448,30 +1448,30 @@ private struct LibrarySheetPresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(
+            .empoSheet(
                 isPresented: $showSettings,
                 onDismiss: { settingsScrollTarget = nil },
                 content: { SettingsView(scrollTarget: settingsScrollTarget) }
             )
-            .sheet(isPresented: $showImporter) {
+            .empoSheet(isPresented: $showImporter) {
                 DocumentPickerView { urls in
                     onImportPicked(urls)
                 }
             }
-            .sheet(item: $gameForSettings) { game in
+            .empoSheet(item: $gameForSettings) { game in
                 if let container = game.container {
                     GameSettingsView(game: game, container: container)
                 }
             }
-            .sheet(item: $gameForInfo) { game in
+            .empoSheet(item: $gameForInfo) { game in
                 if let container = game.container {
                     GameInfoView(game: game, container: container)
                 }
             }
-            .sheet(isPresented: $showSortSheet) {
+            .empoSheet(isPresented: $showSortSheet) {
                 LibrarySortSheet(isPresented: $showSortSheet)
             }
-            .sheet(item: $importRootPrompt) { prompt in
+            .empoSheet(item: $importRootPrompt) { prompt in
                 ImportRootPickerSheet(
                     prompt: prompt,
                     onCancel: onCancelImportChoice,
@@ -1513,7 +1513,7 @@ private struct LibraryAlertPresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
+            .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
             .alert(item: $importPipelineAlert) { alert in
                 Alert(
                     title: Text(alert.title),

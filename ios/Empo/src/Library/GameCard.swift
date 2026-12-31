@@ -361,7 +361,7 @@ struct GameStatusIndicator: View {
                     .fill(Color.white)
                     .frame(width: stopSize, height: stopSize)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
             .accessibilityLabel("Stop import")
         case .ready:
             Image(systemName: "play.fill")

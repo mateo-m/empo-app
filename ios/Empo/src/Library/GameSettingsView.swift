@@ -125,7 +125,7 @@ struct GameSettingsView: View {
                     model.save()
                     showBackupSheet = true
                 }
-                .sheet(isPresented: $showBackupSheet, onDismiss: model.reload) {
+                .empoSheet(isPresented: $showBackupSheet, onDismiss: model.reload) {
                     BackupSheet(model: backupModel)
                 }
             } footer: {

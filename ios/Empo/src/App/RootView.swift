@@ -198,7 +198,7 @@ struct RootView: View {
                 Text(appState.shownError?.message ?? "")
             }
         }
-        .sheet(item: $sharedReport) { report in
+        .empoSheet(item: $sharedReport) { report in
             ReportShareSheet(report: report)
         }
         .alert(

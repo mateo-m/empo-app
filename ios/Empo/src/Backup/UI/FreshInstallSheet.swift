@@ -209,7 +209,7 @@ struct FreshInstallSheet: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.empoPlain)
                     }
                 } label: {
                     Toggle(isOn: selection(of: row)) {

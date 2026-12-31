@@ -118,7 +118,7 @@ struct BindingsView: View {
                 isPresented: $showResetConfirm, scope: scope, gameTitle: gameTitle, refusal: $saveRefusal
             )
             .bindingsSaveRefusalAlert($saveRefusal)
-            .sheet(item: $step) {
+            .empoSheet(item: $step) {
                 saveRefusal = pickerRefusal
                 pickerRefusal = nil
             } content: { step in
@@ -216,7 +216,7 @@ struct BindingsView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .listRowBackground(highlight.background(for: row.id))
         .contextMenu {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)

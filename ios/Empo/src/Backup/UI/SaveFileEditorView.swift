@@ -134,7 +134,7 @@ struct GameFilePicker: View {
                     } label: {
                         row(entry, isDirectory: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.empoPlain)
                 }
             }
         }

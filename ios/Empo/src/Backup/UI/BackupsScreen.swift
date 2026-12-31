@@ -59,7 +59,7 @@ struct BackupsScreen: View {
         .refreshable { await model.refresh() }
         .signInFailureAlert($signInFailure)
         .onChange(of: EmpoPlus.shared.hasPlus) { Task { await model.refresh() } }
-        .sheet(item: $sheets.presented, onDismiss: sheetClosed, content: content)
+        .empoSheet(item: $sheets.presented, onDismiss: sheetClosed, content: content)
     }
 
     @ViewBuilder private func content(_ sheet: BackupsSheet) -> some View {

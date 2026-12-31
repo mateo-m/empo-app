@@ -33,7 +33,7 @@ struct BackupProgressPill: View {
             .glass(.regular, in: .capsule)
             .animation(Motion.standard, value: monitor.line)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .accessibilityLabel(monitor.line)
     }
 

@@ -337,7 +337,7 @@ struct PlayerView: View {
                 startSnapshotFade()
             }
         }
-        .sheet(isPresented: $showMoreSheet, onDismiss: runSheetAction) {
+        .empoSheet(isPresented: $showMoreSheet, onDismiss: runSheetAction) {
             PlayerMoreSheet(
                 gameTitle: appState.selectedGame?.title,
                 showDebugOverlay: $showDebugOverlay,
@@ -356,12 +356,12 @@ struct PlayerView: View {
             )
         }
         .layoutSaveFailureAlert(isPresented: $showLayoutSaveFailure)
-        .sheet(isPresented: $showLayoutProfilePicker) {
+        .empoSheet(isPresented: $showLayoutProfilePicker) {
             if let container = layout.currentContainer {
                 LayoutProfilePickerSheet(container: container)
             }
         }
-        .sheet(isPresented: $showControllerRemap) {
+        .empoSheet(isPresented: $showControllerRemap) {
             BindingsView(
                 container: layout.currentContainer,
                 gameTitle: appState.selectedGame?.title,

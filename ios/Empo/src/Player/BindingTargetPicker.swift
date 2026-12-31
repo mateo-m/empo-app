@@ -66,7 +66,7 @@ struct BindingTargetPicker: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .opacity(choice.enabled ? 1 : 0.4)
         .disabled(!choice.enabled)
     }

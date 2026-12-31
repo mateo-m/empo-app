@@ -46,7 +46,7 @@ struct HintBanner: View {
         .padding(.vertical, Spacing.lg)
         .background(Color.brand.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: Radius.md))
-        .sheet(isPresented: $showDetail) {
+        .empoSheet(isPresented: $showDetail) {
             if let description = hint.description {
                 HintDetailSheet(
                     icon: hint.icon,
