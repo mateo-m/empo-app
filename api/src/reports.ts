@@ -2,7 +2,7 @@ interface Env {
   RUSTRAK_URL: string;
 }
 
-// The ID of the app's project on the Rustrak server.
+// 2 is the app's project on the Rustrak server.
 const path = "/api/2/envelope/";
 
 // The other headers hold the IP address and the location of the device.

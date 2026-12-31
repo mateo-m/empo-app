@@ -46,6 +46,8 @@ function report(path = "/api/2/envelope/", init: RequestInit = {}) {
 test("a report goes to Rustrak unchanged, without the address of the device", async () => {
   expect((await report()).status).toBe(200);
   expect(sent).toHaveLength(1);
+  // A followed redirect would end at a sign-in page with a 200, and the SDK would delete the report.
+  expect(sent[0]!.redirect).toBe("manual");
   expect(sent[0]!.url).toBe("https://rustrak.example.com/api/2/envelope/");
   expect(new Uint8Array(await sent[0]!.arrayBuffer())).toEqual(new Uint8Array([31, 139, 0, 255]));
   expect(Object.fromEntries(sent[0]!.headers)).toEqual({
@@ -81,7 +83,7 @@ test("an answer keeps the rate limit, and nothing that names the Rustrak server"
 
 test("a redirect or a failed call is a 502 that does not name the Rustrak server", async () => {
   const failures = [
-    () => new Response(null, { status: 302, headers: { location: "https://rustrak.example.com/sign-in" } }),
+    ...[302, 308].map((status) => () => new Response(null, { status, headers: { location: "https://rustrak.example.com/sign-in" } })),
     () => {
       throw new Error("rustrak.example.com did not answer");
     },
