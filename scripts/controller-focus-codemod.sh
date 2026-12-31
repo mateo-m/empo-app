@@ -35,7 +35,7 @@ printf '%s\n' "$FILES" | xargs perl -0pi -e '
     s/\.sheet\((\s*)(isPresented|item)(\s*):/.empoSheet($1$2$3:/g,
     s/\.fullScreenCover\((\s*)isPresented(\s*):/.empoFullScreenCover($1isPresented$2:/g,
     s/\.buttonStyle\(\s*\.plain\s*\)/.buttonStyle(.empoPlain)/g,
-    s/\bNavigationLink(?=\s*\{|\(\s*")/EmpoNavigationLink/g,
+    s/\bNavigationLink(?=\s*\{|\(\s*"(?:[^"\\]|\\.)*"\s*\)\s*\{)/EmpoNavigationLink/g,
     s/\bSlider(?=\(\s*value\s*:)/EmpoSlider/g,
-    s/\bDisclosureGroup(?=\(\s*["\w]+\s*\)\s*\{)/EmpoDisclosureGroup/g
+    s/\bDisclosureGroup(?=\(\s*(?:\w+|"(?:[^"\\]|\\.)*")\s*\)\s*\{)/EmpoDisclosureGroup/g
 '

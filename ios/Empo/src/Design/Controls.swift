@@ -115,7 +115,7 @@ struct EmpoSlider: View {
     let onEditingChanged: (Bool) -> Void
 
     init(
-        value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil,
+        value: Binding<Double>, in range: ClosedRange<Double> = 0...1, step: Double? = nil,
         onEditingChanged: @escaping (Bool) -> Void = { _ in }
     ) {
         _value = value
