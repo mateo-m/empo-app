@@ -18,6 +18,8 @@ final class ControllerFocusTests: XCTestCase {
     private var root: ControllerFocusScopeID!
     private var roots: [ControllerFocusScopeRoot] = []
     private var activated: [String] = []
+    /// A bar button does not retain its target.
+    private var barPresses: [BarPress] = []
 
     override func setUp() async throws {
         focus = ControllerFocus()
@@ -27,6 +29,7 @@ final class ControllerFocusTests: XCTestCase {
         root = ControllerFocusScopeID()
         roots = []
         activated = []
+        barPresses = []
         open(root)
     }
 
@@ -92,6 +95,18 @@ final class ControllerFocusTests: XCTestCase {
         )
 
         XCTAssertNil(ControllerFocus.nextTarget(from: gear, direction: .down, candidates: [importButton]))
+    }
+
+    func testRightEntersAButtonInsideARowAndLeftGoesBackToTheRow() {
+        let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 60))
+        let button = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 10, width: 40, height: 40))
+
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: row.frame, direction: .right, candidates: [button]), button.id)
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: button.frame, direction: .left, candidates: [row]), row.id)
+        XCTAssertNil(ControllerFocus.nestedTarget(from: row.frame, direction: .left, candidates: [button]))
+        XCTAssertNil(ControllerFocus.nestedTarget(from: row.frame, direction: .down, candidates: [button]))
     }
 
     // MARK: - Focus and scopes
@@ -198,6 +213,42 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(activated, ["card settings"])
     }
 
+    func testLeftAndRightChangeAValueInPlaceOfMoving() {
+        let slider = addTarget("slider", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        slider.adjust = { [unowned self] in activated.append("\($0)") }
+        addTarget("beside", CGRect(x: 200, y: 0, width: 100, height: 50), in: root)
+        focus.handle(.activate)
+
+        focus.handle(.move(.right))
+        focus.handle(.move(.left))
+
+        XCTAssertEqual(activated, ["1", "-1"])
+        XCTAssertEqual(focus.focusedID, slider.id)
+    }
+
+    func testAPageStartsOnItsSelectedOption() {
+        addTarget("close", CGRect(x: 0, y: 0, width: 50, height: 50), in: root).priority = .last
+        addTarget("option", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        let selected = addTarget("selected", CGRect(x: 0, y: 200, width: 100, height: 50), in: root)
+        selected.priority = .first
+
+        focus.handle(.move(.down))
+
+        XCTAssertEqual(focus.focusedID, selected.id)
+    }
+
+    func testACloseButtonGivesTheFocusToContentThatComesLater() {
+        let close = addTarget("close", CGRect(x: 0, y: 0, width: 50, height: 50), in: root)
+        close.priority = .last
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, close.id)
+
+        let row = addTarget("row", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        focus.tick()
+
+        XCTAssertEqual(focus.focusedID, row.id)
+    }
+
     // MARK: - Pages
 
     func testGoingBackFindsTheRowThatOpenedThePage() {
@@ -226,6 +277,62 @@ final class ControllerFocusTests: XCTestCase {
         window.layoutIfNeeded()
         focus.tick()
         XCTAssertEqual(focus.focusedID, opener.id)
+    }
+
+    func testAPageOnItsWayOutHasNoReachableTargets() {
+        let first = page()
+        let navigation = UINavigationController(rootViewController: first)
+        window.rootViewController = navigation
+        window.isHidden = false
+        let second = page()
+        navigation.pushViewController(second, animated: false)
+        window.layoutIfNeeded()
+        XCTAssertIdentical(ControllerFocusUIKit.frontPage(of: second.view), second)
+
+        navigation.popViewController(animated: true)
+
+        XCTAssertNil(ControllerFocusUIKit.frontPage(of: second.view))
+    }
+
+    func testMovesReachABarButtonAndAPressesIt() {
+        let first = page()
+        first.navigationItem.trailingItemGroups = [barButton("done").creatingFixedGroup()]
+        let scope = openNavigation(first)
+        let row = addTarget(
+            "row", CGRect(x: 0, y: 300, width: 400, height: 50), in: scope, on: first.view)
+        focus.handle(.move(.up))
+        XCTAssertEqual(focus.focusedID, row.id)
+
+        focus.handle(.move(.up))
+        focus.handle(.activate)
+
+        XCTAssertEqual(activated, ["done"])
+    }
+
+    func testBPressesThePagesOwnBackButton() {
+        var dismissals = 0
+        let first = page()
+        first.navigationItem.leftBarButtonItem = barButton("save and leave")
+        openNavigation(first) { dismissals += 1 }
+
+        focus.handle(.back)
+
+        XCTAssertEqual(activated, ["save and leave"])
+        XCTAssertEqual(dismissals, 0)
+    }
+
+    func testAPressOnAListRowSelectsIt() throws {
+        let list = RowList(frame: window.bounds)
+        window.isHidden = false
+        content.addSubview(list)
+        list.layoutIfNeeded()
+        let cell = try XCTUnwrap(list.cellForItem(at: IndexPath(item: 1, section: 0)))
+        let label = UIView()
+        cell.contentView.addSubview(label)
+
+        ControllerFocusUIKit.selectRow(around: label)
+
+        XCTAssertEqual(list.selected, [1])
     }
 
     func testAScreenOverTheTopScopeKeepsPressesFromIt() {
@@ -287,6 +394,20 @@ final class ControllerFocusTests: XCTestCase {
         focus.tick()
 
         XCTAssertEqual(focus.focusedID, top.id)
+    }
+
+    func testAPageThatGrowsWhileItScrollsStillShowsTheWholeTarget() {
+        let scrollView = scrollView(height: 600, content: 650)
+        addTarget("last row", CGRect(x: 0, y: 640, width: 100, height: 50), in: root, on: scrollView)
+        focus.handle(.move(.down))
+        scrollView.contentSize.height = 760
+
+        let revealed = expectation(
+            for: NSPredicate { [unowned self] _, _ in
+                focus.tick()
+                return scrollView.contentOffset.y >= 90
+            }, evaluatedWith: nil)
+        wait(for: [revealed], timeout: 5)
     }
 
     // MARK: - Input
@@ -351,6 +472,28 @@ final class ControllerFocusTests: XCTestCase {
         focus.openScope(scope, root: root, dismiss: dismiss)
     }
 
+    /// Puts a navigation stack in the window, in a scope of its own.
+    @discardableResult
+    private func openNavigation(
+        _ first: UIViewController, dismiss: (() -> Void)? = nil
+    ) -> ControllerFocusScopeID {
+        let navigation = UINavigationController(rootViewController: first)
+        window.rootViewController = navigation
+        window.isHidden = false
+        window.layoutIfNeeded()
+        focus.window = window
+        let scope = ControllerFocusScopeID()
+        open(scope, view: first.view, dismiss: dismiss)
+        return scope
+    }
+
+    /// An item with a target and an action, the kind SwiftUI makes.
+    private func barButton(_ name: String) -> UIBarButtonItem {
+        let press = BarPress { [unowned self] in activated.append(name) }
+        barPresses.append(press)
+        return UIBarButtonItem(title: name, style: .plain, target: press, action: #selector(BarPress.run))
+    }
+
     private func page() -> UIViewController {
         let controller = UIViewController()
         controller.view.frame = window.bounds
@@ -386,5 +529,50 @@ final class ControllerFocusTests: XCTestCase {
                 CGRect(x: CGFloat(column) * 112, y: CGFloat(row) * 112, width: 100, height: 100)
             }
         }
+    }
+}
+
+private final class BarPress: NSObject {
+    private let action: () -> Void
+
+    init(action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    @objc func run() {
+        action()
+    }
+}
+
+/// Three rows that record which one was selected.
+private final class RowList: UICollectionView, UICollectionViewDataSource, UICollectionViewDelegate {
+    private(set) var selected: [Int] = []
+
+    init(frame: CGRect) {
+        super.init(
+            frame: frame,
+            collectionViewLayout: UICollectionViewCompositionalLayout.list(using: .init(appearance: .plain)))
+        register(UICollectionViewCell.self, forCellWithReuseIdentifier: "row")
+        dataSource = self
+        delegate = self
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("not in a storyboard")
+    }
+
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        3
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath
+    ) -> UICollectionViewCell {
+        collectionView.dequeueReusableCell(withReuseIdentifier: "row", for: indexPath)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        selected.append(indexPath.item)
     }
 }

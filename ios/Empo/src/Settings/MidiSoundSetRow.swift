@@ -95,6 +95,36 @@ struct MidiSoundSetPicker: View {
         }
     }
 
+    #if os(iOS)
+    @ViewBuilder private var controllerItems: some View {
+        if let defaultSet {
+            controllerItem(.appSetting, "Default", subtitle: Text(defaultSet.name))
+        }
+        controllerItem(.builtIn, "Built-in", subtitle: MidiSoundSet.builtInName.map { Text($0) })
+        if let imported {
+            controllerItem(
+                .imported, "\(imported.deletingPathExtension().lastPathComponent)",
+                subtitle: Source.imported.name)
+        }
+        Button("Import Sound Set…") { selection.wrappedValue = .importNew }
+    }
+
+    private func controllerItem(
+        _ option: Choice, _ title: LocalizedStringKey, subtitle: Text?
+    ) -> some View {
+        ControllerMenuOption(isSelected: choice == option) {
+            selection.wrappedValue = .choice(option)
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(title)
+                subtitle?
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+    #endif
+
     private var currentTitle: LocalizedStringKey {
         switch choice {
         case .appSetting: "Default"
@@ -190,6 +220,7 @@ struct MidiSoundSetPicker: View {
                     Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                 }
             }
+            .controllerFocusMenu(String(localized: "MIDI sound set")) { controllerItems }
             #else
             LabeledContent("MIDI sound set") {
                 Menu {

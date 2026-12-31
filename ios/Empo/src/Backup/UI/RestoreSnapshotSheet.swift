@@ -84,13 +84,13 @@ struct RestoreSnapshotSheet: View {
                     localized:
                         "\(BackupText.date(row.createdAt)) at \(BackupText.time(row.createdAt)), \(BackupText.bytes(row.bytesToDownload))"
                 ))
-            Picker("What to restore", selection: $scope) {
-                Text("Saves and settings").tag(RestoreScope.savesAndSettings)
-                    .accessibilityLabel("Restore the saves and settings")
-                Text("The whole game").tag(RestoreScope.wholeGame)
-                    .accessibilityLabel("Restore the whole game")
+            EmpoSegmentedPicker(
+                "What to restore", selection: $scope, options: [.savesAndSettings, .wholeGame]
+            ) {
+                $0 == .wholeGame
+                    ? Text("The whole game").accessibilityLabel("Restore the whole game")
+                    : Text("Saves and settings").accessibilityLabel("Restore the saves and settings")
             }
-            .pickerStyle(.segmented)
             .disabled(isRestoring)
             if let line = availability.line, !isRestoring {
                 SheetFootnote(line)

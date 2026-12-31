@@ -19,7 +19,7 @@ struct GameCoresView: View {
                 }
 
                 ForEach(tools, id: \.key) { tool, cores in
-                    DisclosureGroup(tool) {
+                    EmpoDisclosureGroup(tool) {
                         ForEach(cores, id: \.framework) { core in
                             VStack(alignment: .leading, spacing: Spacing.xs) {
                                 Text(core.displayName)

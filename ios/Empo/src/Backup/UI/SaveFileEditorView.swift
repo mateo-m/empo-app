@@ -41,7 +41,7 @@ struct SaveFileEditorView: View {
 
             if canEdit {
                 Section {
-                    NavigationLink("Add a file or folder") {
+                    EmpoNavigationLink("Add a file or folder") {
                         GameFilePicker(container: container) { path, size in
                             var next = shown
                             next.add(path: path, sizeBytes: size)
@@ -55,7 +55,27 @@ struct SaveFileEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func row(_ entry: SaveFileEntry) -> some View {
+    @ViewBuilder private func row(_ entry: SaveFileEntry) -> some View {
+        // Only a mark comes out, per 3.6. A classifier match and
+        // a watched write stay.
+        if canEdit && entry.isRemovable {
+            description(of: entry)
+                .swipeActions { removeButton(entry) }
+                .controllerFocusMenu(entry.path) { removeButton(entry) }
+        } else {
+            description(of: entry)
+        }
+    }
+
+    private func removeButton(_ entry: SaveFileEntry) -> some View {
+        Button("Remove", role: .destructive) {
+            var next = shown
+            next.remove(path: entry.path)
+            apply(next)
+        }
+    }
+
+    private func description(of entry: SaveFileEntry) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(entry.path)
                 .lineLimit(2)
@@ -65,17 +85,6 @@ struct SaveFileEditorView: View {
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
-        }
-        .swipeActions {
-            // Only a mark comes out, per 3.6. A classifier match and
-            // a watched write stay.
-            if canEdit && entry.isRemovable {
-                Button("Remove", role: .destructive) {
-                    var next = shown
-                    next.remove(path: entry.path)
-                    apply(next)
-                }
-            }
         }
     }
 
@@ -120,12 +129,15 @@ struct GameFilePicker: View {
         List {
             ForEach(entries, id: \.path) { entry in
                 if Self.isDirectory(entry) {
-                    NavigationLink {
+                    EmpoNavigationLink {
                         GameFilePicker(container: container, directory: entry, mark: mark)
                     } label: {
                         row(entry, isDirectory: true)
                     }
                     .swipeActions {
+                        Button("Add") { add(entry) }
+                    }
+                    .controllerFocusMoreMenu(entry.lastPathComponent) {
                         Button("Add") { add(entry) }
                     }
                 } else {

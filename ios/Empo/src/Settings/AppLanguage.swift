@@ -68,14 +68,13 @@ struct LanguagePicker: View {
         SettingsPicker(
             title: "Language",
             selection: $selection,
+            options: Array(AppLanguage.allCases),
             description: selection == AppLanguage.atLaunch
                 ? Text("System uses your device's language when Empo has it, and English when it doesn't.")
                 : Text("Close Empo from the app switcher, then reopen it to use the new language.")
                     .foregroundStyle(Color.brand)
         ) {
-            ForEach(AppLanguage.allCases) { language in
-                language.label.tag(language)
-            }
+            $0.label
         }
         .onChange(of: selection) {
             selection.apply()

@@ -2,12 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
-# Moves iOS app code to the sheets and the button style that a controller
-# can reach, the forms that SwiftLint asks for:
+# Moves iOS app code to the sheets, the button style and the controls that
+# a controller can reach, the forms that SwiftLint asks for:
 #
 #   .sheet(isPresented: / item:        ->  .empoSheet(
 #   .fullScreenCover(isPresented:      ->  .empoFullScreenCover(
 #   .buttonStyle(.plain)               ->  .buttonStyle(.empoPlain)
+#   NavigationLink { / ("title") {     ->  EmpoNavigationLink
+#   Slider(value:                      ->  EmpoSlider(value:
+#   DisclosureGroup(title) {           ->  EmpoDisclosureGroup(title) {
+#
+# A picker, a context menu and a tap gesture need a change by hand,
+# because their Empo versions take the options, a title or an action.
 #
 # The Design folder holds the wrappers, so the script skips it, also when
 # you name one of its files. A second run changes nothing.
@@ -28,5 +34,8 @@ FILES=$(git ls-files -- "$@" | grep -v '^ios/Empo/src/Design/' || true)
 printf '%s\n' "$FILES" | xargs perl -0pi -e '
     s/\.sheet\((\s*)(isPresented|item)(\s*):/.empoSheet($1$2$3:/g,
     s/\.fullScreenCover\((\s*)isPresented(\s*):/.empoFullScreenCover($1isPresented$2:/g,
-    s/\.buttonStyle\(\s*\.plain\s*\)/.buttonStyle(.empoPlain)/g
+    s/\.buttonStyle\(\s*\.plain\s*\)/.buttonStyle(.empoPlain)/g,
+    s/\bNavigationLink(?=\s*\{|\(\s*")/EmpoNavigationLink/g,
+    s/\bSlider(?=\(\s*value\s*:)/EmpoSlider/g,
+    s/\bDisclosureGroup(?=\(\s*["\w]+\s*\)\s*\{)/EmpoDisclosureGroup/g
 '

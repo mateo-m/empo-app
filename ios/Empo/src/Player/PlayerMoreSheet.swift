@@ -78,6 +78,7 @@ struct PlayerMoreSheet: View {
                         }
                     }
                 }
+                .controllerFocusRingInside()
                 // A card fill on the material of the sheet shows as a
                 // flat white panel.
                 .clipShape(.rect(cornerRadius: Radius.md))
@@ -95,6 +96,7 @@ struct PlayerMoreSheet: View {
                         }
                     }
                 }
+                .controllerFocusRingInside()
                 .clipShape(.rect(cornerRadius: Radius.md))
                 .alert(quitQuestion, isPresented: $confirmQuit) {
                     Button("Cancel", role: .cancel) {}

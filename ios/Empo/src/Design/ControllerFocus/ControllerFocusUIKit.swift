@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
+import SwiftUI
 import UIKit
 
-/// A scroll that a move started because no target lay in its direction.
-struct ControllerFocusStepScroll {
+/// An animated scroll of the engine, and where it ends.
+struct ControllerFocusScroll {
     weak var scrollView: UIScrollView?
     let offset: CGPoint
 
@@ -12,6 +13,35 @@ struct ControllerFocusStepScroll {
         guard let scrollView else { return true }
         return abs(scrollView.contentOffset.x - offset.x) < 0.5
             && abs(scrollView.contentOffset.y - offset.y) < 0.5
+    }
+}
+
+struct ControllerFocusBarButtons {
+    let bar: UINavigationBar
+    /// The page's own Back or Cancel button.
+    let leading: UIBarButtonItem?
+    let all: [UIBarButtonItem]
+}
+
+/// The focus ring of a bar button that UIKit draws.
+final class ControllerFocusBarRing: UIView {
+    /// Goes around the target when it is a bar button, else hides.
+    func update(around target: ControllerFocusTarget?) {
+        guard let target, target.barButton != nil, let frame = target.frame,
+            let container = target.anchor?.superview
+        else {
+            alpha = 0
+            return
+        }
+        if superview !== container { container.addSubview(self) }
+        // The glass of a bar button reaches as far as the usual ring.
+        let outset = ControllerFocusRing.outset + ControllerFocusRing.lineWidth
+        self.frame = container.convert(frame, from: nil).insetBy(dx: -outset, dy: -outset)
+        layer.cornerRadius = bounds.height / 2
+        layer.borderWidth = ControllerFocusRing.lineWidth
+        layer.borderColor = UIColor(.brand).cgColor
+        isUserInteractionEnabled = false
+        alpha = 1
     }
 }
 
@@ -28,8 +58,10 @@ enum ControllerFocusUIKit {
     /// that were at the edge stay in view.
     private static let stepFraction: CGFloat = 0.6
 
-    static func reveal(_ target: ControllerFocusTarget) {
-        guard let anchor = target.anchor, anchor.window != nil else { return }
+    /// Returns the scrolls it started.
+    static func reveal(_ target: ControllerFocusTarget) -> [ControllerFocusScroll] {
+        guard let anchor = target.anchor, anchor.window != nil else { return [] }
+        var scrolls: [ControllerFocusScroll] = []
         // An inner scroll moves the target in every outer scroll view.
         var shift = CGPoint.zero
         for scrollView in scrollViews(around: anchor) {
@@ -41,7 +73,23 @@ enum ControllerFocusUIKit {
             shift.x += offset.x - scrollView.contentOffset.x
             shift.y += offset.y - scrollView.contentOffset.y
             scrollView.setContentOffset(offset, animated: true)
+            scrolls.append(ControllerFocusScroll(scrollView: scrollView, offset: offset))
         }
+        return scrolls
+    }
+
+    /// Presses the list row around the view. SwiftUI opens a row's
+    /// navigation link from the list's selection callback and gives the
+    /// link no action that a style or a gesture could run.
+    static func selectRow(around view: UIView) {
+        let ancestors = sequence(first: view, next: \.superview)
+        guard let cell = ancestors.lazy.compactMap({ $0 as? UICollectionViewCell }).first,
+            let list = ancestors.lazy.compactMap({ $0 as? UICollectionView }).first,
+            let row = list.indexPath(for: cell),
+            list.delegate?.collectionView?(list, shouldSelectItemAt: row) != false
+        else { return }
+        list.selectItem(at: row, animated: false, scrollPosition: [])
+        list.delegate?.collectionView?(list, didSelectItemAt: row)
     }
 
     /// The nearest scroll view around the target that can still move in
@@ -71,10 +119,10 @@ enum ControllerFocusUIKit {
 
     static func step(
         _ scrollView: UIScrollView, _ direction: ControllerFocusDirection
-    ) -> ControllerFocusStepScroll {
+    ) -> ControllerFocusScroll {
         let offset = stepOffset(scrollView, direction)
         scrollView.setContentOffset(offset, animated: true)
-        return ControllerFocusStepScroll(scrollView: scrollView, offset: offset)
+        return ControllerFocusScroll(scrollView: scrollView, offset: offset)
     }
 
     private static func canMove(_ scrollView: UIScrollView, _ direction: ControllerFocusDirection) -> Bool {
@@ -135,15 +183,50 @@ enum ControllerFocusUIKit {
     /// The page of the navigation stack that holds the view, or the
     /// view's window outside a stack. Nil while another page is on top.
     static func frontPage(of view: UIView) -> AnyObject? {
+        var page: UIViewController?
         for responder in sequence(first: view as UIResponder, next: \.next) {
+            guard let controller = responder as? UIViewController else { continue }
+            guard let navigation = controller as? UINavigationController else {
+                page = controller
+                continue
+            }
             // The bar's buttons belong to the page in front.
-            if let navigation = responder as? UINavigationController { return navigation.topViewController }
-            guard let page = responder as? UIViewController, let navigation = page.navigationController,
-                page.parent === navigation
-            else { continue }
-            return navigation.topViewController === page ? page : nil
+            guard let page, !view.isDescendant(of: navigation.navigationBar) else {
+                return navigation.topViewController
+            }
+            // A page on its way out still has the stack as its next
+            // responder, but the stack no longer holds it.
+            return page === navigation.topViewController ? page : nil
         }
         return view.window
+    }
+
+    /// The buttons of the front page's bar that UIKit draws. SwiftUI turns
+    /// a plain toolbar button into an item with no view, so the anchor in
+    /// it never reaches a window. An item with a view has that anchor.
+    static func barButtons(in window: UIWindow?) -> ControllerFocusBarButtons? {
+        guard let navigation = topPresented(in: window).flatMap(navigationController(around:)),
+            !navigation.isNavigationBarHidden, let page = navigation.topViewController?.navigationItem
+        else { return nil }
+        let leading = pressable(page.leadingItemGroups, or: page.leftBarButtonItems)
+        let trailing = pressable(page.trailingItemGroups, or: page.rightBarButtonItems)
+        return ControllerFocusBarButtons(
+            bar: navigation.navigationBar, leading: leading.first,
+            all: leading + pressable(page.centerItemGroups) + trailing)
+    }
+
+    /// The groups replace the items on the same side of the bar, and do not
+    /// list them.
+    private static func pressable(
+        _ groups: [UIBarButtonItemGroup], or items: [UIBarButtonItem]? = nil
+    ) -> [UIBarButtonItem] {
+        (groups.isEmpty ? items ?? [] : groups.flatMap(\.barButtonItems))
+            .filter { $0.customView == nil && $0.action != nil && $0.isEnabled && !$0.isHidden }
+    }
+
+    static func press(_ button: UIBarButtonItem) {
+        guard let action = button.action else { return }
+        UIApplication.shared.sendAction(action, to: button.target, from: button, for: nil)
     }
 
     /// False while the top sheet turned off its swipe down.

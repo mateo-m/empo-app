@@ -109,3 +109,13 @@ custom_rules:
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use .empoPlain, .empoBordered or a design-system style so a controller can press the button."
     severity: error
+  # A controller can't use these system controls. The Empo versions look
+  # the same and add a way in for the controller.
+  controller_focus_control:
+    included: ".*/ios/Empo/src/.*"
+    excluded: ".*/src/Design/.*"
+    name: "System control without controller focus"
+    regex: '\b(NavigationLink|Picker|Slider|DisclosureGroup)\s*[({]|\.(contextMenu|onTapGesture)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use the Empo version from Design/Controls.swift, or a Button for a tap, so a controller can use the control."
+    severity: error

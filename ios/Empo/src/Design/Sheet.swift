@@ -252,10 +252,11 @@ struct StandardSheet<Content: View, Footer: View>: View {
             Image(systemName: action.symbol == .close ? "xmark.circle.fill" : "chevron.left.circle.fill")
                 .font(.title2)
                 .foregroundStyle(.secondary)
-                .frame(width: 44, height: 44, alignment: .top)
-                .contentShape(Rectangle())
+                .contentShape(Rectangle().inset(by: -11))
         }
         .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
+        .controllerFocusPriority(.last)
+        .frame(width: 44, height: 44, alignment: .top)
         .accessibilityLabel(Text(action.label))
     }
 }
@@ -430,6 +431,7 @@ struct SheetCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
+        .controllerFocusRingInside()
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(.rect(cornerRadius: Radius.md))
     }

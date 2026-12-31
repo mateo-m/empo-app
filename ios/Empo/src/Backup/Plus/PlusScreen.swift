@@ -183,20 +183,33 @@ struct PlusScreen: View {
     // App Review asks for the renewal terms and both links next to the
     // purchase button.
     private var subscriptionTerms: some View {
-        Text(
-            AttributedString(localized: "Renews every month until you cancel.") + " "
-                + link("Terms", to: EmpoLink.terms) + " · " + link("Privacy", to: EmpoLink.privacy)
-        )
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.xs) {
+                renewalTerms
+                termsLinks
+            }
+            VStack(spacing: Spacing.xs) {
+                renewalTerms
+                termsLinks
+            }
+        }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .tint(.brand)
         .multilineTextAlignment(.center)
     }
 
-    private func link(_ title: String.LocalizationValue, to url: URL) -> AttributedString {
-        var text = AttributedString(localized: title)
-        text.link = url
-        return text
+    private var renewalTerms: some View {
+        Text("Renews every month until you cancel.")
+    }
+
+    private var termsLinks: some View {
+        HStack(spacing: Spacing.xs) {
+            Link("Terms", destination: EmpoLink.terms)
+                .foregroundStyle(.brand)
+            Text(verbatim: "·")
+            Link("Privacy", destination: EmpoLink.privacy)
+                .foregroundStyle(.brand)
+        }
     }
 
     private func primary(_ title: String, action: @escaping () -> Void) -> some View {

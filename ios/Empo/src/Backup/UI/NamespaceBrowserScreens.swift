@@ -50,7 +50,7 @@ struct NamespaceGamesScreen: View {
                         .listRowBackground(Color.clear)
                 }
                 ForEach(contents.games) { section in
-                    NavigationLink {
+                    EmpoNavigationLink {
                         SnapshotListScreen(
                             gameName: section.name,
                             rows: section.rows,
@@ -102,7 +102,7 @@ extension NamespaceGamesScreen {
     fileprivate var preferences: some View {
         if let rows = contents?.preferences, !rows.isEmpty {
             Section {
-                NavigationLink {
+                EmpoNavigationLink {
                     PreferenceSnapshotListScreen(rows: rows) { row in
                         await model.restore(row, scope: .preferences)
                     }

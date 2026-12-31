@@ -41,7 +41,7 @@ struct GameplaySettingsSection: View {
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
-                    Slider(
+                    EmpoSlider(
                         value: Binding(
                             get: { Double(model.effectiveSpeedMultiplier) },
                             set: { model.settings.speedMultiplier = Int($0) }
@@ -228,7 +228,7 @@ struct SettingRow<Content: View>: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .contextMenu {
+        .empoContextMenu(String(localized: "Changed by you"), isEnabled: isChanged) {
             if isChanged {
                 Button("Reset to game value") {
                     withAnimation { reset() }

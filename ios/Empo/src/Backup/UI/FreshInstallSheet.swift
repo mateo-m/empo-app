@@ -190,7 +190,7 @@ struct FreshInstallSheet: View {
     private var games: some View {
         Section {
             ForEach(model.plan.games, id: \.name) { row in
-                DisclosureGroup {
+                EmpoDisclosureGroup {
                     ForEach(row.snapshots, id: \.snapshotId) { snapshot in
                         Button {
                             model.select(snapshotId: snapshot.snapshotId, ofGameNamed: row.name)
@@ -211,7 +211,7 @@ struct FreshInstallSheet: View {
                         }
                         .buttonStyle(.empoPlain)
                     }
-                } label: {
+                } label: { toggleBackups in
                     Toggle(isOn: selection(of: row)) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             Text(row.title)
@@ -225,6 +225,7 @@ struct FreshInstallSheet: View {
                             }
                         }
                     }
+                    .controllerFocusMore(toggleBackups)
                 }
             }
         } header: {
