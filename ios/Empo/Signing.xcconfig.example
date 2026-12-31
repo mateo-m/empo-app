@@ -35,4 +35,4 @@
 // SENTRY_DSN secret of the repo. An xcconfig reads "//" as the start of a
 // comment, so write "/$()/" after "https:".
 //
-// SENTRY_DSN = https:/$()/key@reports.empo.mateo.sh/2
+// SENTRY_DSN = https:/$()/key@reports.empo.mateo.sh/empo-app
