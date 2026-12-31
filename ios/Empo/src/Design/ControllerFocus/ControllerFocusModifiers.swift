@@ -35,6 +35,7 @@ extension EnvironmentValues {
     @Entry fileprivate var controllerFocusExcluded = false
     @Entry fileprivate var controllerFocusIsDefault = false
     @Entry fileprivate var controllerFocusMore: (() -> Void)?
+    @Entry fileprivate var controllerFocusRingColor = Color.brand
 }
 
 extension View {
@@ -64,6 +65,11 @@ extension View {
 
     func controllerFocusExcluded() -> some View {
         environment(\.controllerFocusExcluded, true)
+    }
+
+    /// For controls on a brand surface, where a brand ring does not show.
+    func controllerFocusRingColor(_ color: Color) -> some View {
+        environment(\.controllerFocusRingColor, color)
     }
 }
 
@@ -150,6 +156,7 @@ private struct ControllerFocusAnchor: UIViewRepresentable {
 
 private struct ControllerFocusRingView: View {
     let ring: ControllerFocusRing
+    @Environment(\.controllerFocusRingColor) private var color
 
     var body: some View {
         shape
@@ -161,12 +168,12 @@ private struct ControllerFocusRingView: View {
     @ViewBuilder private var shape: some View {
         switch ring {
         case .capsule:
-            Capsule().strokeBorder(Color.brand, lineWidth: ControllerFocusRing.lineWidth)
+            Capsule().strokeBorder(color, lineWidth: ControllerFocusRing.lineWidth)
         case .circle:
-            Circle().strokeBorder(Color.brand, lineWidth: ControllerFocusRing.lineWidth)
+            Circle().strokeBorder(color, lineWidth: ControllerFocusRing.lineWidth)
         case .rounded(let radius):
             RoundedRectangle(cornerRadius: radius + ControllerFocusRing.outset)
-                .strokeBorder(Color.brand, lineWidth: ControllerFocusRing.lineWidth)
+                .strokeBorder(color, lineWidth: ControllerFocusRing.lineWidth)
         }
     }
 }

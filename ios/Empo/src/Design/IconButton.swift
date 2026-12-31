@@ -102,7 +102,13 @@ private struct IconGlassModifier: ViewModifier {
     }
 }
 
-private struct IconPressStyle: ButtonStyle {
+private struct IconPressStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ControllerFocusButton(configuration: configuration, look: IconPressLook(), ring: .circle)
+    }
+}
+
+private struct IconPressLook: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .glassPress(configuration.isPressed)
