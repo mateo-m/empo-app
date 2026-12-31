@@ -22,7 +22,7 @@ afterEach(() => {
   errorSpy.mockRestore();
 });
 
-function report(path = "/api/2/envelope/", init: RequestInit = {}) {
+function report(path = "/api/empo-app/envelope/", init: RequestInit = {}) {
   return worker.fetch(
     new Request(`https://reports.empo.mateo.sh${path}`, {
       method: "POST",
@@ -59,7 +59,7 @@ test("a report goes to Rustrak unchanged, without the address of the device", as
 });
 
 test("only reports of the app go to Rustrak", async () => {
-  for (const path of ["/", "/api/3/envelope/", "/api/projects", "/api/2/envelope/../../projects", "//other.example.com/api/2/envelope/"]) {
+  for (const path of ["/", "/api/2/envelope/", "/api/empo-api/envelope/", "/api/projects", "/api/empo-app/envelope/../../projects", "//other.example.com/api/empo-app/envelope/"]) {
     expect((await report(path)).status).toBe(404);
   }
   expect((await report(undefined, { method: "GET", body: undefined })).status).toBe(405);

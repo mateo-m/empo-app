@@ -2,8 +2,10 @@ interface Env {
   RUSTRAK_URL: string;
 }
 
-// 2 is the app's project on the Rustrak server.
-const path = "/api/2/envelope/";
+// The app's DSN names its project. Rustrak takes the project's number,
+// and 2 is empo-app there.
+const path = "/api/empo-app/envelope/";
+const rustrakPath = "/api/2/envelope/";
 
 // The other headers hold the IP address and the location of the device.
 const requestHeaders = ["content-type", "content-encoding", "user-agent", "x-sentry-auth"];
@@ -16,7 +18,7 @@ export default {
     if (new URL(request.url).pathname !== path) return new Response(null, { status: 404 });
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
     try {
-      const answer = await fetch(new URL(path, env.RUSTRAK_URL), {
+      const answer = await fetch(new URL(rustrakPath, env.RUSTRAK_URL), {
         method: "POST",
         headers: pick(request.headers, requestHeaders),
         body: request.body,
