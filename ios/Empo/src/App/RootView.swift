@@ -165,12 +165,12 @@ struct RootView: View {
                 dismissSplash()
             }
         }
-        .empoDialog(isPresented: showError) { errorDialog }
+        .empoDialog(item: shownError, replacesSheet: appState.phase != nil, content: errorDialog)
         .empoSheet(item: $sharedReport) { report in
             ReportShareSheet(report: report)
         }
-        .empoDialog(isPresented: showInfo) {
-            EmpoDialog(infoTitle, emblem: "text.bubble", message: Text(appState.infoMessage ?? "")) {
+        .empoDialog(item: infoMessage, replacesSheet: appState.phase != nil) { message in
+            EmpoDialog(infoTitle, emblem: "text.bubble", message: Text(message.text)) {
                 Button("Continue") {}
             }
         }
@@ -224,12 +224,13 @@ struct RootView: View {
         .controllerFocusScope()
     }
 
-    private var errorDialog: EmpoDialog<some View> {
-        EmpoDialog(errorTitle, emblem: "exclamationmark.triangle", message: errorMessage) {
+    private func errorDialog(_ error: ShownError) -> EmpoDialog<some View> {
+        EmpoDialog(
+            errorTitle(error), emblem: "exclamationmark.triangle", message: errorMessage(error)
+        ) {
             // A game that did not start has no log yet, and the last log
             // is the log of the game before it.
-            if appState.shownError?.gameDidNotStart != true, let report = GameReport.last, report.isShareable
-            {
+            if !error.gameDidNotStart, let report = GameReport.last, report.isShareable {
                 Button("Share report") { sharedReport = report }
                     .secondDialogAnswer()
             }
@@ -237,13 +238,13 @@ struct RootView: View {
         }
     }
 
-    private var errorTitle: LocalizedStringResource {
-        if appState.shownError?.gameDidNotStart == true { return "Can't start the game" }
+    private func errorTitle(_ error: ShownError) -> LocalizedStringResource {
+        if error.gameDidNotStart { return "Can't start the game" }
         guard appState.engineHung || appState.phase != nil else { return "Last session ended early" }
         return EngineSessionCoordinator.shared.canEndGame ? "The game stopped" : "Restart Empo"
     }
 
-    private var errorMessage: Text {
+    private func errorMessage(_ error: ShownError) -> Text {
         if appState.engineHung {
             return Text(
                 EngineSessionCoordinator.shared.canEndGame
@@ -251,20 +252,17 @@ struct RootView: View {
                     : "The game stopped responding. Close Empo from the app switcher, then reopen it."
             )
         }
-        guard appState.phase != nil else { return Text(appState.shownError?.message ?? "") }
+        guard appState.phase != nil else { return Text(error.message) }
         if EngineSessionCoordinator.shared.canEndGame {
-            return Text(
-                appState.shownError?.message
-                    ?? String(localized: "Something went wrong while it was running."))
+            return Text(error.message)
         }
-        let reason = appState.shownError?.message ?? String(localized: "The game stopped.")
-        return Text("\(reason)\n\nClose Empo from the app switcher, then reopen it.")
+        return Text("\(error.message)\n\nClose Empo from the app switcher, then reopen it.")
     }
 
-    private var showError: Binding<Bool> {
+    private var shownError: Binding<ShownError?> {
         Binding(
-            get: { appState.shownError != nil },
-            set: { if !$0 { closeError() } }
+            get: { appState.shownError },
+            set: { if $0 == nil { closeError() } }
         )
     }
 
@@ -277,10 +275,10 @@ struct RootView: View {
         if hung { appState.endStuckGame() }
     }
 
-    private var showInfo: Binding<Bool> {
+    private var infoMessage: Binding<GameMessage?> {
         Binding(
-            get: { appState.infoMessage != nil },
-            set: { if !$0 { closeInfo() } }
+            get: { appState.infoMessage },
+            set: { if $0 == nil { closeInfo() } }
         )
     }
 
@@ -291,7 +289,7 @@ struct RootView: View {
             ?? PauseManager.shared.pausedGame?.title
             ?? String(
                 localized: "Game message",
-                comment: "Title of an alert that shows a message from the running game.")
+                comment: "Title of a dialog that shows a message from the running game.")
     }
 
     /// Unblocks the core that waits for the info dialog to close.

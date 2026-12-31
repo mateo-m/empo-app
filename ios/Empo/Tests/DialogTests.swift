@@ -76,7 +76,7 @@ final class DialogTests: ControllerFocusTestCase {
     func testADialogTakesThePlaceOfAnOpenSheet() async throws {
         let model = Model()
         model.isSheetOpen = true
-        try await show(DialogHost(model: model))
+        try await show(DialogHost(model: model, replacesSheet: true))
         try await waitUntil { isOpen }
 
         model.item = Question(id: "Play")
@@ -85,6 +85,56 @@ final class DialogTests: ControllerFocusTestCase {
         focus.handle(.activate)
         try await waitUntil { model.item == nil }
         XCTAssertEqual(model.answers, ["Play"])
+    }
+
+    func testADialogWaitsUntilTheOpenSheetCloses() async throws {
+        let model = Model()
+        model.isSheetOpen = true
+        try await show(DialogHost(model: model))
+        try await waitUntil { isOpen }
+
+        model.item = Question(id: "Play")
+        // Longer than a sheet takes to close.
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(model.isSheetOpen && isOpen)
+        XCTAssertEqual(model.item?.id, "Play")
+
+        let sheet = presented
+        model.isSheetOpen = false
+        try await waitUntil { presented !== sheet && isOpen }
+        focus.tick()
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play"])
+    }
+
+    func testAMessageThatComesWhileADialogClosesShowsNext() async throws {
+        let model = Model()
+        try await open("Play", model)
+
+        focus.handle(.back)
+        try await waitUntil { presented?.isBeingDismissed == true }
+        model.item = Question(id: "Play again")
+        try await waitUntil { presented?.isBeingDismissed != true && isOpen }
+        focus.tick()
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play again"])
+    }
+
+    func testAMessageThatComesWhileADialogIsOpenTakesItsPlace() async throws {
+        let model = Model()
+        try await show(DialogHost(model: model, replacesSheet: true))
+        model.item = Question(id: "Play")
+        try await waitUntil { isOpen }
+        let first = presented
+
+        model.item = Question(id: "Play again")
+        try await waitUntil { presented !== first && isOpen }
+        focus.tick()
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play again"])
     }
 
     func testADialogInASheetKeepsTheSheet() async throws {
@@ -193,6 +243,7 @@ private final class Model {
 
 private struct DialogHost: View {
     @Bindable var model: Model
+    var replacesSheet = false
 
     var body: some View {
         VStack {
@@ -201,18 +252,19 @@ private struct DialogHost: View {
                     StandardSheet(title: "Sheet" as String) { Button("In the sheet") {} }
                 }
         }
-        .questionDialog(model)
+        .questionDialog(model, replacesSheet: replacesSheet)
     }
 }
 
 extension View {
-    fileprivate func questionDialog(_ model: Model) -> some View {
+    fileprivate func questionDialog(_ model: Model, replacesSheet: Bool = false) -> some View {
         empoDialog(
             item: Binding(
                 get: { model.item },
                 set: { item in
                     model.item = item ?? (model.next.isEmpty ? nil : Question(id: model.next.removeFirst()))
-                })
+                }),
+            replacesSheet: replacesSheet
         ) { question in
             EmpoDialog("\(question.id)?" as String, emblem: "trash", message: Text(verbatim: "Why.")) {
                 Button("Cancel", role: .cancel) {}

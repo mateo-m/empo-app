@@ -282,6 +282,16 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, row.id)
     }
 
+    func testADestructiveAnswerLeavesTheFirstFocusToACancelOutOfView() {
+        let scroll = scrollView(height: 100, content: 400)
+        let delete = addTarget("delete", CGRect(x: 0, y: 0, width: 200, height: 50), in: root, on: scroll)
+        delete.priority = .destructive
+        let cancel = addTarget("cancel", CGRect(x: 0, y: 200, width: 200, height: 50), in: root, on: scroll)
+
+        focus.handle(.activate)
+        XCTAssertEqual(focus.focusedID, cancel.id)
+    }
+
     // MARK: - Pages
 
     func testGoingBackFindsTheRowThatOpenedThePage() {

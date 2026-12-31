@@ -328,7 +328,9 @@ SwiftLint refuses `.alert` and `.confirmationDialog`. Build a dialog with `EmpoD
 - Cancel, a swipe down and B are the same: the dialog closes and nothing runs. Work that a
   cancel must do goes in the setter of the binding.
 - An answer runs after the dialog is gone, so it can open a sheet or push a page.
-- A dialog that opens while a sheet is up takes the place of that sheet.
+- A dialog that comes up while a sheet is open waits until that sheet closes. Set
+  `replacesSheet` only when a stopped game waits for the answer. The dialog then takes the
+  place of the sheet.
 - A dialog opens and closes with the system transition and nothing more. The user sees it
   often.
 - A destructive answer fires a medium impact. No dialog plays the success haptic.

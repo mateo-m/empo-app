@@ -554,7 +554,7 @@ struct SheetDestructiveButton: View {
             Text(title).frame(maxWidth: .infinity)
         }
         .buttonStyle(PrimaryButtonStyle(tint: .destructive))
-        .controllerFocusPriority(.last)
+        .controllerFocusPriority(.destructive)
     }
 }
 

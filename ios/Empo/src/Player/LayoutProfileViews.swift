@@ -317,7 +317,7 @@ private struct DeleteDefaultProfileSheet: View {
                 }
             }
             // The first focus goes to the Cancel icon.
-            .controllerFocusPriority(.last)
+            .controllerFocusPriority(.destructive)
         }
     }
 

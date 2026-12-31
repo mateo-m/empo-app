@@ -503,7 +503,7 @@ struct ControlsEditDialogs: ViewModifier {
                     resetTitle, emblem: "arrow.counterclockwise", message: Text(resetMessage())
                 ) {
                     Button("Cancel", role: .cancel) {}
-                    Button(resetActionTitle, role: .destructive) { layout.resetToResolvedDefault() }
+                    Button(resetActionTitle, role: resetActionRole) { layout.resetToResolvedDefault() }
                 }
             }
     }
@@ -520,6 +520,11 @@ struct ControlsEditDialogs: ViewModifier {
             return "Stop using"
         }
         return "Reset"
+    }
+
+    /// The profile stays, so the user can pick it again.
+    private var resetActionRole: ButtonRole? {
+        if case .pinnedProfile = layout.provenance { nil } else { .destructive }
     }
 
     private func resetMessage() -> LocalizedStringResource {

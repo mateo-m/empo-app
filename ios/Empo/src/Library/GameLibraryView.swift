@@ -35,9 +35,7 @@ struct GameLibraryView: View {
     @State private var resumeAsk: ResumeQuestionAsk?
     @State private var launchPrompts = LaunchPrompts()
     @State private var settingsScrollTarget: SettingsSection?
-    @State private var errorMessage: String?
-    @State private var errorTitle = String(localized: "Couldn't delete this game")
-    @State private var showError = false
+    @State private var deleteFailure: DeleteFailure?
     /// What the open "Stop import" dialog stops, or nil when it is closed.
     @State private var importStop: ImportStop?
     @State private var gameToDelete: GameEntry?
@@ -319,9 +317,7 @@ struct GameLibraryView: View {
             )
             .modifier(
                 LibraryDialogPresentation(
-                    title: errorTitle,
-                    errorMessage: errorMessage,
-                    showError: $showError,
+                    deleteFailure: $deleteFailure,
                     gameToDelete: $gameToDelete,
                     invalidReason: $invalidReason,
                     showStopImport: showStopImport,
@@ -1303,9 +1299,7 @@ struct GameLibraryView: View {
     }
 
     private func showDeleteFailure(title: String, message: String) {
-        errorTitle = title
-        errorMessage = message
-        showError = true
+        deleteFailure = DeleteFailure(title: title, message: message)
     }
 
     private func enqueueSaveRescueFailure(_ game: GameEntry) {
@@ -1479,10 +1473,14 @@ private struct WarnedLaunch: Identifiable {
     var id: String { game.id }
 }
 
-private struct LibraryDialogPresentation: ViewModifier {
+private struct DeleteFailure: Identifiable {
+    let id = UUID()
     let title: String
-    let errorMessage: String?
-    @Binding var showError: Bool
+    let message: String
+}
+
+private struct LibraryDialogPresentation: ViewModifier {
+    @Binding var deleteFailure: DeleteFailure?
     @Binding var gameToDelete: GameEntry?
     @Binding var invalidReason: String?
     @Binding var showStopImport: Bool
@@ -1508,11 +1506,9 @@ private struct LibraryDialogPresentation: ViewModifier {
                     Button("Got it") {}
                 }
             }
-            .empoDialog(isPresented: $showError) {
+            .empoDialog(item: $deleteFailure) { failure in
                 EmpoDialog(
-                    title, emblem: "exclamationmark.triangle",
-                    message: errorMessage.map { Text($0) }
-                        ?? Text("Empo couldn't finish this. Reopen Empo and try again.")
+                    failure.title, emblem: "exclamationmark.triangle", message: Text(failure.message)
                 ) {
                     Button("Got it") {}
                 }

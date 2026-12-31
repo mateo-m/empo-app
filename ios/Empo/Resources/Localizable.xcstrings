@@ -17537,64 +17537,6 @@
         }
       }
     },
-    "Couldn't delete this game" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spiel konnte nicht gelöscht werden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo eliminar este juego"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de supprimer ce jeu"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile eliminare questo gioco"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このゲームを削除できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 게임을 삭제하지 못했어요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não deu para apagar este jogo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не получилось удалить игру"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法删除这个游戏"
-          }
-        }
-      }
-    },
     "Couldn't import \"%@\"" : {
       "comment" : "Alert title. The placeholder is the game's name.",
       "localizations" : {
@@ -25024,64 +24966,6 @@
         }
       }
     },
-    "Empo couldn't finish this. Reopen Empo and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo konnte das nicht abschließen. Öffne Empo neu und versuch es noch mal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo no pudo terminar. Vuelve a abrir Empo e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo n'a pas pu terminer. Rouvre Empo et réessaie."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo non è riuscito a finire. Riapri Empo e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empoが最後まで処理できませんでした。Empoを開き直して、もう一度試してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo가 이 작업을 끝내지 못했어요. Empo를 다시 연 뒤 한 번 더 해 보세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Empo não conseguiu terminar isso. Abra o Empo de novo e tente outra vez."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo не удалось это завершить. Откройте Empo заново и попробуйте снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo 没能完成这一步。请重新打开 Empo 再试一次。"
-          }
-        }
-      }
-    },
     "Empo couldn't make this package. Try again." : {
       "localizations" : {
         "de" : {
@@ -31846,7 +31730,7 @@
       }
     },
     "Game message" : {
-      "comment" : "Title of an alert that shows a message from the running game.",
+      "comment" : "Title of a dialog that shows a message from the running game.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -63346,64 +63230,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "游戏没有响应了。请在 App 切换器中关闭 Empo，然后重新打开。"
-          }
-        }
-      }
-    },
-    "The game stopped." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Spiel wurde unerwartet beendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El juego se detuvo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le jeu s'est arrêté."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il gioco si è interrotto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ゲームが停止しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "게임이 멈췄어요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O jogo parou."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Игра остановилась."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "游戏已停止运行。"
           }
         }
       }

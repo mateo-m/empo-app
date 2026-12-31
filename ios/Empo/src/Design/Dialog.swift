@@ -18,6 +18,9 @@ import SwiftUI
 ///
 /// Cancel, B and a swipe down all clear the binding and run nothing
 /// else, so work that a cancel must do goes in the binding's setter.
+///
+/// A dialog waits until the sheet over its screen closes. Set
+/// `replacesSheet` only when something waits for the answer.
 struct EmpoDialog<Answers: View> {
     let title: LocalizedStringResource
     let emblem: String
@@ -48,9 +51,10 @@ struct EmpoDialog<Answers: View> {
 
 extension View {
     func empoDialog<Item: Identifiable, Answers: View>(
-        item: Binding<Item?>, content: @escaping (Item) -> EmpoDialog<Answers>
+        item: Binding<Item?>, replacesSheet: Bool = false,
+        content: @escaping (Item) -> EmpoDialog<Answers>
     ) -> some View {
-        modifier(DialogPresenter(item: item, dialog: content))
+        modifier(DialogPresenter(item: item, replacesSheet: replacesSheet, dialog: content))
     }
 
     func empoDialog<Answers: View>(
@@ -72,6 +76,7 @@ private struct OpenDialog: Identifiable {
 #if os(macOS)
 private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier {
     @Binding var item: Item?
+    let replacesSheet: Bool
     let dialog: (Item) -> EmpoDialog<Answers>
 
     func body(content: Content) -> some View {
@@ -93,6 +98,7 @@ private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier 
 /// never changes while the dialog closes.
 private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier {
     @Binding var item: Item?
+    let replacesSheet: Bool
     let dialog: (Item) -> EmpoDialog<Answers>
     @State private var closingID: Item.ID?
     @State private var answer: (() -> Void)?
@@ -101,9 +107,7 @@ private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier 
 
     func body(content: Content) -> some View {
         content.onChange(of: item?.id) { _, id in
-            // A sheet waits until the open one closes, but a game can stop
-            // and wait for the answer to its dialog.
-            if id != nil, !isOpen { ControllerFocus.shared.closeSheet(over: scope) }
+            if replacesSheet, id != nil, !isOpen { ControllerFocus.shared.closeSheet(over: scope) }
         }
         .empoSheet(
             item: Binding(
@@ -232,7 +236,7 @@ private struct DialogAnswer: View {
         case .destructive?:
             button
                 .buttonStyle(.primary(tint: .destructive))
-                .controllerFocusPriority(.last)
+                .controllerFocusPriority(.destructive)
         default:
             if isSecond {
                 button.buttonStyle(.secondary)

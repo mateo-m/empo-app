@@ -40,7 +40,7 @@ struct RTPFilesSections: View {
                 )
             ) {
                 Button("Cancel", role: .cancel) {}
-                Button("Remove", role: .destructive) { library.remove(package) }
+                Button("Remove") { library.remove(package) }
             }
         }
         Section {

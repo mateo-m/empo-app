@@ -24,6 +24,9 @@ enum ControllerFocusPriority {
     case normal
     /// A close button, which comes before the content in reading order.
     case last
+    /// A destructive answer. It never takes the first focus while the page
+    /// has another target, even one that is scrolled out of view.
+    case destructive
 }
 
 enum ControllerCommand: Equatable {
@@ -399,7 +402,8 @@ final class ControllerFocus {
                 .compactMap { places.object(forKey: $0) }
                 .first
         guard let target = firstFocus(of: candidates, after: place) else { return }
-        isFocusProvisional = target.priority == .last && target.id != place?.id
+        isFocusProvisional =
+            [.last, .destructive].contains(target.priority) && target.id != place?.id
         if isFocusProvisional { focusedID = target.id } else { focus(target) }
     }
 
@@ -408,18 +412,19 @@ final class ControllerFocus {
     private func firstFocus(
         of candidates: [(target: ControllerFocusTarget, frame: CGRect)], after place: ControllerFocusPlace?
     ) -> ControllerFocusTarget? {
+        let safe = candidates.filter { $0.target.priority != .destructive }
         if let place {
             if let last = candidates.first(where: { $0.target.id == place.id }) { return last.target }
-            let content = candidates.filter { $0.target.priority != .last }
-            return (content.isEmpty ? candidates : content).min {
+            let content = safe.filter { $0.target.priority != .last }
+            return [content, safe, candidates].first { !$0.isEmpty }?.min {
                 $0.frame.distance(to: place.frame) < $1.frame.distance(to: place.frame)
             }?.target
         }
-        let visible = candidates.filter { ControllerFocusUIKit.isOnScreen($0.target) }
+        let visible = safe.filter { ControllerFocusUIKit.isOnScreen($0.target) }
         let pools = [
             candidates.filter { $0.target.priority == .first },
             visible.filter { $0.target.priority == .normal },
-            visible, candidates,
+            visible, safe, candidates,
         ]
         return pools.first { !$0.isEmpty }?.min { Self.readsBefore($0.frame, $1.frame) }?.target
     }
