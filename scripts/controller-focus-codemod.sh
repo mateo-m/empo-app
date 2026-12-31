@@ -9,8 +9,8 @@
 #   .fullScreenCover(isPresented:      ->  .empoFullScreenCover(
 #   .buttonStyle(.plain)               ->  .buttonStyle(.empoPlain)
 #
-# The Design folder holds the wrappers, so the script leaves it alone. A
-# second run changes nothing.
+# The Design folder holds the wrappers, so the script skips it, also when
+# you name one of its files. A second run changes nothing.
 #
 # Usage: scripts/controller-focus-codemod.sh [file...]
 # File paths start at the repo root. With no file, it edits every tracked
@@ -19,8 +19,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-FILES=$(git ls-files 'ios/Empo/src/*.swift' | grep -v '^ios/Empo/src/Design/')
-[[ $# -eq 0 ]] || FILES=$(printf '%s\n' "$@")
+[[ $# -gt 0 ]] || set -- 'ios/Empo/src/*.swift'
+FILES=$(git ls-files -- "$@" | grep -v '^ios/Empo/src/Design/' || true)
+[[ -n $FILES ]] || exit 0
 
 # $1, $2 and $3 are Perl capture groups, not shell variables.
 # shellcheck disable=SC2016

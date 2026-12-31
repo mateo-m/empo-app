@@ -99,13 +99,13 @@ custom_rules:
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use .empoSheet or .empoFullScreenCover so a controller can use the sheet."
     severity: error
-  # A plain button style draws no focus ring and a controller can't
+  # A system button style draws no focus ring and a controller can't
   # press the button.
   controller_focus_plain_button:
     included: ".*/ios/Empo/src/.*"
     excluded: ".*/src/Design/.*"
-    name: "Plain button without controller focus"
-    regex: '\.buttonStyle\(\s*(\.plain|PlainButtonStyle\(\))\s*\)'
+    name: "System button style without controller focus"
+    regex: '\.buttonStyle\(\s*(\.(plain|bordered|borderedProminent|borderless|glass|glassProminent)\b|(Plain|Bordered|BorderedProminent|Borderless|Glass|GlassProminent)ButtonStyle\()'
     excluded_match_kinds: [comment, doccomment, string]
-    message: "Use .buttonStyle(.empoPlain) so a controller can press the button."
+    message: "Use .empoPlain, .empoBordered or a design-system style so a controller can press the button."
     severity: error

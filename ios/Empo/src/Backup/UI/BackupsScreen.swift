@@ -314,8 +314,7 @@ struct BackupsScreen: View {
                                     .plusShine(over: .capsule)
                             } else {
                                 Button(action.label) { Task { await press(action, on: item) } }
-                                    .buttonStyle(.bordered)
-                                    .buttonBorderShape(.capsule)
+                                    .buttonStyle(.empoBordered)
                                     .font(.subheadline.weight(.medium))
                             }
                         }
