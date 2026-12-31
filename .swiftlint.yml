@@ -87,10 +87,12 @@ custom_rules:
     message: "Name the key in PreferenceKeys with its backup class, per SPEC 10.1."
     severity: error
 
-  # A controller reaches a sheet's buttons and closes the sheet with B
-  # only when the sheet opens a focus scope. The Design folder holds
-  # the wrappers. scripts/controller-focus-codemod.sh moves old code.
+  # In the iOS app, a controller reaches a sheet's buttons and closes
+  # the sheet with B only when the sheet opens a focus scope. The
+  # Design folder holds the wrappers. The Mac app has no controller
+  # focus yet. scripts/controller-focus-codemod.sh moves old code.
   controller_focus_sheet:
+    included: ".*/ios/Empo/src/.*"
     excluded: ".*/src/Design/.*"
     name: "Sheet without controller focus"
     regex: '\.(sheet|fullScreenCover)\(\s*(isPresented|item)\s*:'
@@ -100,6 +102,7 @@ custom_rules:
   # A plain button style draws no focus ring and a controller can't
   # press the button.
   controller_focus_plain_button:
+    included: ".*/ios/Empo/src/.*"
     excluded: ".*/src/Design/.*"
     name: "Plain button without controller focus"
     regex: '\.buttonStyle\(\s*(\.plain|PlainButtonStyle\(\))\s*\)'
