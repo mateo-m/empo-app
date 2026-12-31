@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.3 - 2026-12-31
+
+### Bug Fixes
+
+- Send the pixels of set_pixel to the GPU in one upload so trainer battles do not freeze (mateo-m/mkxp-z-apple-mobile#162) ([`02338af`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/02338af9ffb1465c559387a12fef6d08d6e0420f))
+- Write ANGLE's error messages to the debug log so a report shows why graphics did not start (mateo-m/mkxp-z-apple-mobile#163) ([`f36cee3`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/f36cee30c0d28a8332b41d1ccf6f4ff4ba653355))
+
+### Other
+
+- Update the core and ANGLE pins (#403) ([`10667ed`](https://github.com/mateo-m/empo-app/commit/10667ed3cbba8360b80b2945c4ac20e5c12b13d3))
+- Update the core and ANGLE pins (#405) ([`a9b5dc5`](https://github.com/mateo-m/empo-app/commit/a9b5dc587e6306c650869e29dcb9e23e828d52e8))
+
 ## 0.14.2 - 2026-12-26
 
 ### Bug Fixes
