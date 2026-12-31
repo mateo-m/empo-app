@@ -313,6 +313,33 @@ final class ControllerFocusTests: XCTestCase {
         wait(for: [moved], timeout: 5)
     }
 
+    func testAStickThatRestsOffCenterDoesNotKeepADPadMoveGoing() throws {
+        addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let second = addTarget("second", CGRect(x: 120, y: 0, width: 100, height: 50), in: root)
+        addTarget("third", CGRect(x: 240, y: 0, width: 100, height: 50), in: root)
+        let pad = GCController.withExtendedGamepad()
+        let gamepad = try XCTUnwrap(pad.extendedGamepad)
+        let input = ControllerFocusInput(focus: focus) { true }
+        input.start()
+        defer { input.stop() }
+        NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
+        focus.handle(.activate)
+        gamepad.leftThumbstick.setValueForXAxis(0.4, yAxis: 0)
+
+        gamepad.dpad.setValueForXAxis(1, yAxis: 0)
+        // A predicate expectation looks once a second, and by then the held
+        // direction has moved again.
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while focus.focusedID != second.id, deadline.timeIntervalSinceNow > 0 {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        gamepad.dpad.setValueForXAxis(0, yAxis: 0)
+
+        // Longer than a held direction takes to move again.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.8))
+        XCTAssertEqual(focus.focusedID, second.id)
+    }
+
     // MARK: - Helpers
 
     private func open(

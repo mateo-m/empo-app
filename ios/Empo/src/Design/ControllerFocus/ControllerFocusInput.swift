@@ -16,6 +16,8 @@ final class ControllerFocusInput: NSObject {
     private var pads: [ObjectIdentifier: GCController] = [:]
     private var link: CADisplayLink?
     private var held: Set<PadInput> = []
+    /// Where each pad's stick points while it is engaged.
+    private var sticks: [ObjectIdentifier: PadInput] = [:]
     private var repeating: (input: PadInput, at: CFTimeInterval)?
     private var observers: [NSObjectProtocol] = []
 
@@ -75,6 +77,7 @@ final class ControllerFocusInput: NSObject {
 
     private func disconnect(_ pad: GCController) {
         pads[ObjectIdentifier(pad)] = nil
+        sticks[ObjectIdentifier(pad)] = nil
         guard pads.isEmpty else { return }
         link?.invalidate()
         link = nil
@@ -84,8 +87,8 @@ final class ControllerFocusInput: NSObject {
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        let pressed = pads.values.reduce(into: Set<PadInput>()) {
-            $0.formUnion(read($1.physicalInputProfile))
+        let pressed = pads.reduce(into: Set<PadInput>()) {
+            $0.formUnion(read($1.value.physicalInputProfile, of: $1.key))
         }
         let presses = PadInput.allCases.filter { pressed.contains($0) && !held.contains($0) }
         held = pressed
@@ -113,7 +116,7 @@ final class ControllerFocusInput: NSObject {
         focus.tick()
     }
 
-    private func read(_ profile: GCPhysicalInputProfile) -> Set<PadInput> {
+    private func read(_ profile: GCPhysicalInputProfile, of pad: ObjectIdentifier) -> Set<PadInput> {
         var pressed = Set<PadInput>()
         if let dpad = profile.dpads[GCInputDirectionPad] {
             if dpad.up.isPressed { pressed.insert(.up) }
@@ -121,8 +124,9 @@ final class ControllerFocusInput: NSObject {
             if dpad.left.isPressed { pressed.insert(.left) }
             if dpad.right.isPressed { pressed.insert(.right) }
         }
-        if let stick = profile.dpads[GCInputLeftThumbstick], let direction = stickDirection(stick) {
-            pressed.insert(direction)
+        if let stick = profile.dpads[GCInputLeftThumbstick] {
+            sticks[pad] = stickDirection(stick, engaged: sticks[pad])
+            if let direction = sticks[pad] { pressed.insert(direction) }
         }
         for input in PadInput.buttons {
             if let name = input.buttonName, profile.buttons[name]?.isPressed == true { pressed.insert(input) }
@@ -131,11 +135,11 @@ final class ControllerFocusInput: NSObject {
     }
 
     /// The stick points along its larger axis.
-    private func stickDirection(_ stick: GCControllerDirectionPad) -> PadInput? {
+    private func stickDirection(_ stick: GCControllerDirectionPad, engaged: PadInput?) -> PadInput? {
         let x = stick.xAxis.value
         let y = stick.yAxis.value
         let direction: PadInput = abs(x) > abs(y) ? (x > 0 ? .right : .left) : (y > 0 ? .up : .down)
-        let threshold = held.contains(direction) ? Self.stickRelease : Self.stickEngage
+        let threshold = direction == engaged ? Self.stickRelease : Self.stickEngage
         return max(abs(x), abs(y)) > threshold ? direction : nil
     }
 }
