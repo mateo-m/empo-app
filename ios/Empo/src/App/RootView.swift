@@ -258,6 +258,7 @@ struct RootView: View {
                 AppWindow.releaseKey(.info)
             }
         }
+        .controllerFocusScope()
     }
 
     private var errorAlertTitle: Text {
