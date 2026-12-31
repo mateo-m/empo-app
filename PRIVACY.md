@@ -1,16 +1,17 @@
-Empo runs on your iPhone, iPad, or Mac. There is no Empo account. The one Empo
-server, `api.empo.mateo.sh`, takes part only when you sign in with Patreon for
-Empo Plus.
+Empo runs on your iPhone, iPad, or Mac. There is no Empo account. Empo uses two
+servers that I run: `reports.empo.mateo.sh` receives the error reports below, and
+`api.empo.mateo.sh` takes part only when you sign in with Patreon for Empo Plus.
 
-Last update: 15 December 2026.
+Last update: 31 December 2026.
 
 ## What Empo collects
 
 Only error reports. Empo has no analytics and no advertising.
 
-When a game shows an error or crashes, Empo sends an error
-report to Sentry, the service that collects these reports for me. Empo also
-sends a report when it repairs a broken value in a save file, when a game
+When a game shows an error or crashes, Empo sends an error report to
+`reports.empo.mateo.sh`, which passes it to Rustrak, an error tracker that I run
+on my own server. Empo also sends
+a report when it repairs a broken value in a save file, when a game
 closed while Empo was in the background, and when a game calls a Windows
 function that Empo does not have. A report holds:
 
@@ -29,16 +30,21 @@ function that Empo does not have. A report holds:
   its temperature state, its network type, and whether it is jailbroken.
 
 When Empo itself crashes, iOS or macOS gives Empo a crash report at a later
-launch, and Empo sends it to Sentry too. It holds the type of the crash, the
+launch, and Empo sends it to Rustrak too. It holds the type of the crash, the
 list of the functions that ran in Empo at that time, the version of Empo, and
 details of the device.
 
 Once a day, iOS tells Empo how many times it closed Empo in the background. When
-iOS closed Empo to free memory, Empo sends these counts to Sentry, with the
+iOS closed Empo to free memory, Empo sends these counts to Rustrak, with the
 version of Empo and details of the device.
 
-A report holds no save files, no name, and no account. Sentry sees the IP
-address that a report comes from, and Empo does not ask Sentry to store it.
+A report holds no save files, no name, and no account. Cloudflare runs
+`reports.empo.mateo.sh`, and it sees the IP address that a report comes from.
+That server passes each report to Rustrak without the address.
+
+Empo 0.14.2 and earlier send these reports to Sentry, a service that collects
+error reports. Sentry sees the IP address that a report comes from, and Empo
+does not ask Sentry to store it.
 
 To stop the reports, turn off **Send error reports** in Settings > Advanced.
 
@@ -49,6 +55,8 @@ backup if you turn iCloud backup on. That is an Apple feature, and Empo does not
 ## What leaves the device
 
 Empo makes the network requests below. Each one goes only where this section says.
+
+Error reports go to `reports.empo.mateo.sh`, as *What Empo collects* says.
 
 The version of Empo from GitHub checks for updates. It reads the latest release
 of the Empo repository from `api.github.com`. GitHub sees the request and the IP
@@ -76,7 +84,7 @@ with that key, so that it can ask Patreon again later. The server does not keep
 the key, so it cannot open the sign-in on its own. Every few days, the device
 sends the key to get a new note. Cloudflare runs the server, and it sees each
 request and the IP address it came from. When the server fails, it sends an
-error report to Sentry. The report holds the error and the address of the
+error report to Rustrak. The report holds the error and the address of the
 request without its codes, and no IP address.
 
 Empo Plus works on up to 3 devices for each Patreon account. Each device makes
@@ -114,10 +122,11 @@ a backup location that is on your own network, such as a WebDAV server at home.
 
 ## Children
 
-Empo is not directed at children under 13. Empo's server reads only the Patreon
-facts above. It keeps only the locked Patreon sign-in, the public part of each
+Empo is not directed at children under 13. Empo's Patreon server reads only the
+Patreon facts above. It keeps only the locked Patreon sign-in, the public part of each
 device key, the time of the last request from each device, and the list of
-signed-in devices.
+signed-in devices. The error report server keeps only the reports that *What
+Empo collects* lists.
 
 ## Changes
 

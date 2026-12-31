@@ -11,4 +11,4 @@ Permissions:
 - Bluetooth: the game controller library links it. Empo reads no Bluetooth data.
 - Local network: only when a game has local multiplayer.
 
-Empo has no account, no sign-in, no purchases, no ads, and no analytics. When a game shows an error or crashes, Empo sends an error report to Sentry. Settings > Advanced > Send error reports turns this off.
+Empo has no account, no sign-in, no purchases, no ads, and no analytics. When a game shows an error or crashes, Empo sends an error report to Rustrak, an error tracker on the developer's own server. Settings > Advanced > Send error reports turns this off.
