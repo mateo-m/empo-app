@@ -273,6 +273,7 @@ struct PlayerView: View {
             // starts: the first controller edge can dispatch an
             // action as soon as start() attaches handlers.
             actions.pauseMenu = { appState.togglePauseMenu() }
+            actions.moreMenu = { showMoreSheet = true }
             actions.toggleTouchControls = { toggleHideControls() }
             actions.log = { line in
                 layout.currentContainer?.appendLogLine(line, fileName: UserControlsFile.logFileName)

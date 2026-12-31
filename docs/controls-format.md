@@ -345,6 +345,7 @@ can never hold an action.
 | `$fastForward` | Speed the game up while held | yes |
 | `$toggleFastForward` | Turn fast forward on or off | yes |
 | `$pauseMenu` | Open and close Empo's pause menu | yes |
+| `$moreMenu` | Open the More menu | no |
 | `$toggleCheats` | Open the cheat menu | yes |
 | `$toggleTouchControls` | Show and hide the touch controls | no |
 
@@ -372,7 +373,7 @@ The base your file patches:
 | `leftshoulder` / `rightshoulder` | `KeyQ` / `KeyW` |
 | `leftstick` / `rightstick` | `KeyS` / `KeyD` |
 | `start` | `$pauseMenu` |
-| `back` | `$toggleTouchControls` |
+| `back` | `$moreMenu` |
 
 Triggers, the right stick, `guide`, paddles, and touchpad start
 unbound.
