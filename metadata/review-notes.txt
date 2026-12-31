@@ -11,4 +11,8 @@ Permissions:
 - Bluetooth: the game controller library links it. Empo reads no Bluetooth data.
 - Local network: only when a game has local multiplayer.
 
-Empo has no account, no sign-in, no purchases, no ads, and no analytics. When a game shows an error or crashes, Empo sends an error report to Rustrak, an error tracker on the developer's own server. Settings > Advanced > Send error reports turns this off.
+Empo Plus is an optional monthly subscription, sold as an In-App Purchase (sh.mateo.empo.plus.monthly). It adds backups to Dropbox, Google Drive, S3 storage, and WebDAV. Backups to iCloud Drive and the rest of the app are free. To see it, open Settings > Empo Plus. A sandbox account can buy it.
+
+Members of Empo on Patreon can also tap Sign in with Patreon on that screen to get Empo Plus (Guideline 3.1.3(b)). The app has no link or button to pay outside the App Store. Empo has no account of its own: only Patreon, Dropbox, and Google Drive ask the user to sign in, each on its own page.
+
+Empo has no ads and no analytics. When a game shows an error or crashes, Empo sends an error report to Rustrak, an error tracker on the developer's own server. Settings > Advanced > Send error reports turns this off.
