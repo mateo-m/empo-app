@@ -173,22 +173,21 @@ private struct LibraryAlerts: ViewModifier {
         content
             .sheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
             .modifier(
-                DeleteGameAlerts(
-                    isPresented: isPresented($model.gameToDelete),
-                    game: model.gameToDelete,
+                DeleteGameDialogs(
+                    game: $model.gameToDelete,
                     saveRescueFailures: $model.saveRescueFailures,
                     onDelete: { model.delete($0) },
                     onDeleteDiscardingSaves: { model.delete($0, discardingSaves: true) }
                 )
             )
             .modifier(
-                StopValidationAlert(
+                StopValidationDialog(
                     isPresented: isPresented($model.importToStop),
                     onStop: { [importToStop = model.importToStop] in
                         if let importToStop { model.library.cancelPendingImport(importToStop) }
                     })
             )
-            .modifier(InvalidGameAlert(reason: $model.invalidReason))
+            .modifier(InvalidGameDialog(reason: $model.invalidReason))
             .alert(
                 model.warnedLaunch?.warning.title ?? "",
                 isPresented: isPresented($model.warnedLaunch),
@@ -256,13 +255,12 @@ private struct ImportAlerts: ViewModifier {
                 Text(alert.message)
             }
             .modifier(
-                ImportReplaceAlert(
+                ImportReplaceDialog(
                     prompt: Binding(
                         get: { model.importPipeline.activeReplacePrompt },
-                        set: { if $0 == nil { model.importPipeline.dismissReplacePrompt() } }
+                        set: { if $0 == nil { model.importPipeline.cancelReplace() } }
                     ),
-                    onReplace: model.importPipeline.confirmReplace,
-                    onCancel: model.importPipeline.cancelReplace
+                    onReplace: model.importPipeline.confirmReplace
                 )
             )
     }

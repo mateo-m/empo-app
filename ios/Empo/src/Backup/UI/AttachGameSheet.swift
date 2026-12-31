@@ -29,61 +29,75 @@ struct AttachGameSheet: View {
 
     var body: some View {
         StandardSheet(
-            title: AttachAction.pickTitle,
-            barAction: SheetBarAction(AttachAction.cancelLabel) { dismiss() }
+            title: chosen.map { AttachAction.confirmTitle(targetGameName: name(of: $0)) }
+                ?? AttachAction.pickTitle,
+            barAction: chosen == nil
+                ? SheetBarAction(AttachAction.cancelLabel) { dismiss() }
+                : SheetBarAction("Back", symbol: .back) { show(nil) }
         ) {
-            SheetBodyText(
-                AttachAction.pickBody(snapshotName: snapshot.containerFolderName))
-            SheetCard {
-                ForEach(Array(games.enumerated()), id: \.element) { index, game in
-                    if index > 0 {
-                        SheetRowSeparator()
+            if let chosen {
+                Group {
+                    SheetBodyText(AttachAction.confirmBody(targetGameName: name(of: chosen)))
+                    SheetPrimaryButton(AttachAction.confirmLabel(targetGameName: name(of: chosen))) {
+                        attach(to: chosen)
                     }
-                    Button {
-                        chosen = game
-                    } label: {
-                        HStack(spacing: Spacing.md) {
-                            BackupGameArtwork(
-                                gameKey: BackupKeys.gameKey(containerFolderName: game.folderName))
-                            Text(name(of: game))
-                                .foregroundStyle(.primary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(Spacing.lg)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.empoPlain)
                 }
+                .transition(.sheetStep(.later))
+            } else {
+                Group {
+                    SheetBodyText(
+                        AttachAction.pickBody(snapshotName: snapshot.containerFolderName))
+                    gameCard
+                }
+                .transition(.sheetStep(.first))
             }
         }
-        .alert(
-            AttachAction.confirmTitle(targetGameName: name(of: chosen)),
-            isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } })
-        ) {
-            Button(AttachAction.cancelLabel, role: .cancel) { chosen = nil }
-            Button(AttachAction.confirmLabel(targetGameName: name(of: chosen))) { attach() }
-        } message: {
-            Text(AttachAction.confirmBody(targetGameName: name(of: chosen)))
-        }
-        .alert(
-            AttachAction.failedTitle(targetGameName: name(of: failedGame)),
+        .empoDialog(
             isPresented: Binding(
                 get: { failedGame != nil }, set: { if !$0 { failedGame = nil } })
         ) {
-            Button(AttachAction.failedDismissLabel) { failedGame = nil }
-        } message: {
-            Text(AttachAction.failedBody)
+            EmpoDialog(
+                AttachAction.failedTitle(targetGameName: failedGame.map(name) ?? ""),
+                emblem: "exclamationmark.triangle", message: Text(AttachAction.failedBody)
+            ) {
+                Button(AttachAction.failedDismissLabel) {}
+            }
         }
     }
 
-    private func name(of game: GameContainer?) -> String {
-        guard let game else { return "" }
-        return names[game.folderName] ?? game.folderName
+    private var gameCard: some View {
+        SheetCard {
+            ForEach(Array(games.enumerated()), id: \.element) { index, game in
+                if index > 0 {
+                    SheetRowSeparator()
+                }
+                Button {
+                    show(game)
+                } label: {
+                    HStack(spacing: Spacing.md) {
+                        BackupGameArtwork(
+                            gameKey: BackupKeys.gameKey(containerFolderName: game.folderName))
+                        Text(name(of: game))
+                            .foregroundStyle(.primary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Spacing.lg)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.empoPlain)
+            }
+        }
     }
 
-    private func attach() {
-        guard let game = chosen else { return }
-        chosen = nil
+    private func show(_ game: GameContainer?) {
+        withAnimation(Motion.gentle) { chosen = game }
+    }
+
+    private func name(of game: GameContainer) -> String {
+        names[game.folderName] ?? game.folderName
+    }
+
+    private func attach(to game: GameContainer) {
         // The restore finds its game through the alias, so a restore
         // with no saved alias would have no game to go into.
         do {

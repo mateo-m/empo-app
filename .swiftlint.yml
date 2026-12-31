@@ -119,3 +119,12 @@ custom_rules:
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use the Empo version from Design/Controls.swift, or a Button for a tap, so a controller can use the control."
     severity: error
+  # A controller can't press a system alert, and it does not look like Empo.
+  controller_focus_dialog:
+    included: ".*/ios/Empo/src/.*"
+    excluded: ".*/src/Design/.*"
+    name: "System alert"
+    regex: '\.(alert|confirmationDialog)\('
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use empoDialog, or a step of the open sheet."
+    severity: error

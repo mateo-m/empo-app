@@ -116,10 +116,10 @@ struct BindingsView: View {
                     SheetBarButton.done { dismiss() }
                 }
             }
-            .resetBindingsAlert(
+            .resetBindingsDialog(
                 isPresented: $showResetConfirm, scope: scope, gameTitle: gameTitle, refusal: $saveRefusal
             )
-            .bindingsSaveRefusalAlert($saveRefusal)
+            .bindingsSaveRefusalDialog($saveRefusal)
             .empoSheet(item: $step) {
                 saveRefusal = pickerRefusal
                 pickerRefusal = nil

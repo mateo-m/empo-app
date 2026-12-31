@@ -379,18 +379,18 @@ enum BindingsCatalog {
         case .fileHasErrors:
             #if os(macOS)
             """
-            Couldn't save your buttons. This game's controls file has errors. \
+            This game's controls file has errors. \
             Fix it in Finder and try again.
             """
             #else
             """
-            Couldn't save your buttons. This game's controls file has errors. \
+            This game's controls file has errors. \
             Fix it in the Files app and try again.
             """
             #endif
         case .fileNeedsNewerEmpo:
             """
-            Couldn't save your buttons. This game's controls file needs a newer \
+            This game's controls file needs a newer \
             version of Empo. Update Empo and try again.
             """
         }

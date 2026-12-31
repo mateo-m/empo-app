@@ -152,20 +152,23 @@ struct ResumeQuestionSheet: View {
                 ? SheetBarAction(ask.label(.later)) { answer(.later) }
                 : SheetBarAction("Back", symbol: .back) { show(.ask) }
         ) {
-            Group {
-                switch step {
-                case .ask:
+            switch step {
+            case .ask:
+                Group {
                     SheetBodyText(ask.detail, naming: ask.gameName)
                     VStack(spacing: Spacing.md) {
                         SheetPrimaryButton(ask.label(.resume)) { answer(.resume) }
                         SheetQuietButton(ask.label(.stop)) { show(.stop) }
                     }
-                case .stop:
+                }
+                .transition(.sheetStep(.first))
+            case .stop:
+                Group {
                     SheetBodyText(ask.stopDetail, naming: ask.gameName)
                     SheetDestructiveButton(ask.label(.stop)) { answer(.stop) }
                 }
+                .transition(.sheetStep(.later))
             }
-            .transition(.sheetStep)
         }
         .onAppear { ask.markAsked() }
         .onDisappear {

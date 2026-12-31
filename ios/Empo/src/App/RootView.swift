@@ -42,8 +42,8 @@ struct RootView: View {
     /// root background for the zoom transition, and a fade in over
     /// that colour reads as a white flash.
     @State private var libraryFaded = false
-    /// The report that the share sheet sends, after an alert's Share
-    /// Report button.
+    /// The report that the share sheet sends, after a dialog's Share
+    /// report button.
     @State private var sharedReport: GameReport?
 
     init() {
@@ -165,52 +165,14 @@ struct RootView: View {
                 dismissSplash()
             }
         }
-        .alert(
-            errorAlertTitle,
-            isPresented: showErrorAlert
-        ) {
-            Button("Got it") {
-                closeErrorAlert()
-            }
-            // A game that did not start has no log yet, and the last log
-            // is the log of the game before it.
-            if appState.shownError?.gameDidNotStart != true, let report = GameReport.last, report.isShareable
-            {
-                Button("Share Report") {
-                    closeErrorAlert()
-                    sharedReport = report
-                }
-            }
-        } message: {
-            if appState.engineHung {
-                Text(
-                    EngineSessionCoordinator.shared.canEndGame
-                        ? "It stopped responding and will close. Progress you haven't saved will be lost."
-                        : "The game stopped responding. Close Empo from the app switcher, then reopen it."
-                )
-            } else if appState.phase != nil {
-                Text(
-                    EngineSessionCoordinator.shared.canEndGame
-                        ? appState.shownError?.message
-                            ?? String(localized: "Something went wrong while it was running.")
-                        : "\(appState.shownError?.message ?? String(localized: "The game stopped."))\n\nClose Empo from the app switcher, then reopen it."
-                )
-            } else {
-                Text(appState.shownError?.message ?? "")
-            }
-        }
+        .empoDialog(isPresented: showError) { errorDialog }
         .empoSheet(item: $sharedReport) { report in
             ReportShareSheet(report: report)
         }
-        .alert(
-            infoAlertTitle,
-            isPresented: showInfoAlert
-        ) {
-            Button("Continue") {
-                dismissInfoAlert()
+        .empoDialog(isPresented: showInfo) {
+            EmpoDialog(infoTitle, emblem: "text.bubble", message: Text(appState.infoMessage ?? "")) {
+                Button("Continue") {}
             }
-        } message: {
-            Text(appState.infoMessage ?? "")
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) {
             _ in
@@ -219,9 +181,9 @@ struct RootView: View {
                 // If the engine rendered at least one frame, this was a
                 // healthy session. Remove the crash marker, so a
                 // force-kill from the app switcher does not trigger a
-                // false crash alert. Black-screen crashes leave
+                // false crash dialog. Black-screen crashes leave
                 // engineReady false, so the marker persists and the
-                // alert still fires.
+                // dialog still shows.
                 if appState.engineReady {
                     appState.clearCrashMarker()
                 }
@@ -262,42 +224,69 @@ struct RootView: View {
         .controllerFocusScope()
     }
 
-    private var errorAlertTitle: Text {
-        if appState.shownError?.gameDidNotStart == true { return Text("Can't start the game") }
-        guard appState.engineHung || appState.phase != nil else { return Text("Last session ended early") }
-        return EngineSessionCoordinator.shared.canEndGame ? Text("The game stopped") : Text("Restart Empo")
+    private var errorDialog: EmpoDialog<some View> {
+        EmpoDialog(errorTitle, emblem: "exclamationmark.triangle", message: errorMessage) {
+            // A game that did not start has no log yet, and the last log
+            // is the log of the game before it.
+            if appState.shownError?.gameDidNotStart != true, let report = GameReport.last, report.isShareable
+            {
+                Button("Share report") { sharedReport = report }
+                    .secondDialogAnswer()
+            }
+            Button("Got it") {}
+        }
     }
 
-    private func closeErrorAlert() {
-        let hung = appState.engineHung
-        dismissErrorAlert()
-        if hung { appState.endStuckGame() }
+    private var errorTitle: LocalizedStringResource {
+        if appState.shownError?.gameDidNotStart == true { return "Can't start the game" }
+        guard appState.engineHung || appState.phase != nil else { return "Last session ended early" }
+        return EngineSessionCoordinator.shared.canEndGame ? "The game stopped" : "Restart Empo"
     }
 
-    private var showErrorAlert: Binding<Bool> {
+    private var errorMessage: Text {
+        if appState.engineHung {
+            return Text(
+                EngineSessionCoordinator.shared.canEndGame
+                    ? "It stopped responding and will close. Progress you haven't saved will be lost."
+                    : "The game stopped responding. Close Empo from the app switcher, then reopen it."
+            )
+        }
+        guard appState.phase != nil else { return Text(appState.shownError?.message ?? "") }
+        if EngineSessionCoordinator.shared.canEndGame {
+            return Text(
+                appState.shownError?.message
+                    ?? String(localized: "Something went wrong while it was running."))
+        }
+        let reason = appState.shownError?.message ?? String(localized: "The game stopped.")
+        return Text("\(reason)\n\nClose Empo from the app switcher, then reopen it.")
+    }
+
+    private var showError: Binding<Bool> {
         Binding(
             get: { appState.shownError != nil },
-            set: { if !$0 { dismissErrorAlert() } }
+            set: { if !$0 { closeError() } }
         )
     }
 
-    /// Unblocks a core that waits for the error alert to close.
-    private func dismissErrorAlert() {
+    /// Unblocks a core that waits for the error dialog to close.
+    private func closeError() {
+        let hung = appState.engineHung
         appState.shownError = nil
         appState.restoreCrashMarker()
         if EmpoCoreIsOpen() != 0 { gamecore_signalErrorDismissed() }
+        if hung { appState.endStuckGame() }
     }
 
-    private var showInfoAlert: Binding<Bool> {
+    private var showInfo: Binding<Bool> {
         Binding(
             get: { appState.infoMessage != nil },
-            set: { if !$0 { dismissInfoAlert() } }
+            set: { if !$0 { closeInfo() } }
         )
     }
 
-    /// The game speaks in its own name. Title the alert after the
+    /// The game speaks in its own name. Title the dialog after the
     /// running game, so the notice does not read as an Empo message.
-    private var infoAlertTitle: String {
+    private var infoTitle: String {
         appState.selectedGame?.title
             ?? PauseManager.shared.pausedGame?.title
             ?? String(
@@ -305,9 +294,9 @@ struct RootView: View {
                 comment: "Title of an alert that shows a message from the running game.")
     }
 
-    /// Unblocks the core that waits for the info alert to close.
+    /// Unblocks the core that waits for the info dialog to close.
     /// The game resumes right where it called `msgbox`.
-    private func dismissInfoAlert() {
+    private func closeInfo() {
         appState.infoMessage = nil
         appState.restoreCrashMarker()
         if EmpoCoreIsOpen() != 0 { gamecore_signalInfoDismissed() }

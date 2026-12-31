@@ -324,12 +324,6 @@ final class ImportPipeline {
         )
     }
 
-    /// Replace-confirmation dismissed without an explicit button
-    /// (swipe / tap outside). Same outcome as declining.
-    func dismissReplacePrompt() {
-        cancelReplace()
-    }
-
     /// User confirmed updating the installed game(s) in place:
     /// every planned selection proceeds, replacements included.
     func confirmReplace() {

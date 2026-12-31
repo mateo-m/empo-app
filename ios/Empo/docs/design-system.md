@@ -184,7 +184,7 @@ and the haptics. A sheet over a running game passes `surface: .material`.
 
 - Use a sheet when the user reads, chooses or acts on structured content: option lists,
   summaries, actions for each item.
-- Use an alert only for a short confirmation with two choices or fewer and no structure.
+- Use a dialog for one question, a warning or a notice. See Dialogs below.
 
 ### Surface
 
@@ -227,7 +227,8 @@ From top to bottom. Each part is optional, except the action.
    `footer` of `StandardSheet`. A
    secondary action, such as a link, goes under it as centered `subheadline` brand text
    with a 44 pt tap target (`WhatsNewSheet`). A
-   destructive action goes in its own card above it, never in a red primary button. A
+   button is red (`SheetDestructiveButton`) only when a tap on it deletes or closes
+   something for good. A row that only opens that question goes in its own card. A
    picker with steps can confirm from the toolbar (`ImportRootPickerSheet`).
 
 ### Tap targets
@@ -248,6 +249,8 @@ From top to bottom. Each part is optional, except the action.
 - A rare sheet can have more motion. A sheet the user opens often (sort, image sources)
   uses only the system transition.
 - The system sheet controls the drag. Do not change it.
+- The corner icon stays at the top trailing corner. It is close on the first step and back
+  on a later step, and the symbol changes in place.
 - A sheet that shows a rare good result can play `Haptics.success()` one time when it
   opens.
 - A sheet that shows one time (save recovery, duplicate games, What's new) waits until the
@@ -257,12 +260,94 @@ From top to bottom. Each part is optional, except the action.
 - A sheet keeps its loading, state and dismissal in its own `ViewModifier`
   (`SaveRecoveryPresentation`). The view that shows it adds one modifier line.
 
+### Steps
+
+A sheet with a follow-up question shows it as a step: the same sheet with new content.
+Examples to copy: `PlayerMoreSheet` (Quit), `AttachGameSheet`, `ResumeQuestionSheet`.
+
+- A question that belongs to a sheet is a step of that sheet. Do not open a dialog or a
+  second sheet over it. A failure notice is the exception, because it is not part of the
+  flow.
+- Each step has a different height from the step before it, so the user sees that the
+  content changed. When two steps have the same height, change the content.
+- A step moves in the direction of the flow. Put `.sheetStep(.first)` on the first step
+  and `.sheetStep(.later)` on the steps after it. Animate the change with
+  `Motion.gentle`.
+- A step ignores touches and the controller until its animation ends. `.sheetStep` does
+  this, so a double tap on "Quit" cannot also answer the question that follows.
+- Back, and B on a controller, go to the step before. They do not close the sheet.
+
+## Dialogs
+
+A dialog is a short sheet: a title, one or two lines of why, and the answers. Empo has no
+system alerts, because a controller cannot press them and they do not look like Empo.
+SwiftLint refuses `.alert` and `.confirmationDialog`. Build a dialog with `EmpoDialog` in
+`ios/Empo/src/Design/Dialog.swift`:
+
+```swift
+.empoDialog(item: $gameToDelete) { game in
+    EmpoDialog("Delete this game?", emblem: "trash", message: Text("Its saves stay.")) {
+        Button("Cancel", role: .cancel) {}
+        Button("Delete", role: .destructive) { delete(game) }
+    }
+}
+```
+
+### When to use a dialog
+
+- Use a dialog for a yes or no question, a warning before an action, or a notice of a
+  failure.
+- Use a sheet for a list, three or more choices, or text entry.
+- Do not ask when the user can undo the action.
+
+### Answers
+
+- One question has one Cancel and one action. A notice has one answer, "Got it".
+- Write Cancel first and the action last. They sit side by side in equal widths, with the
+  action on the trailing side. Long labels and large text stack them, with the action on
+  top.
+- The action repeats the verb of the title: "Delete this game?" and "Delete". It is never
+  "OK" or "Yes".
+- The role sets the color. The action is brand orange. It is red (`role: .destructive`)
+  only when it deletes or closes something that the user cannot get back.
+- When a second answer also goes ahead, such as "Share report", give it
+  `.secondDialogAnswer()`. A dialog has one filled button.
+- A dialog has no corner icon. Its answers are the way out.
+
+### Text
+
+- The title is the question or the result, in sentence case. A question ends with a
+  question mark. A result has no period.
+- The message says what happens, then what stays or what the user can do. It does not
+  repeat the title.
+- Give the emblem the symbol of the action (`trash`, `arrow.counterclockwise`), or
+  `exclamationmark.triangle` for a failure.
+
+### Behavior
+
+- Cancel, a swipe down and B are the same: the dialog closes and nothing runs. Work that a
+  cancel must do goes in the setter of the binding.
+- An answer runs after the dialog is gone, so it can open a sheet or push a page.
+- A dialog that opens while a sheet is up takes the place of that sheet.
+- A dialog opens and closes with the system transition and nothing more. The user sees it
+  often.
+- A destructive answer fires a medium impact. No dialog plays the success haptic.
+- Over a running game, a dialog uses the translucent material.
+
+### Controller
+
+- The first focus is the action, so A goes ahead. In a destructive dialog it is Cancel, so
+  a stray A does no harm, and Return does nothing there. In a step that confirms something
+  destructive it is Back.
+- A does nothing until the dialog is open, so a held A cannot answer it.
+- After the dialog closes, the focus goes back to the control that opened it.
+
 ## Voice
 
 The interface text is short. It uses the first person where the author speaks, and it
 says what can go wrong.
 
-- An alert gives the reason and the one action, and nothing else.
+- A dialog gives the reason and the one action, and nothing else.
 - A hint uses the filled lightbulb and one sentence.
 
 Use the same voice on the web. A headline says what Empo does. A warning gives the

@@ -32,21 +32,16 @@ struct RTPFilesSections: View {
         .onReceive(NotificationCenter.default.publisher(for: didBecomeActive)) { _ in
             library.refreshInstalled()
         }
-        .confirmationDialog(
-            "Remove the \(packageToRemove?.engineName ?? "") files?",
-            isPresented: Binding {
-                packageToRemove != nil
-            } set: {
-                if !$0 { packageToRemove = nil }
-            },
-            titleVisibility: .visible,
-            presenting: packageToRemove
-        ) { package in
-            Button("Remove", role: .destructive) { library.remove(package) }
-        } message: { _ in
-            Text(
-                "Games that need them may not start, or pictures and sounds may be missing. You can add them again later."
-            )
+        .empoDialog(item: $packageToRemove) { package in
+            EmpoDialog(
+                "Remove the \(package.engineName) files?", emblem: "trash",
+                message: Text(
+                    "Games that need them may not start, or pictures and sounds may be missing. You can add them again later."
+                )
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Remove", role: .destructive) { library.remove(package) }
+            }
         }
         Section {
             RTPAddFilesButton()
@@ -122,28 +117,33 @@ private struct RTPAddFilesButton: View {
             }
         }
         #endif
-        .alert(
-            failure?.title ?? Text(verbatim: ""),
+        .empoDialog(
             isPresented: Binding {
                 failure != nil
             } set: {
                 if !$0 { failure = nil }
-            },
-            presenting: failure
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { failure in
-            failure.message
+            }
+        ) {
+            EmpoDialog(
+                failure?.title ?? "Couldn't add the files", emblem: "exclamationmark.triangle",
+                message: failure?.message
+            ) {
+                #if os(macOS)
+                Button("OK") {}
+                #else
+                Button("Got it") {}
+                #endif
+            }
         }
     }
 }
 
 extension RTPLibrary.Failure {
-    fileprivate var title: Text {
+    fileprivate var title: LocalizedStringResource {
         switch self {
-        case .notRPGMakerFiles, .missingDataFile: Text("Can't use this file")
-        case .damaged: Text("This file is incomplete")
-        case .noSpace, .copy: Text("Couldn't add the files")
+        case .notRPGMakerFiles, .missingDataFile: "Can't use this file"
+        case .damaged: "This file is incomplete"
+        case .noSpace, .copy: "Couldn't add the files"
         }
     }
 

@@ -47,7 +47,7 @@ private struct ControllerFocusMoreMenuModifier<Items: View>: ViewModifier {
 }
 
 /// The chosen item runs once the sheet is gone, because it may open a
-/// sheet or an alert of its own.
+/// sheet or a dialog of its own.
 private struct ControllerMenuSheetModifier<Items: View>: ViewModifier {
     let title: String
     @Binding var isOpen: Bool

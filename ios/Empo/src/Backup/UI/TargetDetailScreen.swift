@@ -37,7 +37,7 @@ struct TargetDetailScreen: View {
             }
         }
         .navigationTitle(item?.descriptor.displayName ?? "")
-        .signInFailureAlert($signInFailure)
+        .signInFailureDialog($signInFailure)
         .navigationBarTitleDisplayMode(.inline)
         .task { gameNames = BackupGameNames().namesByGameKey() }
         .empoSheet(item: $sheets.presented, onDismiss: sheetClosed) { sheet in

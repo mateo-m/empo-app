@@ -39,7 +39,7 @@ public enum AttachAction {
     }
 
     public static let failedBody = screenText("Nothing was restored.")
-    public static let failedDismissLabel = screenText("OK")
+    public static let failedDismissLabel = screenText("Got it")
 
     public static func confirmLabel(targetGameName: String) -> String {
         screenText("Restore into %@", targetGameName)

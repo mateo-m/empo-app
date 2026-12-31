@@ -59,10 +59,10 @@ struct ControllerButtonsForm: View {
             .formStyle(.grouped)
             .scrollsToPressedRow(listener.highlight, with: proxy)
         }
-        .resetBindingsAlert(
+        .resetBindingsDialog(
             isPresented: $showResetConfirm, scope: scope, gameTitle: game?.title, refusal: $saveRefusal
         )
-        .bindingsSaveRefusalAlert($saveRefusal)
+        .bindingsSaveRefusalDialog($saveRefusal)
         .onAppear {
             manifest = container.flatMap {
                 ControlsManifestLoader.load(gameRoot: $0.gameURL)?.result.manifest?.bindings

@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
+
+import SwiftUI
+import XCTest
+
+@testable import Empo
+
+@MainActor
+final class DialogTests: ControllerFocusTestCase {
+    func testAStrayACancelsADestructiveDialog() async throws {
+        let model = Model()
+        try await open("Delete", model)
+
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, [])
+    }
+
+    func testAAcceptsASafeDialogOnceTheDialogIsGone() async throws {
+        let model = Model()
+        try await open("Play", model)
+        model.isClosedOnAnswer = { [window] in window?.rootViewController?.presentedViewController == nil }
+
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play"])
+        XCTAssertEqual(model.itemsOnAnswer, ["Play"])
+        XCTAssertEqual(model.wasClosedOnAnswer, true)
+    }
+
+    func testBCancels() async throws {
+        let model = Model()
+        try await open("Play", model)
+
+        focus.handle(.back)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, [])
+    }
+
+    func testTheNextQuestionComesAfterTheFirstOne() async throws {
+        let model = Model()
+        model.next = ["Play again"]
+        try await open("Play", model)
+
+        focus.handle(.activate)
+        try await waitUntil { model.item?.id == "Play again" && isOpen }
+        focus.tick()
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play", "Play again"])
+    }
+
+    func testAnAnswerCanAskTheNextQuestion() async throws {
+        let model = Model()
+        model.nextOnAnswer = "Play again"
+        try await open("Play", model)
+
+        focus.handle(.activate)
+        try await waitUntil { model.item?.id == "Play again" && isOpen }
+    }
+
+    func testADoublePressDoesNotAnswerTheDialogItOpens() async throws {
+        let model = Model()
+        try await show(DialogHost(model: model))
+        model.item = Question(id: "Play")
+        try await waitUntil { presented?.isBeingPresented == true }
+
+        focus.handle(.activate)
+        focus.handle(.activate)
+        try await waitUntil { isOpen }
+        XCTAssertEqual(model.item?.id, "Play")
+    }
+
+    /// A game that stops waits for the answer to its dialog.
+    func testADialogTakesThePlaceOfAnOpenSheet() async throws {
+        let model = Model()
+        model.isSheetOpen = true
+        try await show(DialogHost(model: model))
+        try await waitUntil { isOpen }
+
+        model.item = Question(id: "Play")
+        try await waitUntil { !model.isSheetOpen && isOpen }
+        focus.tick()
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play"])
+    }
+
+    func testADialogInASheetKeepsTheSheet() async throws {
+        let model = Model()
+        try await openSteps(model)
+
+        model.item = Question(id: "Play")
+        try await waitUntil { presented?.presentedViewController?.isBeingPresented == false }
+        focus.tick()
+        focus.handle(.activate)
+        try await waitUntil { model.item == nil }
+        XCTAssertEqual(model.answers, ["Play"])
+        XCTAssertTrue(model.isSheetOpen && isOpen)
+    }
+
+    func testAPercentSignInATitleStaysAsItIs() {
+        let dialog = EmpoDialog("100% Orange %@" as String, emblem: "trash") {}
+        XCTAssertEqual(String(localized: dialog.title), "100% Orange %@")
+    }
+
+    func testBGoesBackOneStepAndThenClosesTheSheet() async throws {
+        let model = Model()
+        try await openSteps(model)
+        focus.handle(.move(.down))
+
+        // The second press comes before the new step is in place.
+        focus.handle(.activate)
+        focus.handle(.activate)
+        try await waitUntil { model.isLaterStep }
+        try await Task.sleep(for: .milliseconds(600))
+        focus.tick()
+        XCTAssertEqual(model.answers, [])
+
+        // The first focus is on Back, so a stray A changes nothing.
+        focus.handle(.activate)
+        try await waitUntil { !model.isLaterStep }
+        try await Task.sleep(for: .milliseconds(600))
+        focus.tick()
+
+        // The focus is back on the row that opened the step.
+        focus.handle(.activate)
+        try await waitUntil { model.isLaterStep }
+        try await Task.sleep(for: .milliseconds(50))
+
+        focus.handle(.back)
+        try await waitUntil { !model.isLaterStep }
+        XCTAssertTrue(isOpen)
+        try await Task.sleep(for: .milliseconds(50))
+        focus.handle(.back)
+        try await waitUntil { !model.isSheetOpen }
+        XCTAssertEqual(model.answers, [])
+    }
+
+    // MARK: - Helpers
+
+    private var presented: UIViewController? { window.rootViewController?.presentedViewController }
+
+    private var isOpen: Bool {
+        presented.map { !$0.isBeingPresented && !$0.isBeingDismissed } ?? false
+    }
+
+    private func open(_ id: String, _ model: Model) async throws {
+        try await show(DialogHost(model: model))
+        model.item = Question(id: id)
+        try await waitUntil { isOpen }
+        focus.tick()
+        XCTAssertNotNil(focus.focusedID)
+    }
+
+    private func openSteps(_ model: Model) async throws {
+        try await show(StepHost(model: model))
+        model.isSheetOpen = true
+        try await waitUntil { isOpen }
+        focus.tick()
+        XCTAssertNotNil(focus.focusedID)
+    }
+}
+
+private struct Question: Identifiable, Equatable {
+    let id: String
+}
+
+@MainActor
+@Observable
+private final class Model {
+    var item: Question?
+    var isSheetOpen = false
+    var isLaterStep = false
+    @ObservationIgnored var next: [String] = []
+    @ObservationIgnored var nextOnAnswer: String?
+    @ObservationIgnored var answers: [String] = []
+    @ObservationIgnored var itemsOnAnswer: [String?] = []
+    @ObservationIgnored var isClosedOnAnswer: () -> Bool = { false }
+    @ObservationIgnored var wasClosedOnAnswer: Bool?
+
+    func answer(_ id: String) {
+        answers.append(id)
+        itemsOnAnswer.append(item?.id)
+        wasClosedOnAnswer = isClosedOnAnswer()
+        if let nextOnAnswer {
+            self.nextOnAnswer = nil
+            item = Question(id: nextOnAnswer)
+        }
+    }
+}
+
+private struct DialogHost: View {
+    @Bindable var model: Model
+
+    var body: some View {
+        VStack {
+            Button("Under the dialog") {}
+                .empoSheet(isPresented: $model.isSheetOpen) {
+                    StandardSheet(title: "Sheet" as String) { Button("In the sheet") {} }
+                }
+        }
+        .questionDialog(model)
+    }
+}
+
+extension View {
+    fileprivate func questionDialog(_ model: Model) -> some View {
+        empoDialog(
+            item: Binding(
+                get: { model.item },
+                set: { item in
+                    model.item = item ?? (model.next.isEmpty ? nil : Question(id: model.next.removeFirst()))
+                })
+        ) { question in
+            EmpoDialog("\(question.id)?" as String, emblem: "trash", message: Text(verbatim: "Why.")) {
+                Button("Cancel", role: .cancel) {}
+                Button(question.id, role: question.id == "Delete" ? .destructive : nil) {
+                    model.answer(question.id)
+                }
+            }
+        }
+    }
+}
+
+private struct StepHost: View {
+    @Bindable var model: Model
+
+    var body: some View {
+        Button("Under the sheet") {}
+            .empoSheet(isPresented: $model.isSheetOpen) {
+                StandardSheet(
+                    title: (model.isLaterStep ? "Quit?" : "More") as String,
+                    barAction: model.isLaterStep
+                        ? SheetBarAction("Back" as String, symbol: .back) { show(false) }
+                        : SheetBarAction("Close" as String) { model.isSheetOpen = false }
+                ) {
+                    if model.isLaterStep {
+                        Group {
+                            SheetBodyText("Your progress will be lost." as String)
+                            SheetDestructiveButton("Quit" as String) { model.answers.append("Quit") }
+                        }
+                        .transition(.sheetStep(.later))
+                    } else {
+                        VStack {
+                            Button("Pause") { model.answers.append("Pause") }
+                            Button("Quit") { show(true) }
+                        }
+                        .transition(.sheetStep(.first))
+                    }
+                }
+                .questionDialog(model)
+            }
+    }
+
+    private func show(_ isLater: Bool) {
+        withAnimation(Motion.gentle) { model.isLaterStep = isLater }
+    }
+}
