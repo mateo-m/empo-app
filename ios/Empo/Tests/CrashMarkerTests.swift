@@ -87,6 +87,26 @@ final class CrashMarkerTests: XCTestCase {
         XCTAssertNotNil(detail?.resources.appMemoryMB)
     }
 
+    func testNextLaunchKnowsWhetherEmpoWasActiveAtTheEnd() {
+        let key = DefaultsKey.lastResignActive
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.removeObject(forKey: key)
+        let tracker = CrashTracker()
+        tracker.beginSession(
+            GameCrashDetail(
+                runner: .app, ruby: nil, resources: .read(), memoryWarning: false, appActive: true),
+            in: container)
+
+        NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+        XCTAssertEqual(CrashTracker().consumeRecovery()?.appActive, false)
+        XCTAssertNotNil(UserDefaults.standard.object(forKey: key) as? Date)
+
+        tracker.writeMarker(for: container)
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(CrashTracker().consumeRecovery()?.appActive, true)
+    }
+
     func testMemoryWarningBringsNoDeletedGameFolderBack() throws {
         let tracker = CrashTracker()
         tracker.beginSession(

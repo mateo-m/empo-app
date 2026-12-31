@@ -12,7 +12,7 @@ final class GameCrashReportTests: XCTestCase {
         runner: .gameProcess,
         ruby: GameCrashDetail.RubyVersion(setting: "auto", used: "19"),
         resources: DeviceResources(appMemoryMB: 900, freeMemoryMB: 120, thermalState: .serious),
-        memoryWarning: true)
+        memoryWarning: true, appActive: false)
 
     func testCrashReportSaysHowTheGameEnded() {
         let event = ErrorReports.gameCrashEvent(game: nil, saveLoad: nil, end: .game, detail: detail)
@@ -22,6 +22,7 @@ final class GameCrashReportTests: XCTestCase {
         XCTAssertEqual(tags["runner"], "gameProcess")
         XCTAssertEqual(tags["thermal_state"], "serious")
         XCTAssertEqual(tags["memory_warning"], "yes")
+        XCTAssertEqual(tags["app_active"], "no")
         XCTAssertEqual(tags["ruby_setting"], "auto")
         XCTAssertEqual(tags["ruby_used"], "19")
         let memory = event.context?["memory"]

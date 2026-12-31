@@ -17,6 +17,9 @@ enum ErrorReports {
     static func apply(enabled: Bool, dsn: String = ErrorReports.dsn) {
         if enabled, !dsn.isEmpty {
             guard !SentrySDK.isEnabled else { return }
+            // The SDK sends the freeze of the last launch soon after it
+            // starts, and the player can leave Empo again before that.
+            let leftAt = UserDefaults.standard.object(forKey: DefaultsKey.lastResignActive) as? Date
             SentrySDK.start { options in
                 options.dsn = dsn
                 // Sideload tools sign each copy with a new bundle ID, such
@@ -38,7 +41,15 @@ enum ErrorReports {
                 // iOS and macOS record the crash outside the app's signal
                 // handlers, and give it to the app at a later launch.
                 options.experimental.metrickit.enabledDiagnosticReports = [.crash]
+                // iOS gives no crash report when the player closes a
+                // frozen app. The SDK saves the stacks during a freeze,
+                // and sends them at the next launch when Empo ended
+                // before the freeze did. Only iOS has this.
+                #if os(iOS)
+                options.enableAppHangTracking = true
+                #else
                 options.enableAppHangTracking = false
+                #endif
                 options.enableAutoSessionTracking = false
                 options.enableAutoBreadcrumbTracking = false
                 options.enableSwizzling = false
@@ -46,7 +57,7 @@ enum ErrorReports {
                 // waits for the server. The SDK keeps unsent reports on
                 // disk, so nothing is lost without the wait.
                 options.shutdownTimeInterval = 0
-                options.beforeSend = beforeSend
+                options.beforeSend = { beforeSend($0, leftAt: leftAt) }
                 options.beforeSendLog = beforeSendLog
             }
         } else if SentrySDK.isEnabled {
@@ -54,13 +65,33 @@ enum ErrorReports {
         }
     }
 
-    nonisolated static func beforeSend(_ event: Event) -> Event? {
-        guard !isOtherAppCrash(event) else { return nil }
+    nonisolated static func beforeSend(_ event: Event, leftAt: Date? = nil) -> Event? {
+        guard !isOtherAppCrash(event), !isFreezeThatEnded(event, leftAt: leftAt) else { return nil }
         // Both stay the same for each install: the SDK sets the user to
         // an install ID when no user is set.
         event.user = nil
         event.context?["app"]?["device_app_hash"] = nil
+        // A sideload tool can put the player's name in the bundle ID.
+        event.context?["app"]?["app_identifier"] = nil
+        removeInstallPathsAndThreadNames(event)
         return event
+    }
+
+    /// The stacks of a freeze hold the full path of each binary, and the
+    /// bundle path holds an ID that stays the same for each install. Ruby
+    /// names a thread after the game's file that started it.
+    private nonisolated static func removeInstallPathsAndThreadNames(_ event: Event) {
+        let threads = event.threads ?? []
+        let stacks = threads.map(\.stacktrace) + (event.exceptions ?? []).map(\.stacktrace)
+        for frame in stacks.flatMap({ $0?.frames ?? [] }) {
+            frame.package = frame.package.map { ($0 as NSString).lastPathComponent }
+        }
+        for image in event.debugMeta ?? [] {
+            image.codeFile = image.codeFile.map { ($0 as NSString).lastPathComponent }
+        }
+        for thread in threads {
+            thread.name = nil
+        }
     }
 
     /// The SDK sets the user of a log to the install ID when no user is set.
@@ -85,6 +116,19 @@ enum ErrorReports {
         let binaries = (event.debugMeta ?? []).map(\.codeFile) + frames.compactMap(\.package)
         return !binaries.isEmpty
             && binaries.allSatisfy { binary in binary.map { !executables.contains($0) } ?? false }
+    }
+
+    /// The SDK sends a freeze as fatal when Empo ended before the SDK saw
+    /// new frames. It sees none after Empo leaves the screen, so it also
+    /// does that for a freeze that ended there. Empo learns that it left
+    /// only when its main thread runs, so the freeze ended before that.
+    /// The SDK counts freezes with short gaps as one, so this also drops
+    /// the few where the player left in a gap and Empo froze again.
+    private nonisolated static func isFreezeThatEnded(_ event: Event, leftAt: Date?) -> Bool {
+        guard event.exceptions?.first?.mechanism?.type == "AppHang" else { return false }
+        guard event.level == .fatal else { return true }
+        guard let frozeAt = event.timestamp, let leftAt else { return false }
+        return leftAt > frozeAt
     }
 
     /// The game's title and its session log. Nil when debug logs are off.
@@ -240,6 +284,7 @@ enum ErrorReports {
             tags["runner"] = detail.runner?.rawValue
             tags["thermal_state"] = String(describing: detail.resources.thermalState)
             tags["memory_warning"] = detail.memoryWarning.map { $0 ? "yes" : "no" }
+            tags["app_active"] = detail.appActive.map { $0 ? "yes" : "no" }
             tags["ruby_setting"] = detail.ruby?.setting
             tags["ruby_used"] = detail.ruby?.used
             var memory: [String: Any] = [:]

@@ -35,6 +35,8 @@ enum DefaultsKey {
     static let dataAppGroup = PreferenceKeys.dataAppGroup.name
     /// The `GameReport` of the last session that started. JSON `Data`.
     static let lastGameReport = PreferenceKeys.lastGameReport.name
+    /// When Empo last stopped being active. `Date`.
+    static let lastResignActive = PreferenceKeys.lastResignActive.name
     /// On the Mac, quit closes the open games with no question. Bool.
     static let quitClosesGamesWithoutAsking = PreferenceKeys.quitClosesGamesWithoutAsking.name
 

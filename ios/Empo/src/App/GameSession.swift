@@ -3,6 +3,7 @@
 
 import Foundation
 import GameProbe
+import UIKit
 
 /// Owns per-game engine launch: bridge configuration, patch
 /// distribution, logging, and the deferred `gamecore_setGamePath` handoff.
@@ -40,7 +41,8 @@ enum GameSession {
             GameCrashDetail(
                 runner: runner,
                 ruby: .init(core: input.core, launched: input.launchedSettings, coreSettings: coreSettings),
-                resources: .read(), memoryWarning: false),
+                resources: .read(), memoryWarning: false,
+                appActive: UIApplication.shared.applicationState == .active),
             in: container)
         sessionLogger.beginSession(
             for: game, container: container, core: input.core, debugLogsEnabled: input.debugLogsEnabled)

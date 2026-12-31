@@ -101,6 +101,58 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
         XCTAssertNotNil(ErrorReports.beforeSend(event))
     }
 
+    private func freeze(level: SentryLevel) -> Event {
+        let event = Event(level: level)
+        let exception = Exception(value: "App hanging.", type: "App Hang Fully Blocked")
+        exception.mechanism = Mechanism(type: "AppHang")
+        event.exceptions = [exception]
+        return event
+    }
+
+    func testKeepsOnlyAFreezeThatEmpoEndedIn() {
+        XCTAssertNotNil(ErrorReports.beforeSend(freeze(level: .fatal)))
+        XCTAssertNil(ErrorReports.beforeSend(freeze(level: .error)))
+    }
+
+    func testDropsAFreezeThatEndedBeforeThePlayerLeft() {
+        let event = freeze(level: .fatal)
+        event.timestamp = Date(timeIntervalSince1970: 1000)
+        XCTAssertNil(ErrorReports.beforeSend(event, leftAt: Date(timeIntervalSince1970: 1001)))
+        XCTAssertNotNil(ErrorReports.beforeSend(event, leftAt: Date(timeIntervalSince1970: 999)))
+    }
+
+    func testDropsTheBundleID() {
+        let event = Event(level: .error)
+        event.context = ["app": ["app_identifier": "com.player.empo", "app_name": "Empo"]]
+        let app = ErrorReports.beforeSend(event)?.context?["app"]
+        XCTAssertNil(app?["app_identifier"])
+        XCTAssertNotNil(app?["app_name"])
+    }
+
+    func testAFreezeHoldsNoInstallPathAndNoThreadName() {
+        let folder = "/private/var/containers/Bundle/Application/3F2504E0/Empo.app"
+        func stack() -> SentryStacktrace {
+            let frame = Frame()
+            frame.package = "\(folder)/Empo"
+            return SentryStacktrace(frames: [frame], registers: [:])
+        }
+        let event = freeze(level: .fatal)
+        event.exceptions?.first?.stacktrace = stack()
+        let thread = SentryThread(threadId: 1)
+        thread.name = "Scene_Map.rb:12"
+        thread.stacktrace = stack()
+        event.threads = [thread]
+        let image = DebugMeta()
+        image.codeFile = "\(folder)/Frameworks/MkxpCore.framework/MkxpCore"
+        event.debugMeta = [image]
+
+        let sent = ErrorReports.beforeSend(event)
+        XCTAssertEqual(sent?.exceptions?.first?.stacktrace?.frames.first?.package, "Empo")
+        XCTAssertEqual(sent?.threads?.first?.stacktrace?.frames.first?.package, "Empo")
+        XCTAssertNil(sent?.threads?.first?.name)
+        XCTAssertEqual(sent?.debugMeta?.first?.codeFile, "MkxpCore")
+    }
+
     func testDropsTheInstallIDOfALog() {
         let log = SentryLog(
             level: .warn, body: "The game ended while Empo was in the background.",
