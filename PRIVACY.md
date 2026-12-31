@@ -21,6 +21,7 @@ function that Empo does not have. A report holds:
 - For a close in the background: the game engine, whether the game ran in its
   own process, whether Empo or only the game closed, and whether the game was
   loading, running, or paused.
+- For a crash: whether Empo was on the screen or the player had left it.
 - Whether the game loaded a save in that play session, and how many seconds ago.
 - The name of the game, and the end of the game's log for that play session,
   when **Debug logs** is on. The log holds what the game engine wrote, such as
@@ -33,6 +34,10 @@ When Empo itself crashes, iOS or macOS gives Empo a crash report at a later
 launch, and Empo sends it to Rustrak too. It holds the type of the crash, the
 list of the functions that ran in Empo at that time, the version of Empo, and
 details of the device.
+
+When Empo stops responding and closes before it recovers, Empo sends a report at
+the next launch. It holds the list of the functions that ran in Empo at that
+time, the version of Empo, and details of the device.
 
 Once a day, iOS tells Empo how many times it closed Empo in the background. When
 iOS closed Empo to free memory, Empo sends these counts to Rustrak, with the

@@ -38,7 +38,15 @@ enum ErrorReports {
                 // iOS and macOS record the crash outside the app's signal
                 // handlers, and give it to the app at a later launch.
                 options.experimental.metrickit.enabledDiagnosticReports = [.crash]
+                // iOS gives no crash report when the player closes a
+                // frozen app. The SDK saves the stacks during a freeze,
+                // and sends them at the next launch when Empo ended
+                // before the freeze did. Only iOS has this.
+                #if os(iOS)
+                options.enableAppHangTracking = true
+                #else
                 options.enableAppHangTracking = false
+                #endif
                 options.enableAutoSessionTracking = false
                 options.enableAutoBreadcrumbTracking = false
                 options.enableSwizzling = false
@@ -55,7 +63,7 @@ enum ErrorReports {
     }
 
     nonisolated static func beforeSend(_ event: Event) -> Event? {
-        guard !isOtherAppCrash(event) else { return nil }
+        guard !isOtherAppCrash(event), !isFreezeThatEnded(event) else { return nil }
         // Both stay the same for each install: the SDK sets the user to
         // an install ID when no user is set.
         event.user = nil
@@ -85,6 +93,11 @@ enum ErrorReports {
         let binaries = (event.debugMeta ?? []).map(\.codeFile) + frames.compactMap(\.package)
         return !binaries.isEmpty
             && binaries.allSatisfy { binary in binary.map { !executables.contains($0) } ?? false }
+    }
+
+    /// The SDK sends a freeze as fatal when Empo ended during it.
+    private nonisolated static func isFreezeThatEnded(_ event: Event) -> Bool {
+        event.exceptions?.first?.mechanism?.type == "AppHang" && event.level != .fatal
     }
 
     /// The game's title and its session log. Nil when debug logs are off.
@@ -240,6 +253,7 @@ enum ErrorReports {
             tags["runner"] = detail.runner?.rawValue
             tags["thermal_state"] = String(describing: detail.resources.thermalState)
             tags["memory_warning"] = detail.memoryWarning.map { $0 ? "yes" : "no" }
+            tags["app_active"] = detail.appActive.map { $0 ? "yes" : "no" }
             tags["ruby_setting"] = detail.ruby?.setting
             tags["ruby_used"] = detail.ruby?.used
             var memory: [String: Any] = [:]

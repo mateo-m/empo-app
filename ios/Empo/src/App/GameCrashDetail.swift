@@ -13,6 +13,9 @@ struct GameCrashDetail: Codable, Equatable {
     var resources: DeviceResources
     /// Nil on Mac, which sends no memory warning.
     var memoryWarning: Bool?
+    /// False after the player opened the app switcher, or something else
+    /// covered Empo. Nil in a marker from Empo 0.14.3 or earlier.
+    var appActive: Bool?
 
     struct RubyVersion: Codable, Equatable {
         /// "auto", or the version that the game settings fix. Nil for a

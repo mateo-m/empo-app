@@ -101,6 +101,19 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
         XCTAssertNotNil(ErrorReports.beforeSend(event))
     }
 
+    private func freeze(level: SentryLevel) -> Event {
+        let event = Event(level: level)
+        let exception = Exception(value: "App hanging.", type: "App Hang Fully Blocked")
+        exception.mechanism = Mechanism(type: "AppHang")
+        event.exceptions = [exception]
+        return event
+    }
+
+    func testKeepsOnlyAFreezeThatEmpoEndedIn() {
+        XCTAssertNotNil(ErrorReports.beforeSend(freeze(level: .fatal)))
+        XCTAssertNil(ErrorReports.beforeSend(freeze(level: .error)))
+    }
+
     func testDropsTheInstallIDOfALog() {
         let log = SentryLog(
             level: .warn, body: "The game ended while Empo was in the background.",

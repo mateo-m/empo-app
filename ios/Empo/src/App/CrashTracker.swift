@@ -49,6 +49,17 @@ final class CrashTracker {
                 self?.rewriteMarker()
             }
         }
+        for (name, isActive) in [
+            (UIApplication.willResignActiveNotification, false),
+            (UIApplication.didBecomeActiveNotification, true),
+        ] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.session?.appActive = isActive
+                    self?.rewriteMarker()
+                }
+            }
+        }
         center.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main)
         {
             [weak self] _ in
