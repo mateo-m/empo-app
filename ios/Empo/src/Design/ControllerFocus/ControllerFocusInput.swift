@@ -54,6 +54,13 @@ final class ControllerFocusInput: NSObject {
         connected.forEach(connect)
     }
 
+    /// The display link keeps this object alive until then.
+    func stop() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        pads.values.forEach(disconnect)
+    }
+
     private func connect(_ pad: GCController) {
         #if DEBUG
         guard UITestVirtualController.admits(pad) else { return }

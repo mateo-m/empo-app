@@ -298,6 +298,7 @@ final class ControllerFocusTests: XCTestCase {
         let dpad = try XCTUnwrap(pad.extendedGamepad?.dpad)
         let input = ControllerFocusInput(focus: focus) { true }
         input.start()
+        defer { input.stop() }
         NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
         focus.handle(.activate)
         XCTAssertEqual(focus.focusedID, slider.id)
@@ -310,8 +311,6 @@ final class ControllerFocusTests: XCTestCase {
         let moved = expectation(
             for: NSPredicate { [unowned self] _, _ in focus.focusedID == beside.id }, evaluatedWith: nil)
         wait(for: [moved], timeout: 5)
-        dpad.setValueForXAxis(0, yAxis: 0)
-        NotificationCenter.default.post(name: .GCControllerDidDisconnect, object: pad)
     }
 
     // MARK: - Helpers
