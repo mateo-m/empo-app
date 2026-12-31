@@ -133,7 +133,7 @@ private struct ControllerFocusMoreModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         action.run = run
-        return content.environment(\.controllerFocusMore, action)
+        return content.environment(\.controllerFocusMore, run == nil ? nil : action)
     }
 }
 
@@ -239,7 +239,7 @@ private struct ControllerFocusTargetModifier: ViewModifier {
                 // under each item.
                 ZStack {
                     if isFocused {
-                        ControllerFocusRingView(ring: ring)
+                        ControllerFocusRingView(ring: ring, showsMore: more != nil)
                             .transition(.opacity)
                     }
                 }
@@ -282,11 +282,23 @@ private struct ControllerFocusAnchor: UIViewRepresentable {
 
 private struct ControllerFocusRingView: View {
     let ring: ControllerFocusRing
+    /// Y does something here.
+    let showsMore: Bool
     @Environment(\.controllerFocusRingColor) private var color
     @Environment(\.controllerFocusRingOutset) private var outset
 
     var body: some View {
         shape
+            .overlay(alignment: .topTrailing) {
+                if showsMore {
+                    Image(systemName: ControllerFocus.shared.moreSymbolName)
+                        .symbolVariant(.fill)
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, Color.brand)
+                        .font(.system(size: 22, weight: .semibold))
+                        .offset(x: 5, y: -5)
+                }
+            }
             .padding(-outset)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

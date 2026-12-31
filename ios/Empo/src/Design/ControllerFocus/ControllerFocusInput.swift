@@ -87,8 +87,11 @@ final class ControllerFocusInput: NSObject {
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        let pressed = pads.reduce(into: Set<PadInput>()) {
-            $0.formUnion(read($1.value.physicalInputProfile, of: $1.key))
+        var pressed = Set<PadInput>()
+        for (id, pad) in pads {
+            let inputs = read(pad.physicalInputProfile, of: id)
+            pressed.formUnion(inputs)
+            if !inputs.isSubset(of: held) { nameMore(on: pad) }
         }
         let presses = PadInput.allCases.filter { pressed.contains($0) && !held.contains($0) }
         held = pressed
@@ -114,6 +117,11 @@ final class ControllerFocusInput: NSObject {
             self.repeating = (repeating.input, link.timestamp + Self.repeatInterval)
         }
         focus.tick()
+    }
+
+    private func nameMore(on pad: GCController) {
+        let name = pad.physicalInputProfile.buttons[GCInputButtonY]?.sfSymbolsName ?? "y.circle"
+        if focus.moreSymbolName != name { focus.moreSymbolName = name }
     }
 
     private func read(_ profile: GCPhysicalInputProfile, of pad: ObjectIdentifier) -> Set<PadInput> {
