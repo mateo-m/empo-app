@@ -10,11 +10,11 @@ enum ErrorReports {
     /// writes the backtrace of a script error just before the message.
     private static let logTailBytes = 256 * 1024
 
-    private static var dsn: String {
+    private nonisolated static var dsn: String {
         (Bundle.main.object(forInfoDictionaryKey: "EmpoSentryDSN") as? String) ?? ""
     }
 
-    static func apply(enabled: Bool) {
+    static func apply(enabled: Bool, dsn: String = ErrorReports.dsn) {
         if enabled, !dsn.isEmpty {
             guard !SentrySDK.isEnabled else { return }
             SentrySDK.start { options in
@@ -42,6 +42,10 @@ enum ErrorReports {
                 options.enableAutoSessionTracking = false
                 options.enableAutoBreadcrumbTracking = false
                 options.enableSwizzling = false
+                // close() blocks its thread for up to this time while it
+                // waits for the server. The SDK keeps unsent reports on
+                // disk, so nothing is lost without the wait.
+                options.shutdownTimeInterval = 0
                 options.beforeSend = beforeSend
                 options.beforeSendLog = beforeSendLog
             }
