@@ -76,6 +76,7 @@ struct RootView: View {
                 splashDismissed: splashDismissed,
                 dormant: libraryDormant
             )
+            .controllerFocusExcluded(showSplash)
             // Flatten first. Without this, the fade applies to
             // each layer on its own, so the loading banner turns
             // see-through over the grid and the library shows for a

@@ -12,7 +12,7 @@ struct ControllerFocusScopeID: Hashable {
     private let raw = UUID()
 }
 
-enum ControllerFocusDirection: CaseIterable {
+enum ControllerFocusDirection {
     case up, down, left, right
 }
 
@@ -38,7 +38,6 @@ final class ControllerFocusTarget {
     weak var anchor: UIView?
     var activate: () -> Void = {}
     var more: (() -> Void)?
-    var isDefault = false
 
     /// In window coordinates. Nil while the anchor is out of a window or
     /// has no size.
@@ -48,15 +47,37 @@ final class ControllerFocusTarget {
     }
 }
 
+/// A view that fills a scope. It tells which screen the scope is on.
+@MainActor
+final class ControllerFocusScopeRoot {
+    weak var view: UIView?
+}
+
 /// The root content, a sheet, or a dialog. Only the top scope is
 /// navigable.
-struct ControllerFocusScope {
+@MainActor
+private struct ControllerFocusScope {
     let id: ControllerFocusScopeID
+    let root: ControllerFocusScopeRoot
     /// Presentation order. The highest is the top.
     let order: Int
     /// What B does when no navigation stack can pop.
-    var dismiss: (() -> Void)?
-    var lastFocused: ControllerFocusTargetID?
+    let dismiss: (() -> Void)?
+    /// Where the focus was on each page of the scope's navigation stack,
+    /// so going back finds the row that opened the page.
+    let places = NSMapTable<AnyObject, ControllerFocusPlace>.weakToStrongObjects()
+}
+
+/// Where the focus was on one page. The frame finds the nearest target
+/// when the focused one went away.
+private final class ControllerFocusPlace {
+    var id: ControllerFocusTargetID
+    var frame: CGRect
+
+    init(id: ControllerFocusTargetID, frame: CGRect) {
+        self.id = id
+        self.frame = frame
+    }
 }
 
 /// Focus for people who use Empo with a controller alone. iOS has no
@@ -76,10 +97,6 @@ final class ControllerFocus {
     @ObservationIgnored private var targets: [ControllerFocusTargetID: Registration] = [:]
     @ObservationIgnored private var scopes: [ControllerFocusScopeID: ControllerFocusScope] = [:]
     @ObservationIgnored private var nextOrder = 0
-    /// Where the focused target was, so the next focus can land on the
-    /// nearest one when it goes away.
-    @ObservationIgnored private var focusedFrame: CGRect?
-    @ObservationIgnored private var lost: (frame: CGRect, scope: ControllerFocusScopeID)?
     @ObservationIgnored private var pendingMove: PendingMove?
 
     private struct Registration {
@@ -104,19 +121,19 @@ final class ControllerFocus {
 
     /// A new scope is the top one, so focus leaves the scope under it
     /// until the new scope's targets register.
-    func openScope(_ id: ControllerFocusScopeID, dismiss: (() -> Void)?) {
+    func openScope(
+        _ id: ControllerFocusScopeID, root: ControllerFocusScopeRoot, dismiss: (() -> Void)?
+    ) {
         guard scopes[id] == nil else { return }
-        scopes[id] = ControllerFocusScope(id: id, order: nextOrder, dismiss: dismiss)
+        scopes[id] = ControllerFocusScope(id: id, root: root, order: nextOrder, dismiss: dismiss)
         nextOrder += 1
         hasScopeOverRoot = scopes.count > 1
         focusedID = nil
-        lost = nil
     }
 
     func closeScope(_ id: ControllerFocusScopeID) {
         guard scopes.removeValue(forKey: id) != nil else { return }
         hasScopeOverRoot = scopes.count > 1
-        if lost?.scope == id { lost = nil }
         if focusedTarget == nil {
             focusedID = nil
             resolveFocus()
@@ -128,10 +145,7 @@ final class ControllerFocus {
     }
 
     func unregister(_ target: ControllerFocusTarget) {
-        guard let registration = targets.removeValue(forKey: target.id), target.id == focusedID else {
-            return
-        }
-        if let frame = target.frame ?? focusedFrame { lost = (frame, registration.scope) }
+        targets[target.id] = nil
     }
 
     // MARK: - Input
@@ -140,6 +154,10 @@ final class ControllerFocus {
     /// because going back needs no focus.
     func handle(_ command: ControllerCommand) {
         pendingMove = nil
+        guard !isCovered else {
+            if command == .back { ControllerFocusUIKit.dismissShareSheet(in: window) }
+            return
+        }
         if command == .back {
             isActive = true
             back()
@@ -148,7 +166,11 @@ final class ControllerFocus {
         guard isActive, let current = focusedTarget else {
             isActive = true
             resolveFocus()
-            if let focusedTarget { ControllerFocusUIKit.reveal(focusedTarget) }
+            if let focusedTarget {
+                ControllerFocusUIKit.reveal(focusedTarget)
+            } else if case .move(let direction) = command {
+                scrollText(direction)
+            }
             return
         }
         switch command {
@@ -163,13 +185,17 @@ final class ControllerFocus {
     /// targets register after the sheet appears, and lazy rows register
     /// only once a scroll brings them in, so focus resolves here.
     func tick() {
-        guard isActive else { return }
+        guard isActive, !isCovered else { return }
         if let pendingMove, let current = focusedTarget {
             if moveFocus(pendingMove.direction, from: current) || pendingMove.scroll.isDone {
                 self.pendingMove = nil
             }
         }
-        resolveFocus()
+        if let current = focusedTarget {
+            remember(current)
+        } else {
+            resolveFocus()
+        }
     }
 
     func deactivate() {
@@ -177,70 +203,115 @@ final class ControllerFocus {
         pendingMove = nil
     }
 
+    /// True while a screen that is not the top scope is in front: an
+    /// alert, a share sheet, or a sheet on its way in or out. The
+    /// controller must not act on what is under it.
+    private var isCovered: Bool {
+        guard let window, let topScope else { return false }
+        return !ControllerFocusUIKit.isInFront(topScope.root.view, in: window)
+    }
+
     // MARK: - Focus
 
     private var focusedTarget: ControllerFocusTarget? {
         guard let focusedID, let registration = targets[focusedID],
-            registration.scope == topScope?.id, registration.target.frame != nil
+            registration.scope == topScope?.id, registration.target.frame != nil,
+            page(of: registration.target) != nil
         else { return nil }
         return registration.target
     }
 
-    private var topTargets: [ControllerFocusTarget] {
+    /// The targets of the top scope that a move can reach. The page under
+    /// a pushed one keeps its targets until the push ends.
+    private var reachable: [(target: ControllerFocusTarget, frame: CGRect)] {
         guard let top = topScope?.id else { return [] }
-        return targets.values.filter { $0.scope == top }.map(\.target)
+        return targets.values.compactMap { registration in
+            guard registration.scope == top, page(of: registration.target) != nil else { return nil }
+            return registration.target.frame.map { (registration.target, $0) }
+        }
+    }
+
+    private func page(of target: ControllerFocusTarget) -> AnyObject? {
+        target.anchor.flatMap(ControllerFocusUIKit.frontPage(of:))
     }
 
     private func focus(_ target: ControllerFocusTarget) {
         focusedID = target.id
-        focusedFrame = target.frame
-        lost = nil
-        if let scope = targets[target.id]?.scope { scopes[scope]?.lastFocused = target.id }
+        remember(target)
         if isActive { ControllerFocusUIKit.reveal(target) }
+    }
+
+    private func remember(_ target: ControllerFocusTarget) {
+        guard let frame = target.frame, let page = page(of: target), let places = topScope?.places else {
+            return
+        }
+        if let place = places.object(forKey: page) {
+            place.id = target.id
+            place.frame = frame
+        } else {
+            places.setObject(ControllerFocusPlace(id: target.id, frame: frame), forKey: page)
+        }
     }
 
     private func move(_ direction: ControllerFocusDirection, from current: ControllerFocusTarget) {
         guard !moveFocus(direction, from: current) else { return }
-        if let scroll = ControllerFocusUIKit.stepScroll(around: current, direction) {
-            pendingMove = PendingMove(direction: direction, scroll: scroll)
+        guard let scrollView = ControllerFocusUIKit.scrollView(around: current, thatMoves: direction) else {
+            scrollText(direction)
+            return
         }
+        let scroll = ControllerFocusUIKit.step(scrollView, direction)
+        pendingMove = PendingMove(direction: direction, scroll: scroll)
     }
 
+    /// Text that no target sits in, such as a license or a long note over
+    /// pinned buttons, scrolls when a move has nowhere to go.
+    private func scrollText(_ direction: ControllerFocusDirection) {
+        guard let root = topScope?.root.view else { return }
+        let anchors = reachable.compactMap(\.target.anchor)
+        guard
+            let text = ControllerFocusUIKit.scrollView(on: root, without: anchors, thatMoves: direction)
+        else { return }
+        _ = ControllerFocusUIKit.step(text, direction)
+    }
+
+    /// The focus leaves a scroll view only once it is at its end, so a
+    /// move past the last row on screen brings in the next rows and does
+    /// not jump to a pinned button.
     private func moveFocus(_ direction: ControllerFocusDirection, from current: ControllerFocusTarget) -> Bool
     {
         guard let origin = current.frame else { return false }
-        let candidates = topTargets.compactMap { target in
-            target === current ? nil : target.frame.map { (id: target.id, frame: $0) }
+        let scrollView = ControllerFocusUIKit.scrollView(around: current, thatMoves: direction)
+        let candidates = reachable.filter { candidate in
+            candidate.target !== current
+                && scrollView.map { candidate.target.anchor?.isDescendant(of: $0) == true } ?? true
         }
-        guard let next = Self.nextTarget(from: origin, direction: direction, candidates: candidates),
-            let target = targets[next]?.target
-        else { return false }
+        let next = Self.nextTarget(
+            from: origin, direction: direction, candidates: candidates.map { ($0.target.id, $0.frame) })
+        guard let next, let target = targets[next]?.target else { return false }
         focus(target)
         return true
     }
 
-    /// The first focus of a scope: the target it last had, else the
-    /// nearest to the one that went away, else the one marked as the
-    /// default, else the top-leading one on screen.
+    /// The first focus of a page: the target it last had, else the
+    /// nearest to where that was, else the top-leading one on screen.
     private func resolveFocus() {
-        guard focusedTarget == nil, let top = topScope else { return }
-        let candidates = topTargets.compactMap { target in target.frame.map { (target: target, frame: $0) } }
-        guard !candidates.isEmpty else { return }
-        if let last = top.lastFocused, let target = candidates.first(where: { $0.target.id == last }) {
-            focus(target.target)
-        } else if let lost, lost.scope == top.id,
-            let nearest = candidates.min(by: {
-                $0.frame.distance(to: lost.frame) < $1.frame.distance(to: lost.frame)
-            })
-        {
-            focus(nearest.target)
-        } else {
-            let visible = candidates.filter { ControllerFocusUIKit.isOnScreen($0.target) }
-            let pool = visible.isEmpty ? candidates : visible
-            let first =
-                pool.first(where: \.target.isDefault) ?? pool.min { Self.readsBefore($0.frame, $1.frame) }
-            if let first { focus(first.target) }
+        guard focusedTarget == nil, let places = topScope?.places else { return }
+        let candidates = reachable
+        let place = candidates.lazy
+            .compactMap { self.page(of: $0.target) }
+            .compactMap { places.object(forKey: $0) }
+            .first
+        if let place {
+            let last = candidates.first { $0.target.id == place.id }
+            let nearest = candidates.min {
+                $0.frame.distance(to: place.frame) < $1.frame.distance(to: place.frame)
+            }
+            if let target = (last ?? nearest)?.target { focus(target) }
+            return
         }
+        let visible = candidates.filter { ControllerFocusUIKit.isOnScreen($0.target) }
+        let pool = visible.isEmpty ? candidates : visible
+        if let first = pool.min(by: { Self.readsBefore($0.frame, $1.frame) }) { focus(first.target) }
     }
 
     // MARK: - Back

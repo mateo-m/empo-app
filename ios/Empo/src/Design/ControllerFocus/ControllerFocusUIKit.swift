@@ -44,27 +44,67 @@ enum ControllerFocusUIKit {
         }
     }
 
-    /// Scrolls the nearest scroll view around the target that can move
-    /// in `direction` by one step. Nil when none can.
-    static func stepScroll(
-        around target: ControllerFocusTarget, _ direction: ControllerFocusDirection
-    ) -> ControllerFocusStepScroll? {
-        guard let anchor = target.anchor else { return nil }
-        for scrollView in scrollViews(around: anchor) {
-            let visible = scrollView.bounds.inset(by: scrollView.adjustedContentInset)
-            var offset = scrollView.contentOffset
-            switch direction {
-            case .up: offset.y -= visible.height * stepFraction
-            case .down: offset.y += visible.height * stepFraction
-            case .left: offset.x -= visible.width * stepFraction
-            case .right: offset.x += visible.width * stepFraction
-            }
-            offset = clamped(offset, in: scrollView)
-            guard offset != scrollView.contentOffset else { continue }
-            scrollView.setContentOffset(offset, animated: true)
-            return ControllerFocusStepScroll(scrollView: scrollView, offset: offset)
+    /// The nearest scroll view around the target that can still move in
+    /// `direction`.
+    static func scrollView(
+        around target: ControllerFocusTarget, thatMoves direction: ControllerFocusDirection
+    ) -> UIScrollView? {
+        target.anchor.flatMap { anchor in
+            scrollViews(around: anchor).first { canMove($0, direction) }
         }
-        return nil
+    }
+
+    /// The largest scroll view on the front page of `root` that can still
+    /// move in `direction` and holds none of the anchors.
+    static func scrollView(
+        on root: UIView, without anchors: [UIView], thatMoves direction: ControllerFocusDirection
+    ) -> UIScrollView? {
+        let controller = viewController(of: root).flatMap(navigationController(around:))?.topViewController
+        return descendants(of: controller?.view ?? root.superview ?? root)
+            .compactMap { $0 as? UIScrollView }
+            .filter { scrollView in
+                scrollView.isScrollEnabled && canMove(scrollView, direction)
+                    && !anchors.contains { $0.isDescendant(of: scrollView) }
+            }
+            .max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+    }
+
+    static func step(
+        _ scrollView: UIScrollView, _ direction: ControllerFocusDirection
+    ) -> ControllerFocusStepScroll {
+        let offset = stepOffset(scrollView, direction)
+        scrollView.setContentOffset(offset, animated: true)
+        return ControllerFocusStepScroll(scrollView: scrollView, offset: offset)
+    }
+
+    private static func canMove(_ scrollView: UIScrollView, _ direction: ControllerFocusDirection) -> Bool {
+        let step = stepOffset(scrollView, direction)
+        // A layout rounds its content to a fraction of a point.
+        return abs(step.x - scrollView.contentOffset.x) >= 1 || abs(step.y - scrollView.contentOffset.y) >= 1
+    }
+
+    private static func stepOffset(
+        _ scrollView: UIScrollView, _ direction: ControllerFocusDirection
+    ) -> CGPoint {
+        let visible = scrollView.bounds.inset(by: scrollView.adjustedContentInset)
+        var offset = scrollView.contentOffset
+        switch direction {
+        case .up: offset.y -= visible.height * stepFraction
+        case .down: offset.y += visible.height * stepFraction
+        case .left: offset.x -= visible.width * stepFraction
+        case .right: offset.x += visible.width * stepFraction
+        }
+        let end = clamped(offset, in: scrollView)
+        // A move down must not pull back a scroll view that rests outside
+        // its limits.
+        switch direction {
+        case .up, .down: return CGPoint(x: scrollView.contentOffset.x, y: end.y)
+        case .left, .right: return CGPoint(x: end.x, y: scrollView.contentOffset.y)
+        }
+    }
+
+    private static func descendants(of view: UIView) -> [UIView] {
+        view.subviews.flatMap { [$0] + descendants(of: $0) }
     }
 
     /// The target shows inside the window and inside the visible part of
@@ -92,6 +132,20 @@ enum ControllerFocusUIKit {
         return true
     }
 
+    /// The page of the navigation stack that holds the view, or the
+    /// view's window outside a stack. Nil while another page is on top.
+    static func frontPage(of view: UIView) -> AnyObject? {
+        for responder in sequence(first: view as UIResponder, next: \.next) {
+            // The bar's buttons belong to the page in front.
+            if let navigation = responder as? UINavigationController { return navigation.topViewController }
+            guard let page = responder as? UIViewController, let navigation = page.navigationController,
+                page.parent === navigation
+            else { continue }
+            return navigation.topViewController === page ? page : nil
+        }
+        return view.window
+    }
+
     /// False while the top sheet turned off its swipe down.
     static func topPresentationCanDismiss(in window: UIWindow?) -> Bool {
         guard let presented = topPresented(in: window), presented !== window?.rootViewController else {
@@ -102,16 +156,27 @@ enum ControllerFocusUIKit {
         return presentation.delegate?.presentationControllerShouldDismiss?(presentation) ?? true
     }
 
-    /// A system alert is up. Alerts are not scopes yet, so the controller
-    /// must not act on the screen under one.
-    static func showsAlert(in window: UIWindow?) -> Bool {
-        topPresented(in: window) is UIAlertController
+    /// The view is on the screen that shows in front of all others.
+    static func isInFront(_ view: UIView?, in window: UIWindow) -> Bool {
+        guard let view, view.window === window, let owner = viewController(of: view) else { return false }
+        let screen = sequence(first: owner, next: \.parent).reduce(owner) { $1 }
+        return screen === topPresented(in: window)
     }
 
+    /// The system draws the share sheet, so B can only close it.
+    static func dismissShareSheet(in window: UIWindow?) {
+        guard let share = topPresented(in: window) as? UIActivityViewController else { return }
+        share.presentingViewController?.dismiss(animated: true)
+    }
+
+    /// An active search field is a presented controller too, but the
+    /// screen it searches stays in front.
     private static func topPresented(in window: UIWindow?) -> UIViewController? {
         var top = window?.rootViewController
-        while let next = top?.presentedViewController, !next.isBeingDismissed {
-            top = next
+        var last = top
+        while let next = last?.presentedViewController, !next.isBeingDismissed {
+            if !(next is UISearchController) { top = next }
+            last = next
         }
         return top
     }

@@ -353,14 +353,14 @@ class AppWindow: UIWindow {
     private static func startControllerFocus(in window: AppWindow) {
         let focus = ControllerFocus.shared
         focus.window = window
+        #if DEBUG
         // A unit test drives snapshot pads in this host app, and their
         // presses must not act on its screen.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        let input = ControllerFocusInput(focus: focus) { [weak window] in
-            // A game in front owns the controller until a sheet opens
-            // over it.
-            guard AppState.shared.phase != .playing || focus.hasScopeOverRoot else { return false }
-            return !ControllerFocusUIKit.showsAlert(in: window)
+        #endif
+        // A game in front owns the controller until a sheet opens over it.
+        let input = ControllerFocusInput(focus: focus) {
+            AppState.shared.phase != .playing || focus.hasScopeOverRoot
         }
         input.start()
         controllerFocusInput = input

@@ -87,9 +87,12 @@ final class ControllerFocusInput: NSObject {
         // while the button is down.
         guard acceptsInput() else {
             repeating = nil
+            focus.deactivate()
             return
         }
-        for input in presses {
+        // Two arms of a D-pad pressed at once are one diagonal push.
+        let directions = presses.filter(\.repeats)
+        for input in presses where !input.repeats || input == directions.first {
             focus.handle(input.command)
             if input.repeats { repeating = (input, link.timestamp + Self.repeatDelay) }
         }

@@ -12,15 +12,21 @@ import XCTest
 final class ControllerFocusTests: XCTestCase {
     private var focus: ControllerFocus!
     private var window: UIWindow!
+    /// Fills the window. A scope finds its text under it.
+    private var content: UIView!
     private var root: ControllerFocusScopeID!
+    private var roots: [ControllerFocusScopeRoot] = []
     private var activated: [String] = []
 
     override func setUp() async throws {
         focus = ControllerFocus()
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        content = UIView(frame: window.bounds)
+        window.addSubview(content)
         root = ControllerFocusScopeID()
+        roots = []
         activated = []
-        focus.openScope(root, dismiss: nil)
+        open(root)
     }
 
     override func tearDown() async throws {
@@ -106,7 +112,7 @@ final class ControllerFocusTests: XCTestCase {
         addTarget("root top", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         addTarget("root bottom", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
         let sheet = ControllerFocusScopeID()
-        focus.openScope(sheet, dismiss: nil)
+        open(sheet)
         let top = addTarget("sheet top", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
         let bottom = addTarget("sheet bottom", CGRect(x: 0, y: 500, width: 100, height: 50), in: sheet)
 
@@ -128,7 +134,7 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, opener.id)
 
         let sheet = ControllerFocusScopeID()
-        focus.openScope(sheet, dismiss: nil)
+        open(sheet)
         let inSheet = addTarget("in sheet", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
         focus.tick()
         XCTAssertEqual(focus.focusedID, inSheet.id)
@@ -146,7 +152,7 @@ final class ControllerFocusTests: XCTestCase {
 
         var dismissals = 0
         let sheet = ControllerFocusScopeID()
-        focus.openScope(sheet) { dismissals += 1 }
+        open(sheet) { dismissals += 1 }
         addTarget("in sheet", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
 
         focus.handle(.back)
@@ -165,16 +171,6 @@ final class ControllerFocusTests: XCTestCase {
         focus.handle(.move(.up))
         XCTAssertTrue(focus.isActive)
         XCTAssertEqual(focus.focusedID, bottom.id)
-    }
-
-    func testTheDefaultTargetTakesTheFirstFocus() {
-        addTarget("top", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
-        let preferred = addTarget("preferred", CGRect(x: 0, y: 300, width: 100, height: 50), in: root)
-        preferred.isDefault = true
-
-        focus.handle(.activate)
-
-        XCTAssertEqual(focus.focusedID, preferred.id)
     }
 
     func testFocusGoesToTheNearestTargetWhenTheFocusedOneGoesAway() {
@@ -201,14 +197,113 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(activated, ["card settings"])
     }
 
+    // MARK: - Pages
+
+    func testGoingBackFindsTheRowThatOpenedThePage() {
+        let first = page()
+        let navigation = UINavigationController(rootViewController: first)
+        window.rootViewController = navigation
+        window.isHidden = false
+        window.layoutIfNeeded()
+        addTarget("top row", CGRect(x: 0, y: 200, width: 100, height: 50), in: root, on: first.view)
+        let opener = addTarget(
+            "opener", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: first.view)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, opener.id)
+
+        let second = page()
+        navigation.pushViewController(second, animated: false)
+        window.layoutIfNeeded()
+        let top = addTarget(
+            "pushed top", CGRect(x: 0, y: 200, width: 100, height: 50), in: root, on: second.view)
+        addTarget("pushed row", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: second.view)
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, top.id)
+
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, opener.id)
+    }
+
+    func testAScreenOverTheTopScopeKeepsPressesFromIt() {
+        let controller = page()
+        window.rootViewController = controller
+        window.isHidden = false
+        let scope = ControllerFocusScopeID()
+        open(scope, view: controller.view)
+        addTarget("row", CGRect(x: 0, y: 200, width: 100, height: 50), in: scope, on: controller.view)
+        focus.window = window
+        focus.handle(.activate)
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["row"])
+
+        controller.present(
+            UIAlertController(title: "", message: nil, preferredStyle: .alert), animated: false)
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["row"])
+    }
+
+    // MARK: - Scrolling
+
+    func testAMoveScrollsTheListToItsEndBeforeItLeavesForAPinnedButton() {
+        let scrollView = scrollView(height: 600, content: 700)
+        addTarget("row", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: scrollView)
+        let pinned = addTarget("pinned", CGRect(x: 0, y: 650, width: 100, height: 50), in: root)
+        focus.handle(.move(.up))
+        focus.handle(.move(.down))
+        XCTAssertNotEqual(focus.focusedID, pinned.id)
+
+        scrollView.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, pinned.id)
+    }
+
+    func testAMoveWithNowhereToGoScrollsTheTextOverPinnedButtons() {
+        let scrollView = scrollView(height: 600, content: 2000)
+        addTarget("pinned", CGRect(x: 0, y: 650, width: 100, height: 50), in: root)
+        focus.handle(.move(.down))
+        XCTAssertEqual(scrollView.contentOffset.y, 0)
+
+        focus.handle(.move(.down))
+        let scrolled = expectation(
+            for: NSPredicate { _, _ in scrollView.contentOffset.y > 300 }, evaluatedWith: nil)
+        wait(for: [scrolled], timeout: 5)
+    }
+
     // MARK: - Helpers
+
+    private func open(
+        _ scope: ControllerFocusScopeID, view: UIView? = nil, dismiss: (() -> Void)? = nil
+    ) {
+        let root = ControllerFocusScopeRoot()
+        root.view = view ?? content
+        roots.append(root)
+        focus.openScope(scope, root: root, dismiss: dismiss)
+    }
+
+    private func page() -> UIViewController {
+        let controller = UIViewController()
+        controller.view.frame = window.bounds
+        return controller
+    }
+
+    private func scrollView(height: CGFloat, content contentHeight: CGFloat) -> UIScrollView {
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: height))
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentSize = CGSize(width: 400, height: contentHeight)
+        window.isHidden = false
+        content.addSubview(scrollView)
+        return scrollView
+    }
 
     @discardableResult
     private func addTarget(
-        _ name: String, _ frame: CGRect, in scope: ControllerFocusScopeID
+        _ name: String, _ frame: CGRect, in scope: ControllerFocusScopeID, on view: UIView? = nil
     ) -> ControllerFocusTarget {
         let anchor = UIView(frame: frame)
-        window.addSubview(anchor)
+        (view ?? content).addSubview(anchor)
         let target = ControllerFocusTarget()
         target.anchor = anchor
         target.activate = { [unowned self] in activated.append(name) }

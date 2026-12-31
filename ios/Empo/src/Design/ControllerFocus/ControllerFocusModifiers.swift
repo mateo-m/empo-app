@@ -15,26 +15,23 @@ enum ControllerFocusRing {
     static let card = ControllerFocusRing.rounded(Radius.md)
 
     /// How far the ring sits outside the control.
-    static let outset: CGFloat = 4
+    static let outset: CGFloat = 6
     static let lineWidth: CGFloat = 3
 }
 
-private struct ControllerFocusKey: EnvironmentKey {
-    static let defaultValue: ControllerFocus = MainActor.assumeIsolated { .shared }
+/// Holds what Y does. The environment carries this object, because a
+/// closure there counts as a change on each update.
+@MainActor
+private final class ControllerFocusMoreAction {
+    var run: (() -> Void)?
 }
 
 extension EnvironmentValues {
-    var controllerFocus: ControllerFocus {
-        get { self[ControllerFocusKey.self] }
-        set { self[ControllerFocusKey.self] = newValue }
-    }
-
     @Entry fileprivate var controllerFocusScope: ControllerFocusScopeID?
     /// Set on content that is drawn but never shown, such as a copy that
     /// only measures.
     @Entry fileprivate var controllerFocusExcluded = false
-    @Entry fileprivate var controllerFocusIsDefault = false
-    @Entry fileprivate var controllerFocusMore: (() -> Void)?
+    @Entry fileprivate var controllerFocusMore: ControllerFocusMoreAction?
     @Entry fileprivate var controllerFocusRingColor = Color.brand
 }
 
@@ -53,18 +50,15 @@ extension View {
         modifier(ControllerFocusTargetModifier(ring: ring, activate: action))
     }
 
-    /// The control inside gets the focus when its scope first takes it.
-    func controllerDefaultFocus() -> some View {
-        environment(\.controllerFocusIsDefault, true)
-    }
-
     /// What Y does on the control inside.
     func controllerFocusMore(_ action: (() -> Void)?) -> some View {
-        environment(\.controllerFocusMore, action)
+        modifier(ControllerFocusMoreModifier(run: action))
     }
 
-    func controllerFocusExcluded() -> some View {
-        environment(\.controllerFocusExcluded, true)
+    /// Keeps the controls inside out of reach, such as while something
+    /// covers them.
+    func controllerFocusExcluded(_ excluded: Bool = true) -> some View {
+        transformEnvironment(\.controllerFocusExcluded) { $0 = $0 || excluded }
     }
 
     /// For controls on a brand surface, where a brand ring does not show.
@@ -73,28 +67,39 @@ extension View {
     }
 }
 
+private struct ControllerFocusMoreModifier: ViewModifier {
+    let run: (() -> Void)?
+    @State private var action = ControllerFocusMoreAction()
+
+    func body(content: Content) -> some View {
+        action.run = run
+        return content.environment(\.controllerFocusMore, action)
+    }
+}
+
 private struct ControllerFocusScopeModifier: ViewModifier {
     let dismiss: (() -> Void)?
-    @Environment(\.controllerFocus) private var focus
     @State private var id = ControllerFocusScopeID()
+    @State private var root = ControllerFocusScopeRoot()
 
     func body(content: Content) -> some View {
         content
             .buttonStyle(ControllerFocusButtonStyle())
             .toggleStyle(ControllerFocusToggleStyle())
             .environment(\.controllerFocusScope, id)
-            .onAppear { focus.openScope(id, dismiss: dismiss) }
-            .onDisappear { focus.closeScope(id) }
+            // A sheet inherits the environment of the content under it.
+            .environment(\.controllerFocusExcluded, false)
+            .background(ControllerFocusAnchor { root.view = $0 })
+            .onAppear { ControllerFocus.shared.openScope(id, root: root, dismiss: dismiss) }
+            .onDisappear { ControllerFocus.shared.closeScope(id) }
     }
 }
 
 private struct ControllerFocusTargetModifier: ViewModifier {
     let ring: ControllerFocusRing
     let activate: () -> Void
-    @Environment(\.controllerFocus) private var focus
     @Environment(\.controllerFocusScope) private var scope
     @Environment(\.controllerFocusExcluded) private var excluded
-    @Environment(\.controllerFocusIsDefault) private var isDefault
     @Environment(\.controllerFocusMore) private var more
     @Environment(\.isEnabled) private var isEnabled
     @State private var target = ControllerFocusTarget()
@@ -105,19 +110,17 @@ private struct ControllerFocusTargetModifier: ViewModifier {
     }
 
     private var isFocused: Bool {
-        focus.isActive && focus.focusedID == target.id
+        ControllerFocus.shared.isActive && ControllerFocus.shared.focusedID == target.id
     }
 
     func body(content: Content) -> some View {
         target.activate = activate
-        target.more = more
-        target.isDefault = isDefault
+        target.more = more.map { more in { more.run?() } }
         return
             content
-            // A control inside this one has its own default and Y action.
-            .environment(\.controllerFocusIsDefault, false)
+            // A control inside this one has its own Y action.
             .environment(\.controllerFocusMore, nil)
-            .background(ControllerFocusAnchor(target: target))
+            .background(ControllerFocusAnchor { target.anchor = $0 })
             .overlay {
                 ControllerFocusRingView(ring: ring)
                     .opacity(isFocused ? 1 : 0)
@@ -125,32 +128,32 @@ private struct ControllerFocusTargetModifier: ViewModifier {
             }
             .onAppear(perform: register)
             .onChange(of: registration) { register() }
-            .onDisappear { focus.unregister(target) }
+            .onDisappear { ControllerFocus.shared.unregister(target) }
     }
 
     private func register() {
         if let registration {
-            focus.register(target, in: registration)
+            ControllerFocus.shared.register(target, in: registration)
         } else {
-            focus.unregister(target)
+            ControllerFocus.shared.unregister(target)
         }
     }
 }
 
-/// The UIKit view a target's frame comes from.
+/// The UIKit view that places a target or a scope on screen.
 private struct ControllerFocusAnchor: UIViewRepresentable {
-    let target: ControllerFocusTarget
+    let attach: (UIView) -> Void
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
-        target.anchor = view
+        attach(view)
         return view
     }
 
     func updateUIView(_ view: UIView, context: Context) {
-        target.anchor = view
+        attach(view)
     }
 }
 
@@ -208,6 +211,20 @@ struct EmpoPlainButtonStyle: PrimitiveButtonStyle {
 
 extension PrimitiveButtonStyle where Self == EmpoPlainButtonStyle {
     static var empoPlain: EmpoPlainButtonStyle { EmpoPlainButtonStyle() }
+}
+
+/// `.bordered` in a capsule that a controller can focus.
+struct EmpoBorderedButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controllerFocusable(ring: .capsule, action: configuration.trigger)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == EmpoBorderedButtonStyle {
+    static var empoBordered: EmpoBorderedButtonStyle { EmpoBorderedButtonStyle() }
 }
 
 /// Draws `look` and registers the button with the focus engine. Each
