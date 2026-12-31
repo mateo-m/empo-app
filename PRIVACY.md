@@ -1,6 +1,6 @@
-Empo runs on your iPhone, iPad, or Mac. There is no Empo account. The one Empo
-server, `api.empo.mateo.sh`, takes part only when you sign in with Patreon for
-Empo Plus.
+Empo runs on your iPhone, iPad, or Mac. There is no Empo account. Empo uses two
+servers that I run: one receives the error reports below, and
+`api.empo.mateo.sh` takes part only when you sign in with Patreon for Empo Plus.
 
 Last update: 31 December 2026.
 
@@ -8,10 +8,9 @@ Last update: 31 December 2026.
 
 Only error reports. Empo has no analytics and no advertising.
 
-When a game shows an error or crashes, Empo sends an error
-report to Rustrak, an error tracker that I run on my own server. Empo 0.14.2
-and earlier send them to Sentry, a service that collects error reports. Empo also
-sends a report when it repairs a broken value in a save file, when a game
+When a game shows an error or crashes, Empo sends an error report to Rustrak,
+an error tracker that I run on my own server. Empo also sends
+a report when it repairs a broken value in a save file, when a game
 closed while Empo was in the background, and when a game calls a Windows
 function that Empo does not have. A report holds:
 
@@ -42,6 +41,10 @@ A report holds no save files, no name, and no account. Cloudflare carries the
 reports to the server, and it sees the IP address that a report comes from. The
 server does not store that address.
 
+Empo 0.14.2 and earlier send these reports to Sentry, a service that collects
+error reports. Sentry sees the IP address that a report comes from, and Empo
+does not ask Sentry to store it.
+
 To stop the reports, turn off **Send error reports** in Settings > Advanced.
 
 Your games, your save files, and your settings stay in the app container on the
@@ -51,6 +54,8 @@ backup if you turn iCloud backup on. That is an Apple feature, and Empo does not
 ## What leaves the device
 
 Empo makes the network requests below. Each one goes only where this section says.
+
+Error reports go to my own server, as *What Empo collects* says.
 
 The version of Empo from GitHub checks for updates. It reads the latest release
 of the Empo repository from `api.github.com`. GitHub sees the request and the IP
@@ -116,10 +121,11 @@ a backup location that is on your own network, such as a WebDAV server at home.
 
 ## Children
 
-Empo is not directed at children under 13. Empo's server reads only the Patreon
-facts above. It keeps only the locked Patreon sign-in, the public part of each
+Empo is not directed at children under 13. Empo's Patreon server reads only the
+Patreon facts above. It keeps only the locked Patreon sign-in, the public part of each
 device key, the time of the last request from each device, and the list of
-signed-in devices.
+signed-in devices. The error report server keeps only the reports that *What
+Empo collects* lists.
 
 ## Changes
 
