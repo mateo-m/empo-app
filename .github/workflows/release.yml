@@ -15,8 +15,13 @@
 #                                commits it makes, and the role of its
 #                                owner lets them go to main.
 #   DISCORD_RELEASE_WEBHOOK_URL  The channel for release posts.
-#   SENTRY_AUTH_TOKEN            A Sentry organization token. It uploads
-#                                the debug symbols of each release.
+#   RUSTRAK_URL                  The address of the Rustrak server.
+#   RUSTRAK_AUTH_TOKEN           A Rustrak token with source-maps:create
+#                                on empo-app. It uploads the debug
+#                                symbols of each release.
+#   CF_ACCESS_CLIENT_ID          A Cloudflare Access service token that
+#   CF_ACCESS_CLIENT_SECRET      gets the upload past Access on the
+#                                Rustrak server.
 
 name: Release
 
@@ -183,16 +188,19 @@ jobs:
           name: Empo-mac
           path: ${{ steps.build.outputs.dmg_path }}
 
-      - name: Upload debug symbols to Sentry
+      - name: Upload debug symbols to Rustrak
         if: inputs.mode != 'dry-run'
         env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_URL: ${{ secrets.RUSTRAK_URL }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.RUSTRAK_AUTH_TOKEN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           SENTRY_CLI_SHA256: 2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db
           IOS_PRODUCTS: build/Release-iphoneos
           MAC_PRODUCTS: build/mac-release/DerivedData/Build/Products/Release
         run: |
-          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
-            echo "::error::SENTRY_AUTH_TOKEN is not set. Create a Sentry organization token and add it as a repo secret."
+          if [ -z "$SENTRY_URL" ] || [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$CF_ACCESS_CLIENT_ID" ] || [ -z "$CF_ACCESS_CLIENT_SECRET" ]; then
+            echo "::error::Set the RUSTRAK_URL, RUSTRAK_AUTH_TOKEN, CF_ACCESS_CLIENT_ID, and CF_ACCESS_CLIENT_SECRET repo secrets."
             exit 1
           fi
           # sentry-cli passes when it finds no files.
@@ -201,7 +209,11 @@ jobs:
             https://github.com/getsentry/sentry-cli/releases/download/3.8.2/sentry-cli-Darwin-universal
           echo "$SENTRY_CLI_SHA256  $RUNNER_TEMP/sentry-cli" | shasum -a 256 --check --strict
           chmod +x "$RUNNER_TEMP/sentry-cli"
-          "$RUNNER_TEMP/sentry-cli" debug-files upload --org mateosh-qm --project empo-app \
+          # Rustrak ignores the org.
+          "$RUNNER_TEMP/sentry-cli" \
+            --header "CF-Access-Client-Id:$CF_ACCESS_CLIENT_ID" \
+            --header "CF-Access-Client-Secret:$CF_ACCESS_CLIENT_SECRET" \
+            debug-files upload --org _ --project empo-app \
             --type dsym --wait-for 600 "$IOS_PRODUCTS" "$MAC_PRODUCTS"
 
   tag:

@@ -193,7 +193,7 @@ build_release() {
     [[ -d "$app" ]] || fail "the build has no Empo.app in $products"
     # The DSN comes from $SENTRY_DSN or from Signing.xcconfig.
     [[ -n "$(plutil -extract EmpoSentryDSN raw "$app/Info.plist" 2>/dev/null)" ]] ||
-        fail "the app has no Sentry DSN, so it would send no error reports. Set SENTRY_DSN."
+        fail "the app has no DSN, so it would send no error reports. Set SENTRY_DSN."
 
     # SideStore and AltStore give an extension in Extensions/ no new
     # bundle ID, and iOS then refuses to install the whole app.
@@ -212,7 +212,7 @@ build_release() {
 
     # The Mac app does not read Signing.xcconfig.
     [[ -n "${SENTRY_DSN:-}" ]] ||
-        fail "the Mac app has no Sentry DSN, so it would send no error reports. Set SENTRY_DSN."
+        fail "the Mac app has no DSN, so it would send no error reports. Set SENTRY_DSN."
     DMG_PATH=$(EMPO_CORES="$cores" scripts/package-mac.sh "$version" | tail -n 1)
     log "    mac: $DMG_PATH"
 }
