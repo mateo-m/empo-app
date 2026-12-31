@@ -34,6 +34,9 @@ git -C "$TOOLS" cat-file -e "$DEPOT_TOOLS_COMMIT^{commit}" 2>/dev/null ||
     git -C "$TOOLS" fetch -q --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_TOOLS_COMMIT"
 git -C "$TOOLS" reset -q --hard "$DEPOT_TOOLS_COMMIT"
 
+# Xcode ships the metal tool as a separate download.
+xcrun metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+
 export PATH="$TOOLS:$PATH" DEPOT_TOOLS_UPDATE=0
 cd "$SRC"
 if [ ! -f .gclient ]; then
