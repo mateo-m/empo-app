@@ -322,6 +322,9 @@ struct PlayerView: View {
             input.stop()
             EngineSessionCoordinator.shared.clearTextInputModeHandler()
         }
+        .onChange(of: ControllerFocus.shared.hasScopeOverRoot, initial: true) { _, sheetOpen in
+            input.interfaceOwnsController = sheetOpen
+        }
         .onChange(of: layout.currentContainer) { _, container in
             applyBindings()
             actions.runtime.bind(container: container)

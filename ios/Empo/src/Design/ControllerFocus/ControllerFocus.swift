@@ -94,7 +94,9 @@ final class ControllerFocus {
         let scroll: ControllerFocusStepScroll
     }
 
-    var hasScopeOverRoot: Bool { scopes.count > 1 }
+    /// True while a sheet is open over the root. A game in front gives
+    /// the controller to the sheet for that time.
+    private(set) var hasScopeOverRoot = false
 
     private var topScope: ControllerFocusScope? { scopes.values.max { $0.order < $1.order } }
 
@@ -106,12 +108,14 @@ final class ControllerFocus {
         guard scopes[id] == nil else { return }
         scopes[id] = ControllerFocusScope(id: id, order: nextOrder, dismiss: dismiss)
         nextOrder += 1
+        hasScopeOverRoot = scopes.count > 1
         focusedID = nil
         lost = nil
     }
 
     func closeScope(_ id: ControllerFocusScopeID) {
         guard scopes.removeValue(forKey: id) != nil else { return }
+        hasScopeOverRoot = scopes.count > 1
         if lost?.scope == id { lost = nil }
         if focusedTarget == nil {
             focusedID = nil
