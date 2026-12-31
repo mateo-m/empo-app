@@ -4,8 +4,8 @@
   "scripts": {
     "test": "bun test",
     "build": "bun build.ts",
-    "deploy": "bun build.ts && cf deploy --profile mateo",
-    "deploy:reports": "cf deploy --mode reports --profile mateo"
+    "deploy": "bun build.ts && cf deploy --profile empo",
+    "deploy:reports": "cf deploy --mode reports --profile empo"
   },
   "devDependencies": {
     "@types/bun": "^1.3.14",
