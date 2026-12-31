@@ -252,11 +252,13 @@ struct StandardSheet<Content: View, Footer: View>: View {
             Image(systemName: action.symbol == .close ? "xmark.circle.fill" : "chevron.left.circle.fill")
                 .font(.title2)
                 .foregroundStyle(.secondary)
-                .contentShape(Rectangle().inset(by: -11))
+                // The style would draw the ring around the touch area.
+                .controllerFocusable(ring: .circle, action: action.action)
+                .frame(width: 44, height: 44, alignment: .top)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
+        .buttonStyle(.plain)
         .controllerFocusPriority(.last)
-        .frame(width: 44, height: 44, alignment: .top)
         .accessibilityLabel(Text(action.label))
     }
 }

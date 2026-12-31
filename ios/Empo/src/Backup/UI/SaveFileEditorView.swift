@@ -60,6 +60,7 @@ struct SaveFileEditorView: View {
         // a watched write stay.
         if canEdit && entry.isRemovable {
             description(of: entry)
+                // swiftlint:disable:next controller_focus_control
                 .swipeActions { removeButton(entry) }
                 .controllerFocusMenu(entry.path) { removeButton(entry) }
         } else {
@@ -134,6 +135,7 @@ struct GameFilePicker: View {
                     } label: {
                         row(entry, isDirectory: true)
                     }
+                    // swiftlint:disable:next controller_focus_control
                     .swipeActions {
                         Button("Add") { add(entry) }
                     }

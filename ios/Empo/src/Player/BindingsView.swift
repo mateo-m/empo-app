@@ -223,6 +223,7 @@ struct BindingsView: View {
         .empoContextMenu(row.label, isEnabled: provenance == .userOverride) {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)
         }
+        // swiftlint:disable:next controller_focus_control
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)
         }

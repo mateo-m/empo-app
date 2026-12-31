@@ -115,7 +115,7 @@ custom_rules:
     included: ".*/ios/Empo/src/.*"
     excluded: ".*/src/Design/.*"
     name: "System control without controller focus"
-    regex: '\b(NavigationLink|Picker|Slider|DisclosureGroup)\s*[({]|\.(contextMenu|onTapGesture)\b'
+    regex: '\b(NavigationLink|Picker|Slider|Stepper|Menu|DisclosureGroup)\s*[({]|\b(TapGesture|UITapGestureRecognizer)\(|\.(contextMenu|swipeActions|onTapGesture)\b'
     excluded_match_kinds: [comment, doccomment, string]
     message: "Use the Empo version from Design/Controls.swift, or a Button for a tap, so a controller can use the control."
     severity: error

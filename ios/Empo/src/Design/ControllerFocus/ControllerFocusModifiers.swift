@@ -177,8 +177,12 @@ private struct ControllerFocusScopeModifier: ViewModifier {
             .buttonStyle(ControllerFocusButtonStyle())
             .toggleStyle(ControllerFocusToggleStyle())
             .environment(\.controllerFocusScope, id)
-            // A sheet inherits the environment of the content under it.
+            // A sheet inherits the environment of the control that opened it.
             .environment(\.controllerFocusExcluded, false)
+            .environment(\.controllerFocusMore, nil)
+            .environment(\.controllerFocusPriority, .normal)
+            .environment(\.controllerFocusRingColor, .brand)
+            .environment(\.controllerFocusRingOutset, ControllerFocusRing.outset)
             .background(ControllerFocusAnchor { root.view = $0 })
             .onAppear { ControllerFocus.shared.openScope(id, root: root, dismiss: dismiss) }
             .onDisappear { ControllerFocus.shared.closeScope(id) }

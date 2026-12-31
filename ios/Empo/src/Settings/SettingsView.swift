@@ -231,6 +231,7 @@ struct SettingsView: View {
 
                         if settings.debugLogs {
                             VStack(alignment: .leading, spacing: Spacing.xs) {
+                                // swiftlint:disable:next controller_focus_control
                                 Stepper(
                                     "Keep last \(settings.maxLogFiles) logs per game",
                                     value: $settings.maxLogFiles, in: 5...100, step: 5
@@ -740,6 +741,7 @@ struct UpdateStatusBadge: View {
                 .shadow(color: .black.opacity(Alpha.shadow), radius: 2, y: 1)
                 .padding(.horizontal, brandHorizontalPadding)
                 .padding(.vertical, brandVerticalPadding)
+                .controllerFocusRingColor(.white)
                 .modifier(BrandGlassModifier(interactive: !usesDismissiblePromoInteraction, tint: background))
         } else {
             badgeContent
@@ -795,6 +797,7 @@ struct UpdateStatusBadge: View {
         HStack(spacing: 0) {
             label
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .controllerFocusable(ring: .capsule) { openURL(url) }
             dismissButton { dismissPromo(dismiss) }
         }
     }

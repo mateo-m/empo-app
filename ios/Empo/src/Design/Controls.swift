@@ -193,7 +193,9 @@ struct EmpoDisclosureTitle: View {
 
     var body: some View {
         #if os(iOS)
-        Text(title).controllerFocusable(action: toggle)
+        Text(title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .controllerFocusable(action: toggle)
         #else
         Text(title)
         #endif

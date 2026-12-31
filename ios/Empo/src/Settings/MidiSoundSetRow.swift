@@ -210,6 +210,7 @@ struct MidiSoundSetPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             #if os(iOS)
+            // swiftlint:disable:next controller_focus_control
             Menu {
                 menuItems
             } label: {
@@ -223,6 +224,7 @@ struct MidiSoundSetPicker: View {
             .controllerFocusMenu(String(localized: "MIDI sound set")) { controllerItems }
             #else
             LabeledContent("MIDI sound set") {
+                // swiftlint:disable:next controller_focus_control
                 Menu {
                     menuItems
                 } label: {
