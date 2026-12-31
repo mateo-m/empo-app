@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.14.3",
+          "buildVersion": "1001",
+          "date": "2026-12-31",
+          "localizedDescription": "Fixed\n• Send the pixels of set_pixel to the GPU in one upload so trainer battles do not freeze\n• Write ANGLE's error messages to the debug log so a report shows why graphics did not start\n• Turn off error reports without waiting for the server\n\nOther changes\n• Update the core and ANGLE pins",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.14.3/Empo-ios.ipa",
+          "size": 102935411,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.14.2",
           "buildVersion": "991",
           "date": "2026-12-26",
