@@ -1,3 +1,4 @@
+import CSQLite
 import Foundation
 import XCTest
 
@@ -327,6 +328,97 @@ final class BackupStateStoreTests: XCTestCase {
         XCTAssertTrue(store.needsRebuildFromTarget)
         try store.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
         XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    func testAnOlderSchemaWithAMissingTableRebuildsAndStaysUsable() throws {
+        let raw = try SQLiteDatabase(url: databaseURL)
+        try raw.execute(Self.version5Schema)
+        try raw.execute("DROP TABLE uploaded_manifest")
+        try raw.setUserVersion(5)
+        raw.close()
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .rebuilt(.corrupt))
+        try store.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    /// A connection that keeps every other one out until it closes.
+    private func lockTheDatabase() throws -> SQLiteDatabase {
+        let other = try SQLiteDatabase(url: databaseURL)
+        try other.execute("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE")
+        return other
+    }
+
+    func testAnOpenWaitsForAnotherConnectionsLock() throws {
+        let first = try BackupStateStore(url: databaseURL)
+        try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        first.close()
+        nonisolated(unsafe) let other = try lockTheDatabase()
+        // The open below has to meet the lock, and nothing reports that
+        // it waits.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { other.close() }
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    func testALockThatOutlastsTheWaitKeepsTheRecords() throws {
+        let first = try BackupStateStore(url: databaseURL)
+        try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        first.close()
+        let other = try lockTheDatabase()
+
+        XCTAssertThrowsError(try BackupStateStore(url: databaseURL)) { error in
+            XCTAssertEqual((error as? SQLiteError)?.code, SQLITE_BUSY)
+        }
+        other.close()
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    func testARebuildKeepsTheRecordsOfAnotherOpenThatRebuiltFirst() throws {
+        let first = try BackupStateStore(url: databaseURL)
+        try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        try first.database.setUserVersion(4)
+        first.close()
+        // Unlike `lockTheDatabase`, this lock lets the open read.
+        nonisolated(unsafe) let other = try SQLiteDatabase(url: databaseURL)
+        try other.execute("BEGIN IMMEDIATE")
+        try other.setUserVersion(BackupStateStore.schemaVersion)
+        // The open below has to read the old version and then meet the
+        // lock, and nothing reports that it waits.
+        let commit = DispatchWorkItem { try? other.execute("COMMIT") }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3, execute: commit)
+        defer {
+            commit.wait()
+            other.close()
+        }
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    func testAnOpenThatFailsForAnotherReasonDeletesNothing() throws {
+        // SQLite cannot open a folder, and that says nothing about a
+        // corrupt file.
+        let kept = databaseURL.appendingPathComponent("kept")
+        try FileManager.default.createDirectory(at: databaseURL, withIntermediateDirectories: true)
+        try Data().write(to: kept)
+
+        XCTAssertThrowsError(try BackupStateStore(url: databaseURL))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
     }
 
     func testAnEmptyFileRebuildsAndStaysUsable() throws {
