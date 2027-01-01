@@ -3,7 +3,6 @@
 swift-format ios/GameProbe/Package.swift
 swift-format ios/GameProbe/Sources/GameProbe/Backup/BackupSet/BackupSetRules.swift
 swift-format ios/GameProbe/Sources/GameProbe/Backup/Package/PackageValidation.swift
-swift-format ios/GameProbe/Sources/GameProbe/Backup/Preferences/PreferenceExport.swift
 swift-format ios/GameProbe/Sources/GameProbe/Backup/Provider/S3/S3.swift
 swift-format ios/GameProbe/Sources/GameProbe/Backup/Provider/TransportSecurity.swift
 swift-format ios/GameProbe/Sources/GameProbe/Backup/Provider/WebDAV/WebDAV.swift
