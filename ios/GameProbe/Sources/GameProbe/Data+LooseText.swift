@@ -13,7 +13,7 @@ extension Data {
         }
         // The bytes of 小猫 in the Chinese code page are also valid UTF-8,
         // for the Cyrillic and Latin letters Сè.
-        if let legacy, Self.hasEastAsianLetter(legacy), Self.looksMisread(utf8) {
+        if let legacy, Self.hasEastAsianLetter(legacy), Self.couldBeEastAsian(utf8) {
             return legacy
         }
         return utf8
@@ -26,15 +26,12 @@ extension Data {
     /// The two bytes of an East Asian letter can only be valid UTF-8 as a
     /// letter below U+0800. The second byte of a common East Asian letter
     /// is above 0xA0, and most Cyrillic and Greek titles have a lower one.
-    /// A Western title has only Latin letters there, and some are ASCII.
-    private static func looksMisread(_ utf8: String) -> Bool {
-        let letters = utf8.precomposedStringWithCanonicalMapping.unicodeScalars.map(\.value)
-        guard letters.allSatisfy({ $0 < 0x800 }), !utf8.utf8.contains(where: { 0x80...0xA0 ~= $0 })
-        else { return false }
-        return letters.contains { $0 >= 0x250 }
-            || utf8.split { $0.isNewline || $0 == "=" }.contains { value in
-                value.contains { !$0.isASCII } && !value.contains { $0.isASCII && $0.isLetter }
-            }
+    ///
+    /// "Darkè" in UTF-8 and "Dark猫" have the same bytes. The game and
+    /// Windows read them with the encoding of the game, so that one wins.
+    private static func couldBeEastAsian(_ utf8: String) -> Bool {
+        utf8.unicodeScalars.allSatisfy { $0.value < 0x800 }
+            && !utf8.utf8.contains { 0x80...0xA0 ~= $0 }
     }
 
     /// Decodes bytes as text: UTF-8 first, then Shift-JIS or

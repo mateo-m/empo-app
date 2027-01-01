@@ -18,6 +18,10 @@ public enum RTPImport {
     /// file that is not an RTP.
     public static let maximumSize = 1 << 30
 
+    /// The RTPs of 2000 and 2003 are under 20 MB. Each of their files
+    /// unpacks in memory, so this also keeps a hostile one small.
+    static let maximumNsisSize = 1 << 26
+
     private static let languages: Set<String> = ["en", "english"]
 
     /// Files can put an empty folder or a file where a copy goes.
@@ -167,11 +171,12 @@ public enum RTPImport {
     private static func extract(nsisInstaller: URL, to destination: URL) throws -> RTPPackage {
         do {
             let archive = try NsisArchive(contentsOf: nsisInstaller)
-            guard
+            let isGame = archive.files.contains { $0.path.map { $0.lowercased() } == ["rpg_rt.ldb"] }
+            guard !isGame,
                 let package = RTPPackage.detect(
                     folders: Set(archive.files.compactMap { $0.path.count == 2 ? $0.path[0] : nil }))
             else { throw Failure.notRPGMakerFiles }
-            var remaining = maximumSize
+            var remaining = maximumNsisSize
             for file in archive.files
             where file.path.count == 2 && package.folders.contains(file.path[0].lowercased()) {
                 let contents = try archive.contents(of: file, limit: remaining)

@@ -442,6 +442,42 @@ final class RTPImportTests: XCTestCase {
         }
     }
 
+    func testNsisImportRefusesAGame() throws {
+        assertFailure(
+            .notRPGMakerFiles,
+            from: try makeNsisInstaller([
+                .folder("\u{FD}\u{80}\u{80}"), .file("RPG_RT.ldb", "database"),
+                .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", "hero"),
+                .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
+            ]))
+    }
+
+    func testNsisImportRefusesMoreThanAnRTPHolds() throws {
+        let rtp: [NsisEntry] = [
+            .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", "hero"),
+            .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
+        ]
+        assertFailure(
+            .notRPGMakerFiles,
+            from: try makeNsisInstaller(rtp + Array(repeating: .file("a", ""), count: 10_000)))
+        assertFailure(
+            .damaged,
+            from: try makeNsisInstaller(
+                rtp + [.file("Big.png", String(repeating: "a", count: RTPImport.maximumNsisSize))]))
+    }
+
+    func testNsisImportLeavesOutAPathThatIsTooLongForWindows() throws {
+        let long = String(repeating: "a", count: 261)
+        let installer = try makeNsisInstaller([
+            .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", "hero"), .file(long, "long"),
+            .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
+        ])
+        let destination = tempRoot.appendingPathComponent("copy", isDirectory: true)
+
+        XCTAssertEqual(try RTPImport.copy(from: installer, to: destination), .rpg2000)
+        XCTAssertEqual(relativeFiles(in: destination), ["CharSet/Hero.png", "ChipSet/Basis.png"])
+    }
+
     private enum NsisEntry {
         case folder(String)
         case file(String, String)

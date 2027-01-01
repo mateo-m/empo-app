@@ -63,9 +63,12 @@ final class EasyRpgGameTests: XCTestCase {
         XCTAssertEqual(EasyRpgGame.title(at: root), "小猫")
 
         // 猫 alone is also è.
-        try write(
-            "RPG_RT.ini", Array("[EasyRPG]\nEncoding=936\n[RPG_RT]\nGameTitle=".utf8) + chinese.suffix(2))
-        XCTAssertEqual(EasyRpgGame.title(at: root), "猫")
+        for prefix in ["", "Dark"] {
+            try write(
+                "RPG_RT.ini",
+                Array("[EasyRPG]\nEncoding=936\n[RPG_RT]\nGameTitle=\(prefix)".utf8) + chinese.suffix(2))
+            XCTAssertEqual(EasyRpgGame.title(at: root), "\(prefix)猫")
+        }
 
         try write("RPG_RT.ldb", database(system: [0x11, 6] + Array("Dark".utf8) + chinese.suffix(2) + [0]))
         try FileManager.default.createDirectory(
@@ -75,7 +78,7 @@ final class EasyRpgGameTests: XCTestCase {
     }
 
     func testAUtf8TitleStaysWhenTheGameNamesAnEastAsianCodePage() throws {
-        for title in ["Pokémon", "Poke\u{301}mon", "Été", "La vita è bella", "Hero’s Quest", "Ёлка", "勇者"] {
+        for title in ["Poke\u{301}mon", "Été", "Hero’s Quest", "Ёлка", "勇者"] {
             for codePage in [932, 936, 949, 950] {
                 try write(
                     "RPG_RT.ini",

@@ -21,6 +21,11 @@ struct NsisArchive {
     /// the installer has a header too, but not on one.
     private static let alignment = 512
     private static let maximumHeaderSize = 1 << 24
+    /// The RTPs have fewer than 1,000 files. Entries can share one name, so
+    /// a small header can ask for gigabytes of names.
+    private static let maximumFileCount = 10_000
+    /// The longest path that Windows takes.
+    private static let maximumPathLength = 260
 
     private enum Opcode {
         static let createFolder: UInt32 = 11
@@ -59,6 +64,9 @@ struct NsisArchive {
             } else if opcode == Opcode.extractFile, let folder,
                 let name = try Self.readPath(header, at: strings.offset + parameters[1])
             {
+                guard files.count < Self.maximumFileCount else {
+                    throw Failure.unsupportedVersion("file count")
+                }
                 files.append(File(path: folder + name, offset: parameters[2]))
             }
         }
@@ -97,7 +105,7 @@ struct NsisArchive {
             if isVariable, text.isEmpty {
                 // Two bytes give the number of the variable, such as $INSTDIR.
                 try reader.skip(2)
-            } else if isSpecial {
+            } else if isSpecial || text.count == maximumPathLength {
                 return nil
             } else {
                 text.append(byte)
