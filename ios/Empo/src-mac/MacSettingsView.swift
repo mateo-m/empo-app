@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 
 struct MacSettingsView: View {
-    private enum Tab: Int, CaseIterable {
+    private enum Tab: Int {
         case general, controller, advanced
 
         var title: LocalizedStringKey {

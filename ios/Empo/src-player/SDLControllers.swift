@@ -60,8 +60,10 @@ final class SDLControllers {
     }
 
     /// With no controller, the pump only finds the next one that connects.
+    /// In the background, it only keeps the state of the pads fresh for the
+    /// moment when the app becomes active.
     private func setPumpInterval() {
-        let interval = SDL_HasJoystick() ? 1.0 / 120 : 0.5
+        let interval = !SDL_HasJoystick() ? 0.5 : isAppActive() ? 1.0 / 120 : 1.0 / 20
         guard pump?.timeInterval != interval else { return }
         pump?.invalidate()
         let timer = Timer(timeInterval: interval, repeats: true) { _ in
@@ -71,7 +73,7 @@ final class SDLControllers {
         pump = timer
     }
 
-    private func pumpEvents() {
+    func pumpEvents() {
         var event = SDL_Event()
         while SDL_PollEvent(&event) {
             for listener in listeners.values {

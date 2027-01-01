@@ -8,15 +8,18 @@ import AppKit
 @MainActor
 final class SDLControllerFocusInput {
     private let focus: ControllerFocus
-    private let presses: ControllerFocusPresses
+    private lazy var presses = ControllerFocusPresses(focus: focus) { [unowned self] in isAppActive }
     private var gamepads: [SDL_JoystickID: OpaquePointer] = [:]
+    /// A press that starts and ends while the main thread is busy is gone
+    /// from the state of the pad. Its event is still there.
+    private var pressedSinceTick: [SDL_JoystickID: Set<PadInput>] = [:]
     private var timer: Timer?
+    /// SDL also reads a pad while the app is in the background. A press
+    /// there is for the game or for another app.
+    private var isAppActive = SDLControllers.shared.isAppActive()
 
     init(focus: ControllerFocus) {
         self.focus = focus
-        // SDL also reads a pad while the app is in the background. A press
-        // there is for the game or for another app.
-        presses = ControllerFocusPresses(focus: focus) { SDLControllers.shared.isAppActive() }
     }
 
     func start() {
@@ -28,12 +31,40 @@ final class SDLControllerFocusInput {
             MainActor.assumeIsolated { focus.deactivate() }
             return event
         }
+        observe(NSApplication.didResignActiveNotification) { $0.appResignedActive() }
+        observe(NSApplication.didBecomeActiveNotification) { $0.appBecameActive() }
+    }
+
+    private func observe(
+        _ name: Notification.Name, then run: @escaping @MainActor (SDLControllerFocusInput) -> Void
+    ) {
+        NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { if let self { run(self) } }
+        }
+    }
+
+    private func appResignedActive() {
+        isAppActive = false
+        tick()
+        updateTimer()
+    }
+
+    private func appBecameActive() {
+        // A button that is down now was pressed in the other app. This tick
+        // notes it while the app still takes no input.
+        SDLControllers.shared.pumpEvents()
+        tick()
+        isAppActive = true
+        updateTimer()
     }
 
     private func handle(_ event: SDL_Event) {
         switch event.type {
         case SDL_EVENT_GAMEPAD_ADDED.rawValue: open(event.gdevice.which)
         case SDL_EVENT_GAMEPAD_REMOVED.rawValue: close(event.gdevice.which)
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN.rawValue where isAppActive:
+            let pressed = Self.buttons.first { $0.1.rawValue == Int32(event.gbutton.button) }
+            if let pressed { pressedSinceTick[event.gbutton.which, default: []].insert(pressed.0) }
         default: break
         }
     }
@@ -43,6 +74,15 @@ final class SDLControllerFocusInput {
             return
         }
         gamepads[id] = gamepad
+        updateTimer()
+    }
+
+    private func updateTimer() {
+        guard isAppActive, !gamepads.isEmpty else {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
         guard timer == nil else { return }
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -55,9 +95,7 @@ final class SDLControllerFocusInput {
         guard let gamepad = gamepads.removeValue(forKey: id) else { return }
         SDL_CloseGamepad(gamepad)
         presses.disconnect(id, remaining: gamepads.values.first.map(read))
-        guard gamepads.isEmpty else { return }
-        timer?.invalidate()
-        timer = nil
+        updateTimer()
     }
 
     private func tick() {
@@ -66,9 +104,14 @@ final class SDLControllerFocusInput {
             focus.window = window
             // A new window puts the cursor in its first text field, which
             // then has a ring next to the controller's.
-            if focus.isActive { ControllerFocusPlatform.closeSystemKeyboard() }
+            if focus.isActive { ControllerFocusPlatform.closeSystemKeyboard(in: window) }
         }
-        let held = gamepads.map { (AnyHashable($0.key), read($0.value)) }
+        let held = gamepads.map { id, gamepad in
+            var pad = read(gamepad)
+            pad.buttons.formUnion(pressedSinceTick[id] ?? [])
+            return (AnyHashable(id), pad)
+        }
+        pressedSinceTick = [:]
         presses.update(
             Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime)
     }

@@ -87,9 +87,9 @@ custom_rules:
     message: "Name the key in PreferenceKeys with its backup class, per SPEC 10.1."
     severity: error
 
-  # In the iOS app, a controller reaches a sheet's buttons and closes
-  # the sheet with B only when the sheet opens a focus scope. The
-  # Design folder holds the wrappers.
+  # A controller reaches a sheet's buttons and closes the sheet with B
+  # only when the sheet opens a focus scope. The Design folder holds the
+  # wrappers.
   # scripts/controller-focus-codemod.sh moves old code.
   controller_focus_sheet:
     included: ".*/ios/Empo/src(-mac)?/.*"

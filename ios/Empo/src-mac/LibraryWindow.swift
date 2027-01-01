@@ -47,7 +47,9 @@ struct LibraryWindow: View {
                     onCancel: model.importPipeline.cancelChoice,
                     onConfirm: model.importPipeline.confirmChoice(_:approvedUpdateIDs:))
             }
-            .empoSheet(isPresented: $model.showsInfoSheet) { GameInfoSheet(model: model) }
+            .empoSheet(isPresented: $model.showsInfoSheet, onDismiss: model.infoSheetClosed) {
+                GameInfoSheet(model: model)
+            }
             .controllerFocusShortcuts(ControllerFocusShortcuts(menu: { showsControllerMenu = true }))
             .controllerMenuSheet(String(localized: "Menu"), isPresented: $showsControllerMenu) {
                 ControllerMenuItems { showsControllerSearch = true }

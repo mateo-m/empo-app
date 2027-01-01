@@ -120,6 +120,16 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertNil(ControllerFocus.nextTarget(from: gear, direction: .down, candidates: [importButton]))
     }
 
+    func testOfTwoSkippedControlsSideBySideTheOneInLineGetsTheFocus() {
+        let origin = CGRect(x: 250, y: 0, width: 100, height: 40)
+        let destination = CGRect(x: 250, y: 200, width: 100, height: 40)
+        let left = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 100, width: 50, height: 40))
+        let right = (id: ControllerFocusTargetID(), frame: CGRect(x: 400, y: 100, width: 50, height: 40))
+        XCTAssertEqual(
+            ControllerFocus.rowTarget(
+                from: origin, to: destination, direction: .down, candidates: [left, right]), right.id)
+    }
+
     func testRightEntersAButtonInsideARowAndLeftGoesBackToTheRow() {
         let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 60))
         let button = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 10, width: 40, height: 40))

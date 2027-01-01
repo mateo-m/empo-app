@@ -650,9 +650,10 @@ final class ControllerFocus {
         guard !direction.isSideways else { return nil }
         let from = AxisRect(origin, direction)
         let end = AxisRect(destination, direction).alongMin
+        func offset(_ rect: AxisRect) -> CGFloat { abs(rect.crossMid - from.crossMid) }
         return candidates.map { (id: $0.id, rect: AxisRect($0.frame, direction)) }
             .filter { $0.rect.alongMin >= from.alongMax && $0.rect.alongMax <= end }
-            .min { $0.rect.alongMin < $1.rect.alongMin }?
+            .min { ($0.rect.alongMin, offset($0.rect)) < ($1.rect.alongMin, offset($1.rect)) }?
             .id
     }
 

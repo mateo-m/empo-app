@@ -148,8 +148,11 @@ enum ControllerFocusPlatform {
 
     static func isOpening(in window: NSWindow?) -> Bool { false }
 
-    static func closeSystemKeyboard() {
-        NSApp.keyWindow?.makeFirstResponder(nil)
+    /// Takes the cursor out of a text field. Any other view keeps the
+    /// keyboard, because nothing gives it back when a sheet closes.
+    static func closeSystemKeyboard(in window: NSWindow? = NSApp.keyWindow) {
+        guard let window, window.firstResponder is NSText else { return }
+        window.makeFirstResponder(nil)
     }
 
     private static func scroll(_ scrollView: NSScrollView, to offset: CGPoint) -> ControllerFocusScroll {

@@ -242,23 +242,25 @@ final class ControllerSetup {
             if known == "a" { save() } else if known == "b" { isFinished = true }
             return
         }
-        if known == nil {
+        switch known {
+        case nil:
             inputs[step.id] = input
             stepIndex += 1
-        } else {
-            wait(forHoldOf: input.control) { [self] in
-                if known == "b" { isFinished = true } else { skip() }
-            }
+        case "a": wait(forHoldOf: input.control) { [self] in skip() }
+        case "b": wait(forHoldOf: input.control) { [self] in isFinished = true }
+        default: break
         }
     }
 
     /// During a step a short press is an answer, so the controller has only
-    /// a hold of a known button left to skip the step or to cancel.
+    /// a hold left to skip the step or to cancel.
     private func wait(forHoldOf control: String, then action: @escaping () -> Void) {
         hold?.cancel()
         hold = Task {
             try? await Task.sleep(for: .seconds(0.8))
-            guard !Task.isCancelled, held.contains(control) else { return }
+            guard !Task.isCancelled, held.contains(control), SDLControllers.shared.isAppActive() else {
+                return
+            }
             action()
         }
     }
