@@ -16,12 +16,10 @@
 #import <AppKit/AppKit.h>
 typedef NSView PlatformView;
 typedef NSImage PlatformImage;
-typedef NSEdgeInsets PlatformInsets;
 #else
 #import <UIKit/UIKit.h>
 typedef UIView PlatformView;
 typedef UIImage PlatformImage;
-typedef UIEdgeInsets PlatformInsets;
 #endif
 #import <WebKit/WebKit.h>
 
@@ -31,6 +29,7 @@ typedef UIEdgeInsets PlatformInsets;
 
 #include "GameCore.h"
 #include "mvmz_core.h"
+#include "picture_rect.h"
 
 typedef struct {
     void *fn;
@@ -61,11 +60,7 @@ static BOOL gExitedCleanly;
 static BOOL gPausedFlag;
 static BOOL gCheatsEnabled;
 static int gFastForward = 1;
-static GameCoreVerticalAlignment gVerticalAlignment = GAMECORE_VALIGN_TOP_CENTER;
-static PlatformInsets gSafeArea;
-static BOOL gHasHostRegion;
-static BOOL gHostRegionPortrait;
-static CGRect gHostRegion;
+static PictureLayout gLayout = {.verticalAlignment = GAMECORE_VALIGN_TOP_CENTER};
 static CGSize gGameSize;
 
 static os_unfair_lock gSnapshotLock = OS_UNFAIR_LOCK_INIT;
@@ -91,61 +86,17 @@ static void logLine(NSString *line) {
 //
 // The game scales its canvas to the page and centres it, so the web
 // view gets the picture rect itself and the page has no margin.
+//
+// ponytail: always fits. A stretched picture also needs MV and MZ to
+// map touches through the stretch.
 static void placeWebView(void) {
     PlatformView *host = gWebView.superview;
     const CGRect bounds = host.bounds;
     if (!host || CGRectIsEmpty(bounds)) {
         return;
     }
-    const BOOL portrait = bounds.size.height > bounds.size.width;
-    const BOOL hostRegionApplies = gHasHostRegion && gHostRegionPortrait == portrait;
-
-    CGRect box;
-    if (hostRegionApplies) {
-        box = CGRectMake(gHostRegion.origin.x * bounds.size.width, gHostRegion.origin.y * bounds.size.height,
-                         gHostRegion.size.width * bounds.size.width,
-                         gHostRegion.size.height * bounds.size.height);
-    } else {
-        // Landscape keeps the full height.
-        PlatformInsets insets = gSafeArea;
-        if (!portrait) {
-            insets.top = 0;
-            insets.bottom = 0;
-        }
-        box = CGRectMake(bounds.origin.x + insets.left, bounds.origin.y + insets.top,
-                         bounds.size.width - insets.left - insets.right,
-                         bounds.size.height - insets.top - insets.bottom);
-    }
-    box = CGRectIntersection(box, bounds);
-    if (CGRectIsEmpty(box)) {
-        return;
-    }
-
-    CGRect picture = box;
-    // ponytail: always fits. A stretched picture also needs MV and MZ
-    // to map touches through the stretch.
-    if (gGameSize.width > 0 && gGameSize.height > 0) {
-        const CGFloat scale = MIN(box.size.width / gGameSize.width, box.size.height / gGameSize.height);
-        picture.size = CGSizeMake(gGameSize.width * scale, gGameSize.height * scale);
-        picture.origin.x = CGRectGetMidX(box) - picture.size.width / 2;
-        picture.origin.y = CGRectGetMidY(box) - picture.size.height / 2;
-    }
-    if (!hostRegionApplies && portrait) {
-        const CGFloat top = box.origin.y;
-        const CGFloat centre = picture.origin.y;
-        switch (gVerticalAlignment) {
-        case GAMECORE_VALIGN_TOP:
-            picture.origin.y = top;
-            break;
-        case GAMECORE_VALIGN_CENTER:
-            break;
-        default:
-            picture.origin.y = (top + centre) / 2;
-            break;
-        }
-    }
-
-    if (CGRectEqualToRect(gWebView.frame, picture)) {
+    const CGRect picture = pictureRect(bounds, gGameSize, &gLayout);
+    if (CGRectIsNull(picture) || CGRectEqualToRect(gWebView.frame, picture)) {
         return;
     }
     gWebView.frame = picture;
@@ -426,7 +377,7 @@ void gamecore_resetSessionState(void) {
     gTerminated = NO;
     gExitedCleanly = NO;
     gPausedFlag = NO;
-    gHasHostRegion = NO;
+    gLayout.hasHostRegion = NO;
     gGameSize = CGSizeZero;
     gFastForward = 1;
     gCheatsEnabled = NO;
@@ -518,19 +469,19 @@ int gamecore_getFastForwardMultiplier(void) {
 }
 
 void gamecore_setHostViewportRegion(float x, float y, float w, float h, bool isPortrait) {
-    gHostRegion = CGRectMake(x, y, w, h);
-    gHostRegionPortrait = isPortrait;
-    gHasHostRegion = YES;
+    gLayout.hostRegion = CGRectMake(x, y, w, h);
+    gLayout.hostRegionPortrait = isPortrait;
+    gLayout.hasHostRegion = YES;
     placeWebView();
 }
 
 void gamecore_clearHostViewportRegion(void) {
-    gHasHostRegion = NO;
+    gLayout.hasHostRegion = NO;
     placeWebView();
 }
 
 void gamecore_setSafeAreaInsets(float top, float bottom, float left, float right) {
-    gSafeArea = (PlatformInsets){top, left, bottom, right};
+    gLayout.safeArea = (PlatformInsets){top, left, bottom, right};
     placeWebView();
 }
 
@@ -538,12 +489,12 @@ void gamecore_applySessionConfig(const GameCoreSessionConfig *config) {
     if (!config) {
         return;
     }
-    gVerticalAlignment = config->verticalAlignment;
+    gLayout.verticalAlignment = config->verticalAlignment;
     placeWebView();
 }
 
 GameCoreVerticalAlignment gamecore_getVerticalAlignment(void) {
-    return gVerticalAlignment;
+    return gLayout.verticalAlignment;
 }
 
 void gamecore_setCheatsEnabled(bool enabled) {
