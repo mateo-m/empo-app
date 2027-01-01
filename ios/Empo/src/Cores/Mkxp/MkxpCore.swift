@@ -371,12 +371,12 @@ struct MkxpCore: GameCore {
     }
 
     private static func rgssVersionFromMkxpJson(_ root: URL) -> RGSSVersion? {
-        (ManagedMkxpConfig.loadGameConfig(from: root)?["rgssVersion"] as? Int)
+        (ManagedMkxpConfig.loadBaseDict(from: root)?["rgssVersion"] as? Int)
             .flatMap(RGSSVersion.init(rawValue:))
     }
 
     private static func customScriptPath(_ root: URL) -> String? {
-        guard let script = ManagedMkxpConfig.loadGameConfig(from: root)?["customScript"] as? String,
+        guard let script = ManagedMkxpConfig.loadBaseDict(from: root)?["customScript"] as? String,
             !script.isEmpty
         else { return nil }
         return script
