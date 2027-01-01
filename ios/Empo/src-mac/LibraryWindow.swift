@@ -40,7 +40,7 @@ struct LibraryWindow: View {
             ) { result in
                 if case .success(let urls) = result { model.importGames(urls) }
             }
-            .modifier(LibraryAlerts(model: model))
+            .modifier(LibraryDialogs(model: model))
             .empoSheet(item: importPromptBinding) { prompt in
                 ImportChoiceSheet(
                     prompt: prompt,
@@ -180,7 +180,11 @@ private struct ControllerMenuItems: View {
         Button("Settings…") { openSettings() }
         if UpdateChecker.isSideloadBuild { CheckForUpdatesButton() }
         HelpMenuItems()
-        Button("Quit \(AppInfo.name)") { NSApp.terminate(nil) }
+        Button("Quit \(AppInfo.name)") {
+            // The quit question holds this run loop turn until its answer,
+            // and the menu sheet leaves the screen after this turn.
+            RunLoop.main.perform { NSApp.terminate(nil) }
+        }
     }
 }
 
@@ -224,14 +228,12 @@ private struct DropHighlight: View {
     }
 }
 
-private struct LibraryAlerts: ViewModifier {
+private struct LibraryDialogs: ViewModifier {
     @Bindable var model: LibraryWindowModel
     @Bindable private var launcher = GameLauncher.shared
-    @State private var showsRTPFiles = false
 
     func body(content: Content) -> some View {
         content
-            .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
             .modifier(
                 DeleteGameDialogs(
                     game: $model.gameToDelete,
@@ -242,78 +244,22 @@ private struct LibraryAlerts: ViewModifier {
             )
             .modifier(
                 StopValidationDialog(
-                    isPresented: isPresented($model.importToStop),
+                    isPresented: Binding(
+                        get: { model.importToStop != nil },
+                        set: { if !$0 { model.importToStop = nil } }),
                     onStop: { [importToStop = model.importToStop] in
                         if let importToStop { model.library.cancelPendingImport(importToStop) }
                     })
             )
             .modifier(InvalidGameDialog(reason: $model.invalidReason))
-            .alert(
-                model.warnedLaunch?.warning.title ?? "",
-                isPresented: isPresented($model.warnedLaunch),
-                presenting: model.warnedLaunch
-            ) { warned in
-                Button(warned.warning.confirm) { model.launch(warned.game) }
-                if warned.warning.offersRTPFiles {
-                    Button("Add files") { showsRTPFiles = true }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { warned in
-                Text(warned.warning.message)
-            }
-            .alert(
-                "Empo can't run this game.",
-                isPresented: isPresented($model.launchFailure),
-                presenting: model.launchFailure
-            ) { _ in
-                Button("OK") {}
-            } message: { failure in
-                Text(failure.message)
-            }
-            .modifier(ImportAlerts(model: model))
-            .alert(
-                launcher.lastFailure?.title ?? "",
-                isPresented: isPresented($launcher.lastFailure),
-                presenting: launcher.lastFailure
-            ) { failure in
-                if let logURL = failure.logURL {
-                    Button("Show Log") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
-                }
-                Button("OK") {}
-            } message: { failure in
-                if failure.logURL == nil {
-                    Text("To find out why, turn on “Debug logs” in Settings, then play the game again.")
-                }
-            }
-    }
-}
-
-private struct ImportAlerts: ViewModifier {
-    @Bindable var model: LibraryWindowModel
-
-    func body(content: Content) -> some View {
-        content
-            .alert(
-                model.deleteFailure?.title ?? "",
-                isPresented: isPresented($model.deleteFailure),
-                presenting: model.deleteFailure
-            ) { _ in
-                Button("OK") {}
-            } message: { failure in
-                Text(failure.message)
-            }
-            .alert(
-                model.importPipeline.alert?.title ?? "",
-                isPresented: Binding(
-                    get: { model.importPipeline.alert != nil },
-                    set: { if !$0 { model.importPipeline.dismissAlert() } }
-                ),
-                presenting: model.importPipeline.alert
-            ) { _ in
-                Button("OK") {}
-            } message: { alert in
-                Text(alert.message)
-            }
+            .modifier(LaunchWarningDialog(launch: $model.warnedLaunch) { model.launch($0) })
+            .modifier(
+                LibraryFailureDialogs(
+                    importAlert: Binding(
+                        get: { model.importPipeline.alert },
+                        set: { if $0 == nil { model.importPipeline.dismissAlert() } }),
+                    deleteFailure: $model.deleteFailure)
+            )
             .modifier(
                 ImportReplaceDialog(
                     prompt: Binding(
@@ -323,9 +269,27 @@ private struct ImportAlerts: ViewModifier {
                     onReplace: model.importPipeline.confirmReplace
                 )
             )
+            .empoDialog(item: $model.launchFailure) { failure in
+                EmpoDialog(
+                    "Empo can't run this game", emblem: "exclamationmark.triangle",
+                    message: Text(failure.message)
+                ) {
+                    Button("Got it") {}
+                }
+            }
+            .empoDialog(item: $launcher.lastFailure) { failure in
+                EmpoDialog(
+                    failure.title, emblem: "exclamationmark.triangle",
+                    message: failure.logURL == nil
+                        ? Text("To find out why, turn on “Debug logs” in Settings, then play the game again.")
+                        : nil
+                ) {
+                    if let logURL = failure.logURL {
+                        Button("Show log") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
+                            .secondDialogAnswer()
+                    }
+                    Button("Got it") {}
+                }
+            }
     }
-}
-
-private func isPresented<Item>(_ item: Binding<Item?>) -> Binding<Bool> {
-    Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
 }

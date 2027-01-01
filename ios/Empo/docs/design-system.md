@@ -282,8 +282,8 @@ Examples to copy: `PlayerMoreSheet` (Quit), `AttachGameSheet`, `ResumeQuestionSh
 
 A dialog is a short sheet: a title, one or two lines of why, and the answers. Empo has no
 system alerts, because a controller cannot press them and they do not look like Empo.
-SwiftLint refuses `.alert` and `.confirmationDialog`. Build a dialog with `EmpoDialog` in
-`ios/Empo/src/Design/Dialog.swift`:
+SwiftLint refuses `.alert`, `.confirmationDialog` and `NSAlert`. Build a dialog with
+`EmpoDialog` in `ios/Empo/src/Design/Dialog.swift`:
 
 ```swift
 .empoDialog(item: $gameToDelete) { game in
@@ -300,6 +300,9 @@ SwiftLint refuses `.alert` and `.confirmationDialog`. Build a dialog with `EmpoD
   failure.
 - Use a sheet for a list, three or more choices, or text entry.
 - Do not ask when the user can undo the action.
+- On the Mac, a question of the app itself, such as quit, can come while no window is open.
+  Call `runModal()` on the dialog. It opens in a window of its own and returns after the
+  answer.
 
 ### Answers
 

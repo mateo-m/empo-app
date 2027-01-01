@@ -73,26 +73,6 @@ private struct OpenDialog: Identifiable {
     let id = 0
 }
 
-#if os(macOS)
-private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier {
-    @Binding var item: Item?
-    let replacesSheet: Bool
-    let dialog: (Item) -> EmpoDialog<Answers>
-
-    func body(content: Content) -> some View {
-        let open = item.map(dialog)
-        content.alert(
-            open.map { Text($0.title) } ?? Text(verbatim: ""),
-            isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }),
-            presenting: open
-        ) {
-            $0.answers
-        } message: {
-            $0.message
-        }
-    }
-}
-#else
 /// An answer runs once the dialog is gone, because it may open a sheet
 /// or push a page. The binding keeps its item until then, so the text
 /// never changes while the dialog closes.
@@ -136,20 +116,27 @@ private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier 
     }
 }
 
-private struct DialogSheet<Answers: View>: View {
+struct DialogSheet<Answers: View>: View {
     let dialog: EmpoDialog<Answers>
     let choose: (@escaping () -> Void) -> Void
 
     var body: some View {
         StandardSheet(
-            title: dialog.title, emblem: dialog.emblem,
-            surface: AppState.shared.phase == .playing ? .material : .grouped
+            title: dialog.title, emblem: dialog.emblem, surface: surface
         ) {
             if let message = dialog.message { SheetBodyText(message) }
         } footer: {
             DialogAnswersLayout { dialog.answers }
                 .buttonStyle(DialogAnswerStyle(choose: choose))
         }
+    }
+
+    private var surface: SheetSurface {
+        #if os(iOS)
+        AppState.shared.phase == .playing ? .material : .grouped
+        #else
+        .grouped
+        #endif
     }
 }
 
@@ -270,4 +257,3 @@ extension View {
         environment(\.isSecondDialogAnswer, true)
     }
 }
-#endif

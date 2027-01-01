@@ -3,6 +3,7 @@
 
 import AppKit
 import Observation
+import SwiftUI
 
 @MainActor @Observable
 final class MacUpdates {
@@ -20,7 +21,7 @@ final class MacUpdates {
         }
     }
 
-    /// Shows the result in an alert, also when there is no update.
+    /// Shows the result in a dialog, also when there is no update.
     func checkNow() async {
         guard !isCheckingNow else { return }
         isCheckingNow = true
@@ -28,25 +29,32 @@ final class MacUpdates {
         await launchCheck?.value
         status = .checking
         status = await UpdateChecker.checkNow()
+        // A modal loop inside a task blocks the main queue until the answer.
+        RunLoop.main.perform { MainActor.assumeIsolated { self.showResult() } }
+    }
 
-        let alert = NSAlert()
+    private func showResult() {
         switch status {
         case .available(let latestVersion, let releaseURL):
-            alert.messageText = String(localized: "Update available: v\(latestVersion)")
-            alert.addButton(withTitle: String(localized: "Update"))
-            alert.addButton(withTitle: String(localized: "Not now"))
-            if alert.runModal() == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(releaseURL)
-            }
-            return
+            EmpoDialog("Update available: v\(latestVersion)", emblem: "arrow.down.circle") {
+                Button("Not now", role: .cancel) {}
+                Button("Update") { NSWorkspace.shared.open(releaseURL) }
+            }.runModal()
         case .upToDate:
-            alert.messageText = String(localized: "Up to date")
-            alert.informativeText = String(localized: "You have the newest version of Empo.")
+            EmpoDialog(
+                "Up to date", emblem: "checkmark.circle",
+                message: Text("You have the newest version of Empo.")
+            ) {
+                Button("Got it") {}
+            }.runModal()
         case .failed(let message):
-            alert.messageText = message
+            EmpoDialog(
+                "Couldn't check for updates", emblem: "exclamationmark.triangle", message: Text(message)
+            ) {
+                Button("Got it") {}
+            }.runModal()
         case .unknown, .checking:
-            return
+            break
         }
-        alert.runModal()
     }
 }
