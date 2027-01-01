@@ -149,6 +149,15 @@ final class ControllerFocusControlsTests: XCTestCase {
         }
     }
 
+    func testAControlThatGoesAwayLetsGoOfItsAction() async throws {
+        let model = Model()
+        try await show(DisappearingButton(model: model))
+        XCTAssertNotNil(model.action)
+
+        model.option = "hidden"
+        try await waitUntil { model.action == nil }
+    }
+
     // MARK: - Helpers
 
     /// Puts `content` on screen with its first control in focus.
@@ -181,6 +190,13 @@ private final class Model {
     var value = 0.0
     var option = "a"
     @ObservationIgnored var edits: [Bool] = []
+    @ObservationIgnored weak var action: Action?
+
+    func makeAction() -> Action {
+        let action = Action()
+        self.action = action
+        return action
+    }
 
     func binding<Value>(_ path: ReferenceWritableKeyPath<Model, Value>) -> Binding<Value> {
         Binding(get: { self[keyPath: path] }, set: { self[keyPath: path] = $0 })
@@ -193,6 +209,21 @@ private struct DisappearingSlider: View {
     var body: some View {
         if model.option != "hidden" {
             EmpoSlider(value: model.binding(\.value), in: 0...1) { model.edits.append($0) }
+        }
+    }
+}
+
+private final class Action {
+    func run() {}
+}
+
+private struct DisappearingButton: View {
+    let model: Model
+
+    var body: some View {
+        if model.option != "hidden" {
+            let action = model.makeAction()
+            Button("Press") { action.run() }
         }
     }
 }

@@ -217,7 +217,7 @@ private struct ControllerFocusTargetModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        target.activate = { [weak target] in target?.anchor.map(activate) }
+        target.activate = { [weak target, activate] in target?.anchor.map(activate) }
         target.more = more.map { more in { more.run?() } }
         target.adjust = adjust
         target.priority = priority
