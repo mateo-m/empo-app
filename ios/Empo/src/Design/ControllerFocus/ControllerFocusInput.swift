@@ -16,6 +16,7 @@ final class ControllerFocusInput: NSObject {
     private var pads: [ObjectIdentifier: GCController] = [:]
     private var link: CADisplayLink?
     private var held: Set<PadInput> = []
+    private var heldByPad: [ObjectIdentifier: Set<PadInput>] = [:]
     /// Where each pad's stick points while it is engaged.
     private var sticks: [ObjectIdentifier: PadInput] = [:]
     private var repeating: (input: PadInput, at: CFTimeInterval)?
@@ -78,6 +79,8 @@ final class ControllerFocusInput: NSObject {
     private func disconnect(_ pad: GCController) {
         pads[ObjectIdentifier(pad)] = nil
         sticks[ObjectIdentifier(pad)] = nil
+        heldByPad[ObjectIdentifier(pad)] = nil
+        if let other = pads.values.first { nameMore(on: other) }
         guard pads.isEmpty else { return }
         link?.invalidate()
         link = nil
@@ -91,7 +94,8 @@ final class ControllerFocusInput: NSObject {
         for (id, pad) in pads {
             let inputs = read(pad.physicalInputProfile, of: id)
             pressed.formUnion(inputs)
-            if !inputs.isSubset(of: held) { nameMore(on: pad) }
+            if !inputs.isSubset(of: heldByPad[id] ?? []) { nameMore(on: pad) }
+            heldByPad[id] = inputs
         }
         let presses = PadInput.allCases.filter { pressed.contains($0) && !held.contains($0) }
         held = pressed

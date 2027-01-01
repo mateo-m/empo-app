@@ -272,8 +272,17 @@ struct PlayerView: View {
             // The registry must be wired BEFORE controller input
             // starts: the first controller edge can dispatch an
             // action as soon as start() attaches handlers.
-            actions.pauseMenu = { appState.togglePauseMenu() }
-            actions.moreMenu = { showMoreSheet = true }
+            // A pause removes this view, and it must not do that while the
+            // More sheet is open.
+            actions.pauseMenu = { if !showMoreSheet { appState.togglePauseMenu() } }
+            actions.moreMenu = {
+                // An edit session would save over a layout profile picked
+                // in the sheet.
+                guard EngineState.shared.pauseRequest == nil, !layout.editSessionActive,
+                    !ControllerFocus.shared.hasScopeOverRoot
+                else { return }
+                showMoreSheet = true
+            }
             actions.toggleTouchControls = { toggleHideControls() }
             actions.log = { line in
                 layout.currentContainer?.appendLogLine(line, fileName: UserControlsFile.logFileName)
