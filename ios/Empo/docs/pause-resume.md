@@ -10,7 +10,7 @@ The app has two pause modes:
 1. **Manual pause.** The user taps the pause button in the toolbar. The engine stops, the UI goes back to the library, and the game card shows a pause indicator. A tap on the card resumes the game with a hero zoom animation. Before iOS 18 the player opens with the standard push.
 2. **Background pause.** The app moves to the background. The engine stops with no UI change, and the player view stays mounted. The game resumes when the app comes back to the foreground.
 
-Both modes use the same engine pause. They differ in how the UI responds. The Ruby cores block the game thread on a condition variable. The MV/MZ core stops the game in its web page.
+Both modes use the same engine pause. They differ in how the UI responds. The Ruby cores block the game thread on a condition variable. The MV/MZ core stops the game in its web page. On iOS, the Ren'Py cores tell the game that the app went to the background. On a Mac, they hold the game between two frames.
 
 The app calls the `gamecore_*` functions. `AppCoreForwarders.c` sends each call to the core of the game, so the app uses the same flow for every core.
 
@@ -58,6 +58,17 @@ The game runs in a `WKWebView`, so there is no engine thread to block. `mvmz_app
 3. When the call returns, `WKWebView takeSnapshotWithConfiguration:` captures the frame the game stopped on. The paused callback fires with that snapshot.
 4. `mvmz_requestResume()` calls `mvmz_resume`, which calls `__mvmz.resume()`. It runs the kept callbacks on the next frame, resumes the audio and the media, and sets `SceneManager._currentTime` to now. Without this, MV runs up to 15 updates at once to catch up with the pause.
 
+## Pause in the Ren'Py cores
+
+On iOS, Ren'Py has its own pause for an app that goes to the background, so `renpy_app_bridge.m` uses it for both modes. SDL does not see the real background and foreground: SDL 2 reads them in an app delegate that Empo does not use, and the bridge turns off the observer of SDL 3. Without that, a game that the person paused would start again when the app comes back.
+
+1. `gamecore_requestPause()` sets a flag and asks Ren'Py to draw. Ren'Py draws a frame only when the picture changes.
+2. SDL calls `swapBuffers` at the end of the frame. The bridge replaced that method. It reads the picture into the snapshot, and sends SDL's two background events.
+3. Ren'Py stops its sound and saves the place in the game. Then `main.py` tells the bridge, which calls the paused callback. The app can end the game process in that callback, so the save must come first. Ren'Py waits for the foreground event.
+4. `gamecore_requestResume()` sends SDL's two foreground events. The bridge calls the resumed callback after the next frame.
+
+On a Mac, Ren'Py has no such pause. `swapBuffers` stops the sound and calls the paused callback, then runs the app's events itself until the resume. SDL sees none of these events, so the menus and the quit sheet work and no key reaches the game. Ren'Py saves nothing at a pause there.
+
 ## Sound after a call
 
 A call stops the sound output of the process. iOS does not start it again, and OpenAL Soft does not start it either. `AudioSession.m` runs in the process that holds the core, and it starts the sound again:
@@ -65,7 +76,7 @@ A call stops the sound output of the process. iOS does not start it again, and O
 1. An interruption that begins, or a move to the background, marks the sound as stopped. iOS can send the start of an interruption with no end. A suspended process can get no notification at all.
 2. When the interruption ends, or when the scene becomes active, it turns the audio session on again. If iOS refuses, the next activation tries again.
 3. It calls `gamecore_restartAudio()` only while the scene is active. A sound device that starts in the background fails, because the app has no background audio mode.
-4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound.
+4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound. The Ren'Py cores do nothing, because SDL listens to the interruptions itself.
 
 ---
 
@@ -140,6 +151,7 @@ The hero zoom from the game card to `GameLoadingView` needs a visible library. S
 | `mkxp-z-apple-mobile/src/app_bridge.cpp`       | Condition variable, audio pause and resume, snapshot storage                  |
 | `cores/psdk/psdk_app_bridge.cpp`    | The same pause, audio, and snapshot code for the PSDK cores                   |
 | `cores/mvmz/mvmz_app_bridge.m`              | Pause, resume, and snapshot for the MV/MZ core                                |
+| `cores/renpy/renpy_app_bridge.m`               | Pause, resume, and snapshot for the Ren'Py cores                              |
 | `mvmz-apple-mobile/src/runtime.js`             | Keeps the frames and pauses the audio in the page                             |
 | `ios/Empo/src/App/AppCoreForwarders.c`         | Sends each `gamecore_*` call to the core of the game                          |
 | `ios/Empo/GameProcess/AudioSession.m`          | Audio session category, and the sound restart after a call                    |

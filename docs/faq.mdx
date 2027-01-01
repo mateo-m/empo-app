@@ -19,12 +19,17 @@ Developer account extends the period to one year. Your games and saves survive a
 ## Which games does Empo run?
 
 Games made with RPG Maker XP, VX, and VX Ace, games built on modern mkxp-z forks, such as
-Pokemon Essentials fangames, and games made with PSDK, RPG Maker MV, and RPG Maker MZ. See [Requirements](/requirements) for the full list.
+Pokemon Essentials fangames, and games made with PSDK, RPG Maker MV, RPG Maker MZ, and Ren'Py.
+See [Requirements](/requirements) for the full list.
 
 ## Does it run RPG Maker MV or MZ games?
 
 Yes. Import the game folder or an archive of it. For a desktop release, Empo finds the `www`
 folder inside it.
+
+## Does it run Ren'Py games?
+
+Yes. Import the Windows, Linux, or Mac release of the game. An Android `.apk` does not work.
 
 ## Does it run RPG Maker 2000 or 2003 games?
 
@@ -77,12 +82,12 @@ one game at a time. Play with a keyboard or a controller. To find your games and
 
 ## Why can I play only one game per session?
 
-This applies to RPG Maker XP, VX, VX Ace and PSDK games on an iPhone or an iPad. A Mac does not
-have this limit. The engine keeps one Ruby interpreter
+This applies to RPG Maker XP, VX, VX Ace, PSDK and Ren'Py games on an iPhone or an iPad. A Mac does not
+have this limit. The engine keeps one Ruby or Python interpreter
 for the lifetime of the process, and the interpreter cannot restart cleanly. After you quit one
 of these games, close Empo from the app switcher and open it again.
 
-To quit an RPG Maker XP, VX, VX Ace or PSDK game without closing Empo, turn on **Settings → Experimental → Quit and switch games**,
+To quit an RPG Maker XP, VX, VX Ace, PSDK or Ren'Py game without closing Empo, turn on **Settings → Experimental → Quit and switch games**,
 and then close and open Empo once. Each game then runs in its own process, and **More → Quit** works.
 Empo also moves your games and saves to **Empo** under **Locations** in the Files app. See [Saves](/saves).
 The setting is still in testing. Empo 0.9.1 and later do not have it for now, because SideStore

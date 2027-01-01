@@ -12,7 +12,7 @@ sandbox, so the folder that you import from stays unchanged.
 
 | Input                       | Notes                                                          |
 | --------------------------- | -------------------------------------------------------------- |
-| A folder                    | A game that is already extracted, with `Game.exe` and `Data/`. A PSDK game has `Game.rb` and `Game.yarb` instead. |
+| A folder                    | A game that is already extracted, with `Game.exe` and `Data/`. A PSDK game has `Game.rb` and `Game.yarb` instead. A Ren'Py game has the folders `game/` and `renpy/`. |
 | `.zip`, `.7z`, or `.rar`    | An archive with the same content.                              |
 | `.jgp`                      | A JoiPlay Game Package. Empo reads its manifest and settings.  |
 | A self-extracting `.exe`    | A Windows extractor with the game inside it.                   |
@@ -34,7 +34,8 @@ sandbox, so the folder that you import from stays unchanged.
 
 Empo then extracts the game, reads the title from its INI file, detects the RPG Maker version,
 and picks the Ruby interpreter for it. A PSDK game has no INI file, so Empo uses the name
-of the folder or the archive as the title. If the game has a `Game.exe` with an icon, Empo uses that
+of the folder or the archive as the title. A Ren'Py game has its title in its scripts or in the
+name of its program. If the game has a `Game.exe` with an icon, Empo uses that
 icon as the artwork on the card. If it has no icon, Empo looks for a title screen in
 `Graphics/Titles/`.
 
@@ -65,6 +66,8 @@ confirm, Empo merges the new files into the installed game:
   does not ship.
 - If the update contains a file at the path of one of your saves, the newer file keeps the path.
   Empo keeps the other file beside it, with a `.empo-displaced.bak` suffix.
+- An old script of a Ren'Py game can stay, and then the game can run it instead of the new one. If
+  this happens, delete the game and import the new version. Empo puts your saves back.
 
 If the update fails at any point before the swap, the installed game stays exactly as it was.
 
@@ -87,7 +90,7 @@ first copy's data.
 
 Empo shows one alert with the reason. The frequent reasons are:
 
-- The source is not an RPG Maker or PSDK game, or its RGSS version has no support.
+- The source is not an RPG Maker, PSDK, or Ren'Py game, or its RGSS version has no support.
 - The archive is corrupt.
 - The device has no free space left.
 

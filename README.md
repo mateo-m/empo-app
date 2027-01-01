@@ -2,7 +2,7 @@
 
 # <p align="center"><a href="https://discord.gg/m3YnpXMxrB">Empo</a></p>
 
-> <p align="center">Run RPG Maker and PSDK games on iPhone, iPad, and Mac.</p>
+> <p align="center">Run RPG Maker, PSDK, and Ren'Py games on iPhone, iPad, and Mac.</p>
 
 <p align="center">
   <a href="#license"><img alt="License" src="https://img.shields.io/badge/license-GPLv3-blue.svg" /></a>
@@ -12,7 +12,7 @@
 
 <p align="center"><a href="https://discord.gg/m3YnpXMxrB">Discord</a> · <a href="https://www.patreon.com/empo_app">Patreon</a></p>
 
-Empo is a game launcher for iPhone, iPad, and Mac. It runs RPG Maker XP, VX, VX Ace, MV, and MZ games, Pokemon Essentials games, and PSDK games. RPG Maker games run on [mkxp-z-apple-mobile](https://github.com/mateo-m/mkxp-z-apple-mobile), a fork of the [mkxp-z](https://github.com/mkxp-z/mkxp-z) engine for Apple devices. PSDK games run on [psdk-apple-mobile](https://github.com/mateo-m/psdk-apple-mobile), a build of LiteRGSS2 and SFML for Apple devices, with one Ruby for each PSDK release type. RPG Maker MV and MZ games bring their own JavaScript engine, and run in a web view.
+Empo is a game launcher for iPhone, iPad, and Mac. It runs RPG Maker XP, VX, VX Ace, MV, and MZ games, Pokemon Essentials games, PSDK games, and [Ren'Py](https://www.renpy.org/) games. RPG Maker games run on [mkxp-z-apple-mobile](https://github.com/mateo-m/mkxp-z-apple-mobile), a fork of the [mkxp-z](https://github.com/mkxp-z/mkxp-z) engine for Apple devices. PSDK games run on [psdk-apple-mobile](https://github.com/mateo-m/psdk-apple-mobile), a build of LiteRGSS2 and SFML for Apple devices, with one Ruby for each PSDK release type. RPG Maker MV and MZ games bring their own JavaScript engine, and run in a web view. Ren'Py games run on Ren'Py 7 or Ren'Py 8, the version that fits the game.
 
 The name's from _emporos_, ancient Greek for a traveler riding on someone else's ship.
 
@@ -44,7 +44,7 @@ In-game battle:
 
 ## Highlights
 
-- Plays games made for RGSS1 (XP), RGSS2 (VX), RGSS3 (VX Ace), modern mkxp-z forks, PSDK, and RPG Maker MV and MZ.
+- Plays games made for RGSS1 (XP), RGSS2 (VX), RGSS3 (VX Ace), modern mkxp-z forks, PSDK, RPG Maker MV and MZ, and Ren'Py.
 - **Seven Ruby versions in one app.** Empo includes Ruby 1.8, 1.9, and 3.1 for RPG Maker games, and Ruby 2.5, 3.0, 3.2, and 3.3 for PSDK games. Each game runs on the version it was written for. Newer Pokemon Essentials games that ship a `ruby300.dll` run on Ruby 3.1, and Empo rewrites their older syntax as needed. See [`ios/Empo/docs/multi-ruby.md`](ios/Empo/docs/multi-ruby.md).
 - Imports games from folders or archives (`.zip`, `.7z`, `.rar`, JoiPlay's `.jgp`, self-extractable `.exe`).
 - On-screen D-pad and action buttons you can move and resize. Layouts can differ per game and per screen orientation.
@@ -69,7 +69,7 @@ https://raw.githubusercontent.com/mateo-m/empo-app/main/altstore-source.json
 
 ### Limitations
 
-- **One game per session on iPhone and iPad.** After you exit a Ruby game (RPG Maker XP, VX, VX Ace or PSDK), close Empo from the app switcher and reopen it to start a different one. MV and MZ games do not have this limit. This limit stays until Ruby can clear its state reliably. See [`ios/Empo/docs/multi-session.md`](ios/Empo/docs/multi-session.md).
+- **One game per session on iPhone and iPad.** After you exit a Ruby game (RPG Maker XP, VX, VX Ace or PSDK) or a Ren'Py game, close Empo from the app switcher and reopen it to start a different one. MV and MZ games do not have this limit. This limit stays until Ruby and Python can clear their state reliably. See [`ios/Empo/docs/multi-session.md`](ios/Empo/docs/multi-session.md).
 - **Ogg and Theora movies only.** The engine skips MP4 and other formats without a message.
 - **Windows-only code.** Some games call Windows functions that the engine's `win32_wrap.rb` does not copy. Those games can fail to load some files.
 
@@ -97,6 +97,7 @@ Empo accepts these input shapes:
 
 - A folder with a standard RPG Maker `Game.exe` and `Data/` layout.
 - A PSDK game folder with `Game.rb` and `Game.yarb`.
+- A Ren'Py game folder with `game/` and `renpy/`.
 - A `.zip`, `.7z`, or `.rar` archive with the same content.
 - A `.jgp` (JoiPlay Game Package) manifest that points at game files.
 

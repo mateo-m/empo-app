@@ -22,7 +22,7 @@ A game writes its saves in one of two places. The game decides, not Empo.
 | Location                  | Path in Files                   | Which games                                                    |
 | ------------------------- | ------------------------------- | -------------------------------------------------------------- |
 | The shared data folder    | `Empo/Data/<game>/`             | Most games. The engine sends saves there, as desktop mkxp-z does. |
-| Inside the game folder    | `Empo/Games/<title>/Game/`      | Games that save next to their own files (`Game.rxdata`, a `Save Data/` folder). Empo calls these portable saves. |
+| Inside the game folder    | `Empo/Games/<title>/Game/`      | Games that save next to their own files (`Game.rxdata`, a `Save Data/` folder), and Ren'Py games (`saves/`). Empo calls these portable saves. |
 
 Two versions of a game that declare the same data path share one folder under `Data/`. That is
 how a fangame keeps its saves from one release to the next.
@@ -70,7 +70,8 @@ Copy the save files into the folder the game uses on this device.
 </Steps>
 
 Saves from Windows, from desktop mkxp-z, and from JoiPlay work without a change. The file format
-is the same.
+is the same. A Ren'Py game can ask if you trust a save from another device. Answer **Yes** if the
+save is yours.
 
 ## Move saves out
 
