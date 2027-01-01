@@ -36,7 +36,7 @@ REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$REPO_ROOT"
 
 # package directory, floor on macOS, floor on Linux
-ALL_PACKAGES="ios/GameProbe:2065:2057 ios/Json5:20:20"
+ALL_PACKAGES="ios/GameProbe:2087:2079 ios/Json5:20:20"
 
 case "$(uname -s)" in
     Darwin) HOST=darwin ;;

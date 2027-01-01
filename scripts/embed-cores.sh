@@ -18,6 +18,22 @@ set -euo pipefail
 TREE="${PROJECT_DIR}/../Dependencies/build-${PLATFORM_NAME}-arm64"
 DEST="${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}"
 mkdir -p "$DEST"
+
+# embed <framework> <name>
+embed() {
+    # An archive builds MvmzCore as a link into UninstalledProducts.
+    # The "/" at the end makes rsync copy what the link points to.
+    rsync -a --delete "$1/" "$DEST/$2.framework/"
+    # A nested framework carries its own signature. The app's own
+    # signing step does not reach inside it, so sign it here, the way
+    # Xcode's Embed Frameworks phase does.
+    if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ] && [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
+        codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" \
+            --preserve-metadata=identifier,entitlements,flags \
+            --timestamp=none "$DEST/$2.framework"
+    fi
+}
+
 # shellcheck source=cores/cores.sh
 . "${PROJECT_DIR}/../../cores/cores.sh"
 for CORE in ${EMPO_CORES}; do
@@ -26,6 +42,7 @@ for CORE in ${EMPO_CORES}; do
         MkxpCore) HOW="cores/mkxp/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
         Psdk*Core) HOW="cores/psdk/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
         EasyRpgCore) HOW="cores/easyrpg/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
+        Renpy*Core) HOW="cores/renpy/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
         MvmzCore)
             HOW="build the MvmzCore target"
             CORE_SRC="${BUILT_PRODUCTS_DIR}/$CORE.framework"
@@ -39,17 +56,7 @@ for CORE in ${EMPO_CORES}; do
         echo "error: $CORE_SRC missing - run: $HOW" >&2
         exit 1
     fi
-    # An archive builds MvmzCore as a link into UninstalledProducts.
-    # The "/" at the end makes rsync copy what the link points to.
-    rsync -a --delete "$CORE_SRC/" "$DEST/$CORE.framework/"
-    # A nested framework carries its own signature. The app's own
-    # signing step does not reach inside it, so sign it here, the way
-    # Xcode's Embed Frameworks phase does.
-    if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ] && [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
-        codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" \
-            --preserve-metadata=identifier,entitlements,flags \
-            --timestamp=none "$DEST/$CORE.framework"
-    fi
+    embed "$CORE_SRC" "$CORE"
 done
 # An incremental build keeps the framework folder from the last build,
 # so remove a core that this build does not ship. Older builds shipped
@@ -60,3 +67,10 @@ for CORE in $EMPO_ALL_CORES PsdkCore; do
     esac
     rm -rf "${DEST:?}/$CORE.framework"
 done
+
+# On iOS, the Ren'Py cores draw with this framework, and find it beside
+# themselves.
+case "$PLATFORM_NAME $EMPO_CORES" in
+    iphone*Renpy*) embed "$TREE/MetalANGLE.framework" MetalANGLE ;;
+    *) rm -rf "${DEST:?}/MetalANGLE.framework" ;;
+esac

@@ -261,6 +261,21 @@ final class GameTreeUpdateTests: XCTestCase {
         XCTAssertEqual(contents(destination, displaced("Save A.rxdata")), "archive junk")
     }
 
+    func testTwoSaveFoldersMergeAndTheNewerFileWins() throws {
+        let source = try makeTree("source", files: ["1-1.save": "computer", "1-2.save": "new slot"])
+        let destination = try makeTree("dest", files: ["1-1.save": "phone", "persistent": "phone"])
+        try setModificationDate(source, "1-1.save", Date(timeIntervalSince1970: 2000))
+        try setModificationDate(destination, "1-1.save", Date(timeIntervalSince1970: 1000))
+
+        try GameTreeUpdate.mergeSaves(from: source, into: destination)
+
+        XCTAssertEqual(contents(destination, "1-1.save"), "computer")
+        XCTAssertEqual(contents(destination, displaced("1-1.save")), "phone")
+        XCTAssertEqual(contents(destination, "1-2.save"), "new slot")
+        XCTAssertEqual(contents(destination, "persistent"), "phone")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+    }
+
     func testProtectedCollisionLetsANewerIncomingSaveWinThePath() throws {
         let source = try makeTree("source", files: ["Save A.rxdata": "transferred save"])
         let destination = try makeTree("dest", files: ["Save A.rxdata": "stale save"])

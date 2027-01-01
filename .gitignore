@@ -59,6 +59,11 @@ ios/Dependencies/mvmz-core.*
 ios/Dependencies/easyrpg-core/
 ios/Dependencies/easyrpg-core.*
 
+# The Ren'Py releases, fetched by cores/renpy/fetch.sh.
+# Version-pinned via cores/renpy/.version (tracked).
+ios/Dependencies/renpy-core/
+ios/Dependencies/renpy-core.*
+
 # MetalANGLE.xcframework - unreferenced by the build, kept untracked
 # in case anything ever needs it. Currently not in the working tree.
 ios/Dependencies/Frameworks/

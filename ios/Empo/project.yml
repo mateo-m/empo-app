@@ -29,8 +29,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: 0.14.4
-    CURRENT_PROJECT_VERSION: 1010
+    MARKETING_VERSION: 0.14.5
+    CURRENT_PROJECT_VERSION: 1014
     # The Dropbox app key of SPEC 9.2. A PKCE client holds no secret,
     # so the key is public and lives here. It builds the callback
     # scheme `db-<key>` in Info.plist. An empty key hides Dropbox from
@@ -176,6 +176,19 @@ targets:
             *" EasyRpgCore "*) "${PROJECT_DIR}/../../cores/easyrpg/build-framework-ios.sh" --sdk "${PLATFORM_NAME}" ;;
           esac
 
+      - &wrapRenpy
+        name: Wrap the Ren'Py cores
+        # Fetches the Ren'Py releases that cores/renpy/.version pins, and
+        # links the libraries of each with renpy_app_bridge.m into
+        # Renpy7Core and Renpy8Core. A stamp skips the link when nothing
+        # changed. See cores/renpy/build-framework-ios.sh.
+        basedOnDependencyAnalysis: false
+        script: |
+          . "${PROJECT_DIR}/../../cores/cores.sh"
+          case " ${EMPO_CORES} " in
+            *" Renpy"*) "${PROJECT_DIR}/../../cores/renpy/build-framework-ios.sh" --sdk "${PLATFORM_NAME}" ;;
+          esac
+
       - name: Assemble Assets.bundle
         # Force every build. The script copies whatever is in the
         # source directories, so a static outputFiles list would drift
@@ -222,8 +235,9 @@ targets:
         # mvmz-apple-mobile library, which shows RPG Maker MV and MZ
         # games in a web view. The MvmzCore target below builds it with
         # the app. EasyRpgCore wraps the easyrpg-apple-mobile library,
-        # which is EasyRPG Player. The app opens one of them with
-        # dlopen when the user picks a game
+        # which is EasyRPG Player. Renpy7Core and Renpy8Core each hold
+        # one Ren'Py, its Python and its SDL. The app opens one of them
+        # with dlopen when the user picks a game
         # (EngineSessionCoordinator.openCore).
         #
         # Force every build: content follows the fetched deps version,
@@ -512,6 +526,7 @@ targets:
       - *wrapMkxp
       - *wrapPsdk
       - *wrapEasyRpg
+      - *wrapRenpy
       - &buildSDL
         name: Build SDL
         basedOnDependencyAnalysis: false

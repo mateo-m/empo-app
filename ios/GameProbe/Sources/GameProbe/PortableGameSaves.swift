@@ -38,9 +38,11 @@ import Foundation
 ///
 /// Engine directories (`Data/`, `Graphics/`, ...) are never
 /// entered: `Data/Scripts.rxdata` and friends are Marshal too,
-/// but they are game assets, not saves. An RPG Maker 2000 or 2003
-/// game has its assets in many more folders, so there a picture, a
-/// sound or a movie such as `Picture/save1.png` is never a save.
+/// but they are game assets, not saves. Nor are the folders of a
+/// Ren'Py game, which can hold a script named `save.rpyc`. An RPG
+/// Maker 2000 or 2003 game has its assets in many more folders, so
+/// there a picture, a sound or a movie such as `Picture/save1.png`
+/// is never a save.
 public enum PortableGameSaves {
 
     private static let saveFolderNames: Set<String> = [
@@ -76,6 +78,9 @@ public enum PortableGameSaves {
         "xm", "xyz",
     ]
 
+    /// The folders of a Ren'Py release besides `saves`.
+    private static let renpyFolderNames: Set<String> = ["game", "renpy", "lib"]
+
     /// Names (not paths) of the portable-save entries at `gameRoot`,
     /// sorted for determinism. Empty when the root is missing.
     public static func entryNames(
@@ -86,6 +91,9 @@ public enum PortableGameSaves {
             return []
         }
         let ignoredExtensions = EasyRpgGame.isGameRoot(gameRoot, fileManager: fm) ? mediaExtensions : []
+        let engineFolders =
+            RenpyGame.isGameRoot(gameRoot, fileManager: fm)
+            ? engineFolderNames.union(renpyFolderNames) : engineFolderNames
         return entries.filter { name in
             let url = gameRoot.appendingPathComponent(name)
             var isDirectory: ObjCBool = false
@@ -94,7 +102,7 @@ public enum PortableGameSaves {
             }
             if isDirectory.boolValue {
                 let lowered = name.lowercased()
-                if engineFolderNames.contains(lowered) { return false }
+                if engineFolders.contains(lowered) { return false }
                 if saveFolderNames.contains(lowered) { return true }
                 return containsSaveShapedFile(url, ignoredExtensions: ignoredExtensions, fm: fm)
             }

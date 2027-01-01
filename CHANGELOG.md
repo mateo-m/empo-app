@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.5 - 2027-01-01
+
+### Bug Fixes
+
+- Start Pokemon Anil after its VSync option is turned off (#420) ([`1e3962e`](https://github.com/mateo-m/empo-app/commit/1e3962e1156d5a6b3b4033151fe8178bc81935a0))
+- Accept games whose mkxp.json has comments (#423) ([`b58042e`](https://github.com/mateo-m/empo-app/commit/b58042e37f3d10c2c91132470de1bf1877086285))
+- Read an mkxp.json with extra commas so Pokemon Anil starts after VSync is turned off (mateo-m/mkxp-z-apple-mobile#165) ([`cea63cb`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/cea63cb3b1f617cd9a0b43133a0717646f920cf6))
+
 ## 0.14.4 - 2026-12-31
 
 ### Features

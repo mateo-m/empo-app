@@ -136,6 +136,57 @@ final class GameImportValidatorTests: XCTestCase {
         XCTAssertEqual(choices.map(\.relativePath), ["Release"])
     }
 
+    /// Ren'Py before 7 puts no `script_version.txt` in a release, and all
+    /// the scripts can be in the `.rpa` archive.
+    func testARenpyGameInOneRpaImportsFromAnArchive() throws {
+        let files = ["renpy/__init__.pyo", "game/archive.rpa"]
+        let zip = try makeZip(of: makeTree("Game-1.0-pc", files: files))
+
+        let choices = try GameImportValidator.importRootChoices(for: zip).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Game-1.0-pc"])
+    }
+
+    func testARenpyGameWithScriptsOnlyInSubfoldersImportsFromAnArchive() throws {
+        let files = ["renpy/__init__.py", "game/story/chapter1.rpyc"]
+        let zip = try makeZip(of: makeTree("Game-1.0-pc", files: files))
+
+        let choices = try GameImportValidator.importRootChoices(for: zip).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), ["Game-1.0-pc"])
+    }
+
+    /// The importer matches an installed game by its title, so the name of
+    /// the folder, which has the version, would install an update as a
+    /// second game.
+    func testACompiledRenpyGameHasTheSameTitleFromAFolderAndAnArchive() throws {
+        let game = ["renpy/__init__.py", "renpy/ast.py", "lib/python3.12/os.py", "game/script.rpyc"]
+        let releases = [
+            ("Game-1.0-mac", "MyGame.py"), ("Game-1.0-linux", "MyGame.sh"), ("renpy", "MyGame.sh"),
+        ]
+        for (name, launcher) in releases {
+            let folder = try makeTree(name, files: game + [launcher])
+            let zip = try makeZip(of: folder)
+
+            for source in [folder, zip] {
+                XCTAssertEqual(
+                    try GameImportValidator.importRootChoices(for: source).choices.map(\.title), ["MyGame"],
+                    source.lastPathComponent)
+            }
+        }
+    }
+
+    func testTheMacReleaseOfARenpyGameHasItInTheApp() throws {
+        let autorun = "Game.app/Contents/Resources/autorun"
+        let release = try makeTree(
+            "Release", files: ["renpy/__init__.pyc", "game/archive.rpa"].map { "\(autorun)/\($0)" })
+
+        XCTAssertEqual(
+            try GameImportValidator.importRootChoices(for: release).choices.map(\.relativePath), [autorun])
+        XCTAssertEqual(
+            GameCores.core(forGameAt: release.appendingPathComponent(autorun))?.framework, "Renpy8Core")
+    }
+
     func testTheGameRootIsTheShallowestThenTheFirstByPath() throws {
         // The games of each source, and the one that is its root.
         let sources: [(games: [String], root: String)] = [
@@ -270,6 +321,31 @@ final class GameImportValidatorTests: XCTestCase {
 
         XCTAssertEqual(choices.map(\.relativePath), [""])
         XCTAssertNoThrow(try GameImportValidator.validate(picked))
+    }
+
+    private func makeTree(_ name: String, files: [String]) throws -> URL {
+        let root = scratch.appendingPathComponent(name, isDirectory: true)
+        for file in files {
+            let url = root.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+        return root
+    }
+
+    private func makeZip(of folder: URL) throws -> URL {
+        let zip = folder.appendingPathExtension("zip")
+        var coordinationError: NSError?
+        var copy = Result<Void, Error> {}
+        NSFileCoordinator().coordinate(
+            readingItemAt: folder, options: .forUploading, error: &coordinationError
+        ) { url in
+            copy = Result { try FileManager.default.copyItem(at: url, to: zip) }
+        }
+        if let coordinationError { throw coordinationError }
+        try copy.get()
+        return zip
     }
 
     private func makeFolders(_ count: Int, in url: URL) throws {

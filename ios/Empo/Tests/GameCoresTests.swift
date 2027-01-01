@@ -114,6 +114,48 @@ final class GameCoresTests: XCTestCase {
             core.defaultKeys(forGameAt: game).map(\.label), ["Enter", "Escape", "Z", "Shift"])
     }
 
+    func testARenpyFolderAsksForTheCoreOfItsPython() throws {
+        let game = try makeDirectory("renpy")
+        for file in ["renpy/__init__.py", "game/script.rpyc", "game/saves/1-1-LT1.save"] {
+            let url = game.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+
+        let version = game.appendingPathComponent("game/script_version.txt")
+        try Data("(6, 99, 14, 3)".utf8).write(to: version)
+        XCTAssertEqual(GameCores.core(forGameAt: game)?.framework, "Renpy7Core")
+        try Data("(8, 3, 7)".utf8).write(to: version)
+        let core = try XCTUnwrap(GameCores.core(forGameAt: game))
+        XCTAssertEqual(core.framework, "Renpy8Core")
+
+        try core.prepareImport(of: game)
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: game.appendingPathComponent("saves/1-1-LT1.save").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: game.appendingPathComponent("game/saves").path))
+
+        let copied = game.appendingPathComponent("game/saves")
+        try FileManager.default.createDirectory(at: copied, withIntermediateDirectories: true)
+        try Data("newer".utf8).write(to: copied.appendingPathComponent("1-1-LT1.save"))
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o555], ofItemAtPath: game.appendingPathComponent("game").path)
+        try core.prepareImport(of: game)
+        XCTAssertEqual(
+            try String(contentsOf: game.appendingPathComponent("saves/1-1-LT1.save"), encoding: .utf8),
+            "newer")
+    }
+
+    /// The Files app shows Documents, and the key must stay private.
+    func testTheRenpySigningKeyIsNotInDocuments() throws {
+        let settings = RenpyCore.all[0].launch(GameContainer(folderName: "renpy"))
+        let folder = try XCTUnwrap(settings.first { $0.key == GAMECORE_SETTING_SIGNING_KEY_FOLDER }?.value)
+
+        XCTAssertTrue(folder.hasPrefix("/"))
+        XCTAssertFalse(folder.hasPrefix(URL.documentsDirectory.path))
+        XCTAssertFalse(folder.hasPrefix(DataDirectory.documentsRootURL.path))
+    }
+
     func testAnRGSSFolderAsksForTheRPGMakerCore() throws {
         let game = try makeDirectory("rgss")
         try Data().write(to: game.appendingPathComponent("Game.rgss3a"))
@@ -137,6 +179,13 @@ final class GameCoresTests: XCTestCase {
         XCTAssertTrue(use("Game/Title/Castle.BMP").contains(.extract))
         XCTAssertEqual(Set(use("Game/Title/Castle.jpg")), [.skip])
         XCTAssertTrue(use("Game/Graphics/Titles/Title.png").contains(.extract))
+        XCTAssertTrue(use("Game-1.0-pc/game/script_version.txt").contains(.extract))
+        for name in [
+            "game/archive.rpa", "game/script.rpa", "game/options.rpa", "renpy/__init__.pyo", "renpy/ast.py",
+            "Game.sh",
+        ] {
+            XCTAssertEqual(Set(use("Game-1.0-pc/\(name)")), [.skip, .makeEmptyFile], name)
+        }
         XCTAssertEqual(Set(use("Game/Audio/BGM/Theme.ogg")), [.skip])
     }
 

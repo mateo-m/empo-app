@@ -10,7 +10,7 @@ A game runs in one of two places, which `GameRunner` names:
 - `app`: the app opens the core with `dlopen` and starts the engine on its main thread. The EasyRPG core then runs its game on a thread of its own. This is the default.
 - `gameProcess`: the app starts the `GameProcess` extension (ExtensionKit, iOS 26), and the extension opens one core and plays one game.
 
-The MV and MZ core and the EasyRPG core always run in the app. They can end a game there with `gamecore_killSession`, so any game can follow it. The Ruby cores (RPG Maker XP, VX and VX Ace, and PSDK) run in a game process only when the person turns on "Quit and switch games" in the Experimental section of Settings. The section shows only when `AppSettings.gameProcessIsInBuild`: the build has a Ruby core, an app group, and the extension. Before iOS 26 the toggle is off and says why, because `AppSettings.gameProcessIsAvailable` also needs iOS 26.
+The MV and MZ core and the EasyRPG core always run in the app. They can end a game there with `gamecore_killSession`, so any game can follow it. The Ruby cores (RPG Maker XP, VX and VX Ace, and PSDK) and the Ren'Py cores run in a game process only when the person turns on "Quit and switch games" in the Experimental section of Settings. The section shows only when `AppSettings.gameProcessIsInBuild`: the build has one of these cores, an app group, and the extension. Before iOS 26 the toggle is off and says why, because `AppSettings.gameProcessIsAvailable` also needs iOS 26.
 
 The release IPA does not have the extension. SideStore and AltStore give an extension in `Extensions/` no new bundle ID, and iOS then refuses to install the whole app. Feather and zsign give it a new bundle ID, but they do not change `EXExtensionPointIdentifier` or the key in `Extensions/Empo.appexpt`, so the monitor finds no extension. A build from Xcode has the extension. The app reads the setting once at launch (`AppSettings.rubyGameRunnerThisLaunch`), because a core that the app opened stays in the app until the app ends.
 
@@ -23,11 +23,13 @@ In a game process, the app sends `quit` to end a game, and the extension calls `
 
 A game of one of these two cores gets the same four in the app.
 
-A Ruby game that runs in the app cannot end. The screens tell the person to close Empo from the app switcher and open it again.
+A Ruby or Ren'Py game that runs in the app cannot end. The screens tell the person to close Empo from the app switcher and open it again.
 
 `EngineSessionCoordinator.openCore` picks the runner and calls `EmpoCoreUseGameProcess`. Every `gamecore_*` call of the app goes through `AppCoreForwarders.c`. In a game process, a forwarder calls the `gameprocess_*` function of the same name in `GameProcessClient.m`, which sends an XPC message to `GameProcessService.m` in the extension. The getters answer from the last status that the extension sent. In the app, a forwarder calls the core that the app opened. `tools/gamecore/generate.ts` writes the list of the forwarded functions, `GameCoreFunctions.h`, and the XPC messages of the relayed functions from `cores/GameCore.h`.
 
 `GameProcessHost.swift` starts and ends the extension. It shows the game in an `EXHostViewController` behind the app's views. The app waits until the old process ended, with a limit of 2 seconds, before it starts a new one. When the extension stops without a `quit`, the app shows the game as stopped. A paused game that loses its process closes.
+
+The app returns to the foreground before the game process does, and iOS throws away what a process draws in the background. So `GameProcessService.m` holds a resume until the game process is in the foreground too.
 
 ## On the Mac
 

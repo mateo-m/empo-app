@@ -307,6 +307,8 @@ void gamecore_setSetting(const char *key, const char *value);
 // The RTP folders that the player added, with ':' between them. The EasyRPG
 // core reads them at the start of a game, before the free RTP that it ships.
 #define GAMECORE_SETTING_RTP_FOLDERS "rtpFolders"
+// The folder of the private key that signs the saves. The Ren'Py cores.
+#define GAMECORE_SETTING_SIGNING_KEY_FOLDER "signingKeyFolder"
 // The mkxp core reads the keys below.
 //
 // A JSON object of mkxp.json keys, which the engine merges over the

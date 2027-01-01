@@ -6,8 +6,8 @@ description: What a game core is, what it must export, and the rules a launcher 
 ## What a core is
 
 A core is one dynamic framework that holds a whole game engine. It carries
-all that the engine needs, such as a Ruby, an SDL or SFML, and assets. Empo
-has seven:
+all that the engine needs, such as a Ruby or a Python, an SDL or SFML, and
+assets. Empo has nine:
 
 - `MkxpCore.framework`: mkxp-z, with Ruby 1.8, 1.9 and 3.1, on SDL2.
 - `Psdk25Core.framework`, `Psdk30Core.framework`, `Psdk32Core.framework` and
@@ -22,8 +22,14 @@ has seven:
   game the NW.js names it reads, such as `require("fs")`.
 - `EasyRpgCore.framework`: EasyRPG Player for RPG Maker 2000 and 2003, with
   the free RTP of the EasyRPG project.
+- `Renpy7Core.framework` and `Renpy8Core.framework`: Ren'Py 7 with Python 2.7
+  on SDL 2, and Ren'Py 8 with Python 3.12 on SDL 3. A game brings Python code
+  of its own, and code for Python 2 does not run in Python 3. Only Python 3
+  makes the folder `renpy/__pycache__`. Without it, the app reads the version
+  in `game/script_version.txt`, or looks for the `.pyo` files of Python 2 in
+  `renpy/`. Then it opens the core of that Python.
 
-mkxp-z and LiteRGSS2 both declare a class named `ViewportElement` at global scope, and both
+mkxp-z and LiteCGSS both declare a class named `ViewportElement` at global scope, and both
 carry a full Ruby. Linking both into one binary makes them share those names.
 A dynamic framework with an export list does not. That is why a core is a
 framework and not a static library.
@@ -127,6 +133,53 @@ gives the Player the RTP folder, and the Player looks there for each file
 that the game does not have. The free RTP has only a part of the files of the
 RPG Maker one.
 
+The Ren'Py cores have no repo of their own. renpy.org publishes static iOS
+libraries for each Ren'Py release (`renios`), and the SDK of the same release
+holds Ren'Py's Python files and `librenpython.dylib`, which runs every Ren'Py
+game on a Mac. `cores/renpy/.version` pins both by checksum, for Ren'Py 7 and
+for Ren'Py 8.
+`scripts/update-pins.sh` reads GitHub releases only, so change this pin by
+hand. `cores/renpy/build-framework-ios.sh` links the libraries of each release
+with `renpy_app_bridge.m` into a framework, and copies the Python files into its
+`RenpySupport` folder. A core runs every game with its own Ren'Py, not with the
+`renpy/` folder that the game brings. So `Renpy7Core` also runs the games of
+Ren'Py 6.
+
+On a Mac, `librenpython.dylib` is in the framework, and Ren'Py draws with
+Apple's OpenGL in the window that SDL makes. Empo Player and `Renpy8Core` each
+have SDL 3, so the log of a Ren'Py 8 game starts with a warning about two classes named
+`SDL3_Rumble…`. Only Empo Player uses them: it reads the controllers, and the
+bridge turns them off in the core.
+
+On iOS, Ren'Py draws with MetalANGLE, which renpy.org ships as a dynamic
+framework, so `scripts/embed-cores.sh` puts one `MetalANGLE.framework` beside
+the two cores. SDL looks up the OpenGL functions with `dlsym(RTLD_DEFAULT)`, which finds
+Apple's OpenGLES in an app. The build script renames that one symbol in SDL's
+object file to `glsym`, and the bridge answers it from MetalANGLE.
+
+Ren'Py saves in `saves/` in the game folder, which `PortableGameSaves` backs
+up and keeps. Ren'Py on a computer keeps a copy of the saves in `game/saves/`,
+and the import moves that folder to `saves/`.
+
+Ren'Py signs each save with a private key that all its games share, and asks
+the person before it loads a save with an unknown signature. So it asks about
+a save from another device. `RenpyCore.launch` names the folder of the key. It
+is in the app group, because the app and the game process each have their own
+`Library`, and a second key would make Ren'Py ask about the person's own
+saves. It is not in Documents, which Empo shows in the Files app.
+
+The compiled scripts of a game from an earlier Ren'Py 8 can hold the developer's
+test cases in a form that Ren'Py 8.6 cannot read, so `cores/renpy/main.py` skips
+them.
+
+Ren'Py turns on developer mode for a game without `game/script_version.txt`,
+which only a packaged game has. That mode stops the game on mistakes that a
+player can ignore, so `main.py` keeps it off. A game can still turn it on.
+
+On iOS, Ren'Py 7 opens a web link with `openURL:`, which iOS refuses. So
+`main.py` hands each link to `EmpoRenpyLink` in the bridge, which asks the
+system to open it. Ren'Py 8 and the Mac use the same way.
+
 Every core exports the same `gamecore_*` names. Each forwarder looks the name
 up in the one core it opened, so the names do not meet.
 
@@ -134,10 +187,10 @@ up in the one core it opened, so the names do not meet.
 setting that only some cores know goes through `gamecore_setSetting` as text.
 Each core's app type in `ios/Empo/src/Cores` sends it in `launch(_:)`, and
 each core's bridge lists its keys and turns them into its engine's own calls.
-For example, the PSDK, MV and MZ, and EasyRPG bridges take `smoothScaling` as `1` or
-`0`. The mkxp bridge takes the whole display overlay as `configOverlay`, a
-JSON object of `mkxp.json` keys. The debug overlay shows the lines of
-`gamecore_getDetails`, which the core writes.
+For example, the PSDK, MV and MZ, and EasyRPG bridges take `smoothScaling` as
+`1` or `0`. The mkxp bridge takes the whole display overlay as
+`configOverlay`, a JSON object of `mkxp.json` keys. The debug overlay shows
+the lines of `gamecore_getDetails`, which the core writes.
 
 `scripts/audit-ipa.sh` audits the cores it finds in the bundle. Pass
 `--cores "MkxpCore Psdk30Core"` to demand an exact set.
@@ -156,10 +209,11 @@ Run it after each change to `GameCore.h`. CI fails when its output differs
 from the files in git.
 
 No core exports a Ruby name, an SDL name or an SFML name, and no core imports
-one either. The `check-framework.sh` of the mkxp, PSDK
-and EasyRPG cores fails the build when a core exports another name. The first
-two also fail on such an import, and when a core leaves the two-level namespace, because a flat
-namespace would let a second core bind to the first core's names.
+one either. The `check-framework.sh` of the mkxp, PSDK, EasyRPG and Ren'Py
+cores fails the build when a core exports another name. The scripts of the
+mkxp, PSDK and Ren'Py cores also fail on such an import, and when a core
+leaves the two-level namespace, because a flat namespace would let a second
+core bind to the first core's names.
 
 ## What a launcher setting means for each core
 
@@ -192,6 +246,10 @@ The EasyRPG core answers three:
 | Touch acts as mouse | The bridge sends a touch on the picture as the mouse with its left button. Only games with a patch that reads the mouse, such as the Maniac Patch, use it. |
 | Fast forward | The core sets the speed of EasyRPG Player's own game clock. A new value applies while the game runs. |
 
+The Ren'Py core answers none of them. It always fits the picture in the
+region, and Ren'Py games read touches and have their own Skip and their own
+settings. Its settings page has only the layout.
+
 The other rows belong to mkxp-z: render scale, font scale, frame skip, solid
 fonts, postload scripts, the path cache, the in-game keyboard, JoiPlay
 compatibility, the Ruby version and network access. Each core puts its own
@@ -218,7 +276,7 @@ their saves in their own folder. They get `NULL`.
 ## What the engine asks the bridge
 
 Nothing. A core never calls the launcher, and no core repo names Empo. Each
-core's repo has a check that fails on a launcher name or a weak host function.
+core repo has a check that fails on a launcher name or a weak host function.
 The bridge sets each value and each callback through the engine's own
 interface:
 
@@ -228,6 +286,7 @@ interface:
 | The PSDK cores | `cores/psdk/psdk_app_bridge.cpp` | `psdk_core.h` |
 | MvmzCore | `cores/mvmz/mvmz_app_bridge.m` | `mvmz_core.h` |
 | EasyRpgCore | `cores/easyrpg/easyrpg_app_bridge.m` | `easyrpg_core.h` |
+| The Ren'Py cores | `cores/renpy/renpy_app_bridge.m` | Python's C API, and SDL's own functions |
 
 The MvmzCore and EasyRpgCore bridges place the picture of the game with
 `cores/picture_rect.h`.
@@ -293,6 +352,15 @@ returns. The game runs on a thread of the core, and gives each picture to the
 bridge there. The bridge keeps the newest picture and shows it on the main
 thread, so a busy main thread skips pictures and never slows the game.
 
+The Ren'Py `gamecore_run_app` holds the main thread until the game ends, like
+the mkxp one. Ren'Py, its Python and SDL all run there. SDL pumps the run loop
+between two frames, so the launcher's code runs there too. On iOS, a paused
+Ren'Py waits for SDL's foreground event in the same loop.
+
+Ren'Py raises `SystemExit` when a game quits, and Python answers that with
+`exit()`, which would end Empo too. `cores/renpy/main.py` catches it, so
+`gamecore_run_app` returns.
+
 ## Where a core keeps its own files
 
 A core reads its assets from its own bundle. `filesystemImplIOS.mm` calls
@@ -317,44 +385,54 @@ thread before any core is open. So the answer cannot come from a bridge call.
 the framework's `Info.plist` from the same build flag the engine reads, and
 `MkxpCore.rgssVersionMask` reads the key from the bundle.
 
-Every `build-framework-ios.sh` script also writes `EmpoCoreVersion`, which names
+Each `build-framework-ios.sh` script also writes `EmpoCoreVersion`, which names
 the engine source the core was linked from. The Game cores screen shows it.
+
+`cores/renpy/build-framework-ios.sh` writes `EmpoCoreMakesMipmaps`. On iOS, a
+game process keeps most textures in memory that the app lends it
+(`GameProcess/AppMemory.m`), and a texture there has no mipmaps. With this key,
+a texture that has mipmaps stays in the small memory of the game process. So
+`cores/renpy/main.py` loads the pictures of a game without mipmaps there, and
+only effects such as blur make a texture with them.
 
 ## One core in each process
 
-Each game process opens one core (`multi-session.md`). The app opens a second core
-only after `gamecore_killSession`, which only the MV and MZ core and the
-EasyRPG core support.
-Two cores in one process load without binding to each other, and
+Each game process opens one core (`multi-session.md`). The app opens a second
+core only after `gamecore_killSession`, which only the MV and MZ core and the
+EasyRPG core support. Two cores in one process load without binding to each other, and
 `cores/mkxp/test-host/host.m` proves that with `MKXP_ALSO_OPEN`. Two cores
 cannot run at once. Both want the working directory, the signal handlers, the
 audio device and the main thread.
 
 Objective-C registers every class by name for the whole process, also when
 its symbol is hidden. `scripts/audit-ipa.sh` fails a release when the app or
-two cores declare the same class name. It counts the four PSDK cores as one,
-because no two of them open in a process.
+two cores declare the same class name. It counts every core but MvmzCore and
+EasyRpgCore as one, because no two of them open in a process. The four PSDK cores share
+SFML's classes, and MkxpCore and the Ren'Py cores share SDL's.
 
 ## Which source a release names
 
-Each core comes from a release of its own engine repo, and the tag in its
-`.version` file names the source. The engine repos hold no launcher code.
-Everything that wraps a core for Empo is in `cores/<core>/`: the pin, the
-fetch script, the bridge, and the framework build. `MkxpCore` comes from `mkxp-z-apple-mobile`
-(`cores/mkxp/.version`). The PSDK cores come from
-`psdk-apple-mobile` (`cores/psdk/.version`). `MvmzCore` comes from
+Each core but the Ren'Py cores comes from a release of its own engine repo,
+and the tag in its `.version` file names the source. The engine repos hold no
+launcher code. Everything that wraps a core for Empo is in `cores/<core>/`:
+the pin, the fetch script, the bridge, and the framework build. `MkxpCore`
+comes from `mkxp-z-apple-mobile` (`cores/mkxp/.version`). The PSDK cores come
+from `psdk-apple-mobile` (`cores/psdk/.version`). `MvmzCore` comes from
 `mvmz-apple-mobile` (`cores/mvmz/.version`). `EasyRpgCore` comes from
 `easyrpg-apple-mobile` (`cores/easyrpg/.version`). Each release workflow
 builds from the tagged commit, so anyone can check out the source that built
-the shipped binary.
+the shipped binary. The Ren'Py cores come from the Ren'Py releases on renpy.org
+that `cores/renpy/.version` names, and renpy.org publishes the source of each
+release beside it.
 
 In each core, `EmpoCoreVersion` holds the release tag that the core's
-`.version` file pins, for example `v1`. The Game cores screen shows it.
+`.version` file pins, for example `v1`, or the Ren'Py version. The Game cores screen shows it.
 
 ## How the framework stays fresh
 
 MkxpCore links again before a build when the engine pin, the ANGLE pin or
 the script changes. The PSDK cores link again when the core pin, the ANGLE
 pin, the script or the bridge changes. EasyRpgCore links again when the core
-pin, the script or the bridge changes. A stamp next to each framework records
+pin, the script or the bridge changes. The Ren'Py cores link again when their
+pins, the scripts or the bridge change. A stamp next to each framework records
 them.

@@ -142,13 +142,24 @@ for core in $PRESENT_CORES; do
     audit_core "$core"
 done
 
+# The Ren'Py cores link MetalANGLE.framework beside them, and do not
+# open without it.
+ANGLE="$APP/Frameworks/MetalANGLE.framework"
+if [[ "$PRESENT_CORES" == *Renpy* ]]; then
+    # Xcode 12 built it for iOS 9, which has LC_VERSION_MIN_IPHONEOS in
+    # place of a platform number. An arm64 simulator binary never has it.
+    grep -q LC_VERSION_MIN_IPHONEOS <<<"$(otool -l "$ANGLE/MetalANGLE" 2>/dev/null)" ||
+        fail "MetalANGLE.framework is missing or not device"
+    codesign --verify --strict "$ANGLE" 2>/dev/null || fail "MetalANGLE.framework is not signed"
+fi
+
 # Objective-C registers every class by name for the whole process, hidden
 # symbol or not. Two binaries with one class name make the class that
 # loaded second a dead copy, so each name lives in one binary only.
 #
-# The PSDK cores count as one owner. Each carries SFML's classes, and no
-# two of them open in one process, because a PSDK core can't kill its
-# game (PsdkCore.canKillSession).
+# The cores that can't kill their game (GameCore.canKillSession) count as
+# one owner, because no two of them open in one process. Each PSDK core
+# carries SFML's classes, and MkxpCore and the Ren'Py cores carry SDL's.
 objc_classes() {
     otool -ov "$1" 2>/dev/null |
         awk '/^Contents of/ {inlist = ($0 ~ /__objc_classlist/)}
@@ -158,10 +169,11 @@ objc_classes() {
 CLASS_OWNERS=$(
     objc_classes "$APP/Empo" | sed 's/$/ Empo/'
     for core in $PRESENT_CORES; do
-        owner=$core
-        [[ "$core" == Psdk*Core ]] && owner=PsdkCores
+        owner=OneGameCores
+        case "$core" in MvmzCore | EasyRpgCore) owner=$core ;; esac
         objc_classes "$APP/Frameworks/$core.framework/$core" | sed "s/\$/ $owner/"
     done | sort -u
+    [[ ! -d "$ANGLE" ]] || objc_classes "$ANGLE/MetalANGLE" | sed 's/$/ MetalANGLE/'
 )
 SHARED_CLASSES=$(awk '{n[$1]++; owners[$1] = owners[$1] " " $2}
     END {for (c in n) if (n[c] > 1) print c ":" owners[c]}' <<<"$CLASS_OWNERS")
@@ -239,6 +251,8 @@ for core in $PRESENT_CORES; do
         EasyRpgCore) min=10000000 ;;
         # A web view host with no engine inside.
         MvmzCore) min=50000 ;;
+        Renpy7Core) min=18000000 ;;
+        Renpy8Core) min=25000000 ;;
         *) fail "$core has no size floor in this script" ;;
     esac
     [[ "$core_size" -ge "$min" ]] || fail "$core suspiciously small (${core_size} bytes)"
