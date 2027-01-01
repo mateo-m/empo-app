@@ -128,7 +128,7 @@ struct SettingsView: View {
                         SettingsNavigationRow(
                             title: Text("RPG Maker files"),
                             description:
-                                "Some RPG Maker XP, VX, and VX Ace games need these shared files to show pictures and play sounds."
+                                "Some RPG Maker 2000, 2003, XP, VX, and VX Ace games need these shared files to show pictures and play sounds."
                         ) {
                             RTPFilesScreen()
                         }

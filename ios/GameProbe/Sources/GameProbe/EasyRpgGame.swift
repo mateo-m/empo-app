@@ -30,16 +30,15 @@ public enum EasyRpgGame {
             let bytes = systemField(SystemField.titleName, at: url), 1...maxFileNameLength ~= bytes.count,
             let folder = file("Title", in: url)
         else { return nil }
-        // The bytes of a name can fit two encodings, and only one of them
-        // gives a file that is there.
-        let names = [
-            encoding(at: url).flatMap { String(data: bytes, encoding: $0) },
-            bytes.decodeAsLooseText(),
-        ]
-        return names.compactMap { $0 }.lazy
+        return fileNames(from: bytes, encoding: encoding(at: url)).lazy
             .flatMap { ["\($0).bmp", "\($0).png"] }
             .compactMap { file($0, in: folder) }
             .first
+    }
+
+    /// The sound font that the game ships for EasyRPG Player.
+    public static func soundFont(at url: URL) -> URL? {
+        file("easyrpg.soundfont", in: url)
     }
 
     public static func is2003(at url: URL) -> Bool {
@@ -47,6 +46,42 @@ public enum EasyRpgGame {
             var bytes = number
             return readNumber(&bytes)
         } == 2003
+    }
+
+    /// The RTP of the version that made the game, when the game uses files
+    /// of it without a copy of its own. Only the system settings are read,
+    /// because every game has them and most games keep some of the RTP's
+    /// sounds there.
+    public static func missingRTP(at url: URL) -> RTPPackage? {
+        let ini = file("RPG_RT.ini", in: url)
+        let hasOwnCopy =
+            ini.flatMap { GameINI.parseINIValue(in: $0, section: "RPG_RT", key: "FullPackageFlag") } == "1"
+        guard !hasOwnCopy, let system = databaseChunk(systemChunk, at: url) else { return nil }
+        let encoding = encoding(at: url)
+        var stems: [String: Set<String>] = [:]
+        let isMissingFile = system.contains { field in
+            guard let (folder, name) = SystemField.assetName(field), !name.isEmpty,
+                name.count <= maxFileNameLength, !name.elementsEqual("(OFF)".utf8)
+            else { return false }
+            let found = stems[folder] ?? fileStems(in: folder, at: url)
+            stems[folder] = found
+            return found.isDisjoint(with: fileNames(from: name, encoding: encoding).map { $0.lowercased() })
+        }
+        guard isMissingFile else { return nil }
+        return is2003(at: url) ? .rpg2003 : .rpg2000
+    }
+
+    private static func fileStems(in folder: String, at url: URL) -> Set<String> {
+        let names =
+            file(folder, in: url).flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) }
+        return Set((names ?? []).map { ($0 as NSString).deletingPathExtension.lowercased() })
+    }
+
+    /// The bytes of a name can fit two encodings, and only one of them
+    /// gives a file that is there.
+    private static func fileNames(from bytes: Data, encoding: String.Encoding?) -> [String] {
+        [encoding.flatMap { String(data: bytes, encoding: $0) }, bytes.decodeAsLooseText()]
+            .compactMap { $0 }
     }
 
     /// A game does not say which Windows code page its text has, unless a
@@ -101,6 +136,24 @@ public enum EasyRpgGame {
     private enum SystemField {
         static let makerVersion = 0x0A
         static let titleName = 0x11
+        private static let gameOverName = 0x12
+        private static let systemName = 0x13
+        private static let music = 0x1F...0x26
+        private static let sounds = 0x29...0x34
+        private static let audioName = 0x01
+
+        /// The folder and the name of the file that a field gives.
+        static func assetName(_ field: (id: Int, bytes: Data)) -> (folder: String, name: Data)? {
+            switch field.id {
+            case titleName: return ("Title", field.bytes)
+            case gameOverName: return ("GameOver", field.bytes)
+            case systemName: return ("System", field.bytes)
+            case music, sounds:
+                let name = ChunkList(field.bytes).first { $0.id == audioName }?.bytes
+                return name.map { (music.contains(field.id) ? "Music" : "Sound", $0) }
+            default: return nil
+            }
+        }
     }
 
     private static let systemChunk = 0x16

@@ -62,6 +62,11 @@ final class EasyRpgGameTests: XCTestCase {
         try write("RPG_RT.ini", Array("[EasyRPG]\nEncoding=936\n[RPG_RT]\nGameTitle=".utf8) + chinese)
         XCTAssertEqual(EasyRpgGame.title(at: root), "小猫")
 
+        // 猫 alone is also è.
+        try write(
+            "RPG_RT.ini", Array("[EasyRPG]\nEncoding=936\n[RPG_RT]\nGameTitle=".utf8) + chinese.suffix(2))
+        XCTAssertEqual(EasyRpgGame.title(at: root), "猫")
+
         try write("RPG_RT.ldb", database(system: [0x11, 6] + Array("Dark".utf8) + chinese.suffix(2) + [0]))
         try FileManager.default.createDirectory(
             at: root.appendingPathComponent("Title"), withIntermediateDirectories: true)
@@ -70,7 +75,7 @@ final class EasyRpgGameTests: XCTestCase {
     }
 
     func testAUtf8TitleStaysWhenTheGameNamesAnEastAsianCodePage() throws {
-        for title in ["Pokémon", "Poke\u{301}mon", "Été", "Hero’s Quest", "勇者"] {
+        for title in ["Pokémon", "Poke\u{301}mon", "Été", "La vita è bella", "Hero’s Quest", "Ёлка", "勇者"] {
             for codePage in [932, 936, 949, 950] {
                 try write(
                     "RPG_RT.ini",
@@ -131,6 +136,32 @@ final class EasyRpgGameTests: XCTestCase {
         XCTAssertEqual(EasyRpgGame.titlePicture(at: root)?.lastPathComponent, "castle.bmp")
     }
 
+    func testAGameNeedsTheRTPOfItsVersionWhenItLacksAFileItNames() throws {
+        // The title picture, the title music and the cursor sound.
+        let names: [UInt8] =
+            [0x11, 4] + Array("Hero".utf8) + [0x1F, 8, 1, 5] + Array("(OFF)".utf8) + [0]
+            + [0x29, 10, 1, 7] + Array("Cursor1".utf8) + [0]
+        try write("RPG_RT.ldb", database(system: names + [0]))
+        XCTAssertEqual(EasyRpgGame.missingRTP(at: root), .rpg2000)
+        try write("RPG_RT.ldb", database(system: [0x0A, 2, 0x8F, 0x53] + names + [0]))
+        XCTAssertEqual(EasyRpgGame.missingRTP(at: root), .rpg2003)
+
+        for folder in ["Title", "sound"] {
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        }
+        try write("Title/HERO.xyz", [])
+        XCTAssertEqual(EasyRpgGame.missingRTP(at: root), .rpg2003)
+        try write("sound/cursor1.wav", [])
+        XCTAssertNil(EasyRpgGame.missingRTP(at: root))
+    }
+
+    func testAGameThatSaysItHasTheRTPFilesNeedsNone() throws {
+        try write("RPG_RT.ldb", database(system: [0x11, 4] + Array("Hero".utf8) + [0]))
+        try write("RPG_RT.ini", Array("[RPG_RT]\r\nFullPackageFlag=1\r\n".utf8))
+        XCTAssertNil(EasyRpgGame.missingRTP(at: root))
+    }
+
     func testABrokenDatabaseHasNoAnswers() throws {
         for bytes: [UInt8] in [
             [], [11], [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF], Array(database(system: [0x0A, 9, 1]).dropLast()),
@@ -138,6 +169,7 @@ final class EasyRpgGameTests: XCTestCase {
             try write("RPG_RT.ldb", bytes)
             XCTAssertFalse(EasyRpgGame.is2003(at: root))
             XCTAssertNil(EasyRpgGame.titlePicture(at: root))
+            XCTAssertNil(EasyRpgGame.missingRTP(at: root))
         }
     }
 

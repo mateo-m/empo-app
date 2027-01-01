@@ -6,8 +6,8 @@ import GameProbe
 import Observation
 import UniformTypeIdentifiers
 
-/// The RPG Maker RTPs that the player added. Each game that names one in
-/// `Game.ini` reads the same copy. The RTP licence bars Empo from
+/// The RPG Maker RTPs that the player added. Each game that needs one
+/// reads the same copy. The RTP licence bars Empo from
 /// shipping these files, so the copy stays on this device: iCloud backup
 /// skips it, and Empo's own backups never read this folder.
 @MainActor @Observable
@@ -34,7 +34,7 @@ final class RTPLibrary {
     }
 
     nonisolated static func isInstalled(_ package: RTPPackage) -> Bool {
-        RTPImport.isCopy(at: folderURL(package))
+        RTPImport.isCopy(of: package, at: folderURL(package))
     }
 
     /// One import or removal runs at a time, so two of them can't swap

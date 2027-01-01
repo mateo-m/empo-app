@@ -50,6 +50,8 @@ static Callback gPaused;
 static Callback gResumed;
 
 static NSString *gGamePath;
+static NSString *gMidiSoundFont;
+static NSString *gRtpFolders;
 // The core also logs from its own threads.
 static os_unfair_lock gLogLock = OS_UNFAIR_LOCK_INIT;
 static int gLog = -1;
@@ -142,7 +144,8 @@ static void sendKey(int scancode, BOOL pressed, KeyHolders holder) {
 static void sendMouse(CGPoint point, BOOL pressed) {
     // A press that the game got also needs its release, in a pause and
     // after a change of the setting too.
-    const BOOL drop = pressed ? !gTouchMouse || gPauseRequest : !gMousePressed;
+    const BOOL isRelease = gMousePressed && !pressed;
+    const BOOL drop = !isRelease && (!gTouchMouse || gPauseRequest);
     const CGSize size = gPictureView.bounds.size;
     if (drop || size.width <= 0 || size.height <= 0) {
         return;
@@ -160,6 +163,20 @@ __attribute__((visibility("hidden")))
 @implementation EasyRpgPictureView
 - (BOOL)isFlipped {
     return YES;
+}
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.trackingAreas.count == 0) {
+        [self addTrackingArea:[[NSTrackingArea alloc]
+                                  initWithRect:NSZeroRect
+                                       options:NSTrackingMouseMoved | NSTrackingActiveInKeyWindow |
+                                               NSTrackingInVisibleRect
+                                         owner:self
+                                      userInfo:nil]];
+    }
+}
+- (void)mouseMoved:(NSEvent *)event {
+    sendMouse([self convertPoint:event.locationInWindow fromView:nil], NO);
 }
 - (void)mouseDown:(NSEvent *)event {
     sendMouse([self convertPoint:event.locationInWindow fromView:nil], YES);
@@ -551,11 +568,13 @@ int gamecore_run_app(int argc, char **argv) {
     gReportNextFrame = YES;
 
     // The class is in this framework, and so is the RTP folder.
-    NSString *rtp = [[NSBundle bundleForClass:EasyRpgHostView.class] pathForResource:@"RTP" ofType:nil];
+    NSString *freeRtp = [[NSBundle bundleForClass:EasyRpgHostView.class] pathForResource:@"RTP" ofType:nil];
+    NSString *rtp = gRtpFolders.length ? [NSString stringWithFormat:@"%@:%@", gRtpFolders, freeRtp] : freeRtp;
     const EasyrpgGame game = {
         .gameDir = root.fileSystemRepresentation,
         .configDir = configFolder().fileSystemRepresentation,
         .rtpDir = rtp.fileSystemRepresentation,
+        .soundFont = gMidiSoundFont.length ? gMidiSoundFont.fileSystemRepresentation : NULL,
     };
     const EasyrpgCallbacks callbacks = {
         .frame = gameFrame,
@@ -777,6 +796,14 @@ void gamecore_setSetting(const char *key, const char *value) {
     if (key && strcmp(key, GAMECORE_SETTING_SMOOTH_SCALING) == 0) {
         gSmooth = value && strcmp(value, "1") == 0;
         applyScalingFilter();
+        return;
+    }
+    if (key && strcmp(key, GAMECORE_SETTING_MIDI_SOUND_FONT) == 0) {
+        gMidiSoundFont = @(value ?: "");
+        return;
+    }
+    if (key && strcmp(key, GAMECORE_SETTING_RTP_FOLDERS) == 0) {
+        gRtpFolders = @(value ?: "");
         return;
     }
     logLine([NSString stringWithFormat:@"unknown setting %s", key ?: "(null)"]);

@@ -184,7 +184,7 @@ struct MkxpCore: GameCore {
                 smoothScaling: shared.smoothScaling,
                 fixedAspectRatio: shared.fixedAspectRatio
             ),
-            midiSoundFont: settings.midiSoundFont(
+            midiSoundFont: GameMidiSettings.load(from: container.empoStateURL).soundFont(
                 for: container, gameSoundFont: MkxpGameSoundFont.url(in: container)),
             rtpFolders: (GameRTPRequirement.detect(at: container.gameURL)?.knownPackages ?? [])
                 .filter(RTPLibrary.isInstalled).map { RTPLibrary.folderURL($0).path },

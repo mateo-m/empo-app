@@ -241,6 +241,71 @@
         }
       }
     },
+    "\"%@\" uses shared %@ files that don't come with it. Without them, some pictures and sounds may be different or missing." : {
+      "comment" : "The first placeholder is the game title. The second is an RPG Maker version, such as RPG Maker 2000.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ verwendet gemeinsame %@-Dateien, die nicht dabei sind. Ohne sie können manche Bilder und Sounds anders sein oder fehlen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "\"%1$@\" uses shared %2$@ files that don't come with it. Without them, some pictures and sounds may be different or missing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” usa archivos compartidos de %@ que no vienen con él. Sin ellos, algunas imágenes y sonidos pueden ser diferentes o faltar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » utilise des fichiers partagés de %@ qui ne sont pas fournis avec lui. Sans eux, des images et des sons peuvent être différents ou manquer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» usa dei file comuni di %@ che non sono inclusi. Senza di loro, alcune immagini e alcuni suoni potrebbero essere diversi o mancare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は、同梱されていない%@の共通ファイルを使います。このファイルがないと、一部の画像や音が変わったり、出なかったりすることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” 게임은 같이 들어 있지 않은 %@ 공용 파일을 사용해요. 이 파일이 없으면 일부 그림과 소리가 다르거나 빠질 수 있어요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” usa arquivos compartilhados do %@ que não vêm com ele. Sem eles, algumas imagens e sons podem ficar diferentes ou faltar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Игра «%@» использует общие файлы %@, которых нет в её комплекте. Без них некоторые картинки и звуки могут отличаться или отсутствовать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”使用了游戏本身没有附带的 %@ 公共文件。没有这些文件，部分图片和声音可能会不同或缺失。"
+          }
+        }
+      }
+    },
     "\"%@\" quit unexpectedly." : {
       "localizations" : {
         "de" : {
@@ -59130,118 +59195,118 @@
         }
       }
     },
-    "Some RPG Maker XP, VX, and VX Ace games need these shared files to show pictures and play sounds." : {
+    "Some RPG Maker 2000, 2003, XP, VX, and VX Ace games need these shared files to show pictures and play sounds." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manche Spiele für RPG Maker XP, VX und VX Ace brauchen diese gemeinsamen Dateien für Bilder und Sounds."
+            "value" : "Manche Spiele für RPG Maker 2000, 2003, XP, VX und VX Ace brauchen diese gemeinsamen Dateien für Bilder und Sounds."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Algunos juegos de RPG Maker XP, VX y VX Ace necesitan estos archivos compartidos para mostrar imágenes y reproducir sonidos."
+            "value" : "Algunos juegos de RPG Maker 2000, 2003, XP, VX y VX Ace necesitan estos archivos compartidos para mostrar imágenes y reproducir sonidos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains jeux RPG Maker XP, VX et VX Ace ont besoin de ces fichiers partagés pour afficher les images et jouer les sons."
+            "value" : "Certains jeux RPG Maker 2000, 2003, XP, VX et VX Ace ont besoin de ces fichiers partagés pour afficher les images et jouer les sons."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alcuni giochi di RPG Maker XP, VX e VX Ace hanno bisogno di questi file comuni per mostrare immagini e riprodurre suoni."
+            "value" : "Alcuni giochi di RPG Maker 2000, 2003, XP, VX e VX Ace hanno bisogno di questi file comuni per mostrare immagini e riprodurre suoni."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RPG Maker XP、VX、VX Aceのゲームには、画像や音を出すためにこの共通ファイルが必要なものがあります。"
+            "value" : "RPG Maker 2000、2003、XP、VX、VX Aceのゲームには、画像や音を出すためにこの共通ファイルが必要なものがあります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일부 RPG Maker XP, VX, VX Ace 게임은 그림을 보여 주고 소리를 내려면 이 공용 파일이 필요해요."
+            "value" : "일부 RPG Maker 2000, 2003, XP, VX, VX Ace 게임은 그림을 보여 주고 소리를 내려면 이 공용 파일이 필요해요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alguns jogos do RPG Maker XP, VX e VX Ace precisam destes arquivos compartilhados para mostrar imagens e tocar sons."
+            "value" : "Alguns jogos do RPG Maker 2000, 2003, XP, VX e VX Ace precisam destes arquivos compartilhados para mostrar imagens e tocar sons."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Некоторым играм RPG Maker XP, VX и VX Ace нужны эти общие файлы для картинок и звуков."
+            "value" : "Некоторым играм RPG Maker 2000, 2003, XP, VX и VX Ace нужны эти общие файлы для картинок и звуков."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "部分 RPG Maker XP、VX 和 VX Ace 游戏需要这些公共文件来显示图片和播放声音。"
+            "value" : "部分 RPG Maker 2000、2003、XP、VX 和 VX Ace 游戏需要这些公共文件来显示图片和播放声音。"
           }
         }
       }
     },
-    "Some RPG Maker XP, VX, and VX Ace games need these shared files. All your games use the same copy." : {
+    "Some RPG Maker 2000, 2003, XP, VX, and VX Ace games need these shared files. All your games use the same copy." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manche Spiele für RPG Maker XP, VX und VX Ace brauchen diese gemeinsamen Dateien. Alle deine Spiele nutzen dieselbe Kopie."
+            "value" : "Manche Spiele für RPG Maker 2000, 2003, XP, VX und VX Ace brauchen diese gemeinsamen Dateien. Alle deine Spiele nutzen dieselbe Kopie."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Algunos juegos de RPG Maker XP, VX y VX Ace necesitan estos archivos compartidos. Todos tus juegos usan la misma copia."
+            "value" : "Algunos juegos de RPG Maker 2000, 2003, XP, VX y VX Ace necesitan estos archivos compartidos. Todos tus juegos usan la misma copia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains jeux RPG Maker XP, VX et VX Ace ont besoin de ces fichiers partagés. Tous tes jeux utilisent la même copie."
+            "value" : "Certains jeux RPG Maker 2000, 2003, XP, VX et VX Ace ont besoin de ces fichiers partagés. Tous tes jeux utilisent la même copie."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alcuni giochi di RPG Maker XP, VX e VX Ace hanno bisogno di questi file comuni. Tutti i tuoi giochi usano la stessa copia."
+            "value" : "Alcuni giochi di RPG Maker 2000, 2003, XP, VX e VX Ace hanno bisogno di questi file comuni. Tutti i tuoi giochi usano la stessa copia."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RPG Maker XP、VX、VX Aceのゲームには、この共通ファイルが必要なものがあります。すべてのゲームが同じコピーを使います。"
+            "value" : "RPG Maker 2000、2003、XP、VX、VX Aceのゲームには、この共通ファイルが必要なものがあります。すべてのゲームが同じコピーを使います。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일부 RPG Maker XP, VX, VX Ace 게임에는 이 공용 파일이 필요해요. 모든 게임이 같은 사본을 사용해요."
+            "value" : "일부 RPG Maker 2000, 2003, XP, VX, VX Ace 게임에는 이 공용 파일이 필요해요. 모든 게임이 같은 사본을 사용해요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alguns jogos do RPG Maker XP, VX e VX Ace precisam destes arquivos compartilhados. Todos os seus jogos usam a mesma cópia."
+            "value" : "Alguns jogos do RPG Maker 2000, 2003, XP, VX e VX Ace precisam destes arquivos compartilhados. Todos os seus jogos usam a mesma cópia."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Некоторым играм RPG Maker XP, VX и VX Ace нужны эти общие файлы. Все ваши игры используют одну копию."
+            "value" : "Некоторым играм RPG Maker 2000, 2003, XP, VX и VX Ace нужны эти общие файлы. Все ваши игры используют одну копию."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "部分 RPG Maker XP、VX 和 VX Ace 游戏需要这些公共文件。你的所有游戏共用同一份副本。"
+            "value" : "部分 RPG Maker 2000、2003、XP、VX 和 VX Ace 游戏需要这些公共文件。你的所有游戏共用同一份副本。"
           }
         }
       }

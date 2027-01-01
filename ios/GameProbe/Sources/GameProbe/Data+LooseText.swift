@@ -24,10 +24,17 @@ extension Data {
     }
 
     /// The two bytes of an East Asian letter can only be valid UTF-8 as a
-    /// letter below U+0800. A Western title has only Latin letters there.
+    /// letter below U+0800. The second byte of a common East Asian letter
+    /// is above 0xA0, and most Cyrillic and Greek titles have a lower one.
+    /// A Western title has only Latin letters there, and some are ASCII.
     private static func looksMisread(_ utf8: String) -> Bool {
         let letters = utf8.precomposedStringWithCanonicalMapping.unicodeScalars.map(\.value)
-        return letters.contains { $0 >= 0x250 } && letters.allSatisfy { $0 < 0x800 }
+        guard letters.allSatisfy({ $0 < 0x800 }), !utf8.utf8.contains(where: { 0x80...0xA0 ~= $0 })
+        else { return false }
+        return letters.contains { $0 >= 0x250 }
+            || utf8.split { $0.isNewline || $0 == "=" }.contains { value in
+                value.contains { !$0.isASCII } && !value.contains { $0.isASCII && $0.isLetter }
+            }
     }
 
     /// Decodes bytes as text: UTF-8 first, then Shift-JIS or

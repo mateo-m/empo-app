@@ -301,6 +301,12 @@ void gamecore_setSetting(const char *key, const char *value);
 #define GAMECORE_SETTING_SMOOTH_SCALING "smoothScaling"
 // "1" or "0". The PSDK core.
 #define GAMECORE_SETTING_FIXED_ASPECT_RATIO "fixedAspectRatio"
+// The file (.sf2 or .dls) that plays MIDI music. "" plays it with the small
+// synthesizer of the core. The EasyRPG core reads it at the start of a game.
+#define GAMECORE_SETTING_MIDI_SOUND_FONT "midiSoundFont"
+// The RTP folders that the player added, with ':' between them. The EasyRPG
+// core reads them at the start of a game, before the free RTP that it ships.
+#define GAMECORE_SETTING_RTP_FOLDERS "rtpFolders"
 // The mkxp core reads the keys below.
 //
 // A JSON object of mkxp.json keys, which the engine merges over the

@@ -71,6 +71,12 @@ final class RTPImportTests: XCTestCase {
         XCTAssertNil(RTPPackage.detect(graphicsFolders: ["Pictures"]))
     }
 
+    func testPackageDetectsRPGMaker2000And2003FromTheirFolders() {
+        XCTAssertEqual(RTPPackage.detect(folders: ["CharSet", "ChipSet", "Battle"]), .rpg2000)
+        XCTAssertEqual(RTPPackage.detect(folders: ["charset", "chipset", "System2"]), .rpg2003)
+        XCTAssertNil(RTPPackage.detect(folders: ["CharSet", "Music", "System2"]))
+    }
+
     func testKnownPackagesSkipUnknownNamesAndDuplicates() throws {
         let requirement = try requirement(rtp: ["RPGVXAce", "rpgvxace", "MyOwnRTP", "Standard"])
         XCTAssertEqual(requirement.knownPackages, [.vxAce, .xp])
@@ -173,6 +179,22 @@ final class RTPImportTests: XCTestCase {
             .notRPGMakerFiles,
             from: try makeFolder(
                 "WithData", files: ["Data/Map001.rvdata", "Audio/SE/a.ogg", "Graphics/Faces/a.png"]))
+    }
+
+    func testFolderImportCopiesTheRTPFoldersOfRPGMaker2000And2003() throws {
+        let files = ["CharSet/Hero.png", "ChipSet/Basis.png", "Sound/Cursor1.wav"]
+        for (name, files, package) in [
+            ("2000", files, RTPPackage.rpg2000), ("2003", files + ["System2/System.png"], .rpg2003),
+        ] {
+            let rtp = try makeFolder(name, files: files + ["icon.ico", "Uninstall/a.exe"])
+            let destination = tempRoot.appendingPathComponent("copy\(name)", isDirectory: true)
+            XCTAssertEqual(try RTPImport.copy(from: rtp, to: destination), package)
+            XCTAssertEqual(relativeFiles(in: destination), files)
+            XCTAssertTrue(RTPImport.isCopy(of: package, at: destination))
+            XCTAssertFalse(RTPImport.isCopy(of: .vx, at: destination))
+        }
+        assertFailure(
+            .notRPGMakerFiles, from: try makeFolder("Game2000", files: files + ["RPG_RT.ldb", "RPG_RT.lmt"]))
     }
 
     func testFolderImportRefusesAFolderWithoutAnRTP() throws {
@@ -296,19 +318,20 @@ final class RTPImportTests: XCTestCase {
 
     func testCopyNeedsItsAudioAndGraphicsFolders() throws {
         let copy = try makeFolder("RPGVXAce", files: ["Audio/SE/a.ogg", "Graphics/Titles1/b.png"])
-        XCTAssertTrue(RTPImport.isCopy(at: copy))
-        XCTAssertFalse(RTPImport.isCopy(at: try makeFolder("Empty", files: [])))
-        XCTAssertFalse(RTPImport.isCopy(at: try makeFolder("OnlyAudio", files: ["Audio/SE/a.ogg"])))
+        XCTAssertTrue(RTPImport.isCopy(of: .vxAce, at: copy))
+        XCTAssertFalse(RTPImport.isCopy(of: .vxAce, at: try makeFolder("Empty", files: [])))
+        XCTAssertFalse(
+            RTPImport.isCopy(of: .vxAce, at: try makeFolder("OnlyAudio", files: ["Audio/SE/a.ogg"])))
         let emptied = try makeFolder("Emptied", files: [])
         for name in ["Audio/SE", "Graphics/Titles1"] {
             try FileManager.default.createDirectory(
                 at: emptied.appendingPathComponent(name), withIntermediateDirectories: true)
         }
-        XCTAssertFalse(RTPImport.isCopy(at: emptied))
+        XCTAssertFalse(RTPImport.isCopy(of: .vxAce, at: emptied))
         let file = tempRoot.appendingPathComponent("RPGVX")
         try Data("x".utf8).write(to: file)
-        XCTAssertFalse(RTPImport.isCopy(at: file))
-        XCTAssertFalse(RTPImport.isCopy(at: tempRoot.appendingPathComponent("Missing")))
+        XCTAssertFalse(RTPImport.isCopy(of: .vxAce, at: file))
+        XCTAssertFalse(RTPImport.isCopy(of: .vxAce, at: tempRoot.appendingPathComponent("Missing")))
     }
 
     func testInstallerImportRefusesAnInstallerWithoutAnRTP() throws {
@@ -367,6 +390,106 @@ final class RTPImportTests: XCTestCase {
         try FileManager.default.removeItem(
             at: installer.deletingLastPathComponent().appendingPathComponent("Setup-1.bin"))
         assertFailure(.missingDataFile, from: installer)
+    }
+
+    // MARK: - NSIS installers
+
+    func testNsisImportCopiesTheRTPFolders() throws {
+        let installer = try makeNsisInstaller([
+            .folder(#"$PLUGINSDIR"#), .file("System.dll", "dll"),
+            .folder("\u{FD}\u{80}\u{80}"), .file("icon.ico", "icon"),
+            .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", "hero"),
+            .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
+            .folder("\u{FD}\u{80}\u{80}\\.."), .file("out.png", "out"),
+            .folder("\u{FD}\u{80}\u{80}\\System2"), .file("System.png", "system"),
+            .file("..\\..\\out.png", "out"), .file("\u{FF}\u{80}\u{80}", "language string"),
+        ])
+        let destination = tempRoot.appendingPathComponent("copy", isDirectory: true)
+
+        XCTAssertEqual(try RTPImport.copy(from: installer, to: destination), .rpg2003)
+        XCTAssertEqual(
+            relativeFiles(in: destination), ["CharSet/Hero.png", "ChipSet/Basis.png", "System2/System.png"])
+        XCTAssertEqual(
+            try String(contentsOf: destination.appendingPathComponent("CharSet/Hero.png"), encoding: .utf8),
+            "hero")
+    }
+
+    func testNsisImportReadsLzmaFiles() throws {
+        let installer = try makeNsisInstaller(
+            [
+                .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
+                .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", ""),
+            ], lastFile: try Self.stream(Self.lzmaChunk))
+        let destination = tempRoot.appendingPathComponent("copy", isDirectory: true)
+
+        XCTAssertEqual(try RTPImport.copy(from: installer, to: destination), .rpg2000)
+        XCTAssertEqual(
+            try Data(contentsOf: destination.appendingPathComponent("CharSet/Hero.png")),
+            try LzmaRawDecoder(stream: try Self.stream(Self.lzmaChunk)).readAll(limit: 1 << 20))
+    }
+
+    func testNsisImportRefusesACutInstallerAndOneWithoutAnRTP() throws {
+        let entries: [NsisEntry] = [
+            .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", "hero"),
+            .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
+        ]
+        assertFailure(.notRPGMakerFiles, from: try makeNsisInstaller(Array(entries.prefix(2))))
+        let installer = try makeNsisInstaller(entries)
+        let whole = try Data(contentsOf: installer)
+        for length in [whole.count - 1, 700, 540] {
+            try whole.prefix(length).write(to: installer)
+            assertFailure(.damaged, from: installer)
+        }
+    }
+
+    private enum NsisEntry {
+        case folder(String)
+        case file(String, String)
+    }
+
+    /// An NSIS 2 installer whose stub is one empty 512-byte part. A
+    /// character of a name is one byte.
+    private func makeNsisInstaller(_ entries: [NsisEntry], lastFile: Data? = nil) throws -> URL {
+        var strings = Data([0])
+        var code = Data()
+        var files = Data()
+        for (index, entry) in entries.enumerated() {
+            var parameters = [UInt32](repeating: 0, count: 6)
+            let text: String
+            switch entry {
+            case .folder(let path):
+                code.appendU32(11)
+                (parameters[0], parameters[1], text) = (UInt32(strings.count), 1, path)
+            case .file(let name, let data):
+                code.appendU32(20)
+                (parameters[1], parameters[2], text) = (UInt32(strings.count), UInt32(files.count), name)
+                let lzma = index == entries.count - 1 ? lastFile : nil
+                files.appendU32(lzma.map { UInt32($0.count) | 1 << 31 } ?? UInt32(data.utf8.count))
+                files.append(lzma ?? Data(data.utf8))
+            }
+            strings.append(contentsOf: text.unicodeScalars.map { UInt8($0.value) } + [0])
+            parameters.forEach { code.appendU32($0) }
+        }
+        var header = Data(count: 4)
+        let sectionsEnd = UInt32(4 + 8 * 8)
+        for (offset, count) in [
+            (0, 0), (0, 0), (sectionsEnd, UInt32(entries.count)), (sectionsEnd + UInt32(code.count), 0),
+            (0, 0), (0, 0), (0, 0), (0, 0),
+        ] as [(UInt32, UInt32)] {
+            header.appendU32(offset)
+            header.appendU32(count)
+        }
+        header += code + strings
+
+        var installer = Data(count: 512 + 4)
+        installer += [0xEF, 0xBE, 0xAD, 0xDE] + Data("NullsoftInst".utf8)
+        installer.appendU32(UInt32(header.count))
+        installer.appendU32(0)
+        installer.appendU32(UInt32(header.count))
+        installer += header + files
+        let url = tempRoot.appendingPathComponent("nsis-\(UUID().uuidString).exe")
+        try installer.write(to: url)
+        return url
     }
 
     // MARK: - Fake installer

@@ -45,7 +45,51 @@ struct EasyRpgCore: GameCore {
     }
 
     func launch(_ container: GameContainer) -> [CoreSetting] {
-        [smoothScaling(GameSettings.load(from: container.empoStateURL))]
+        let midiSoundFont = GameMidiSettings.load(from: container.empoStateURL).soundFont(
+            for: container, gameSoundFont: EasyRpgGame.soundFont(at: container.gameURL))
+        let isBuiltIn = midiSoundFont?.isEmpty ?? true
+        // The RTP of the game's own version comes first. A file that it
+        // lacks can be in the other one.
+        let needed = rtp(of: container)
+        let rtpFolders = [needed, needed == .rpg2003 ? .rpg2000 : .rpg2003]
+            .filter(RTPLibrary.isInstalled).map { RTPLibrary.folderURL($0).path }
+        return [
+            smoothScaling(GameSettings.load(from: container.empoStateURL)),
+            CoreSetting(
+                GAMECORE_SETTING_MIDI_SOUND_FONT,
+                (isBuiltIn ? MidiSoundSet.builtIn?.path : midiSoundFont) ?? ""),
+            CoreSetting(GAMECORE_SETTING_RTP_FOLDERS, rtpFolders.joined(separator: ":")),
+        ]
+    }
+
+    func launchWarning(for container: GameContainer, gameTitle: String) -> LaunchWarning? {
+        guard let missing = EasyRpgGame.missingRTP(at: container.gameURL),
+            !RTPLibrary.isInstalled(missing)
+        else { return nil }
+        return LaunchWarning(
+            title: String(localized: "This game needs extra RPG Maker files"),
+            message: String(
+                localized: """
+                    "\(gameTitle)" uses shared \(missing.engineName) files that don't come with it. \
+                    Without them, some pictures and sounds may be different or missing.
+                    """,
+                comment:
+                    "The first placeholder is the game title. The second is an RPG Maker version, such as RPG Maker 2000."
+            ),
+            confirm: String(localized: "Play anyway"),
+            offersRTPFiles: true)
+    }
+
+    private func rtp(of container: GameContainer) -> RTPPackage {
+        EasyRpgGame.is2003(at: container.gameURL) ? .rpg2003 : .rpg2000
+    }
+
+    @MainActor func makeSettings(for container: GameContainer) -> (any CoreSettings)? {
+        EasyRpgSettingsState(container: container)
+    }
+
+    @MainActor func launchedSettings(for container: GameContainer) -> (any CoreLaunchedSettings)? {
+        EasyRpgLaunchedSettings(container: container)
     }
 
     @MainActor func settingsPage(_ model: GameSettingsModel) -> AnyView {
@@ -55,6 +99,11 @@ struct EasyRpgCore: GameCore {
                 DisplaySettingsSection(model: model, fields: [.smoothScaling])
                 #if os(iOS)
                 LayoutSettingsSection(model: model)
+                #endif
+                if let state = model.coreSettings as? EasyRpgSettingsState {
+                    GameMidiSoundSetSection(state: state.midi)
+                }
+                #if os(iOS)
                 Section {
                     TouchMouseToggle(model: model)
                 } header: {
@@ -65,4 +114,34 @@ struct EasyRpgCore: GameCore {
                 #endif
             })
     }
+}
+
+private struct EasyRpgLaunchedSettings: CoreLaunchedSettings {
+    let midi: LaunchedMidiSoundSet
+
+    init(container: GameContainer) {
+        midi = LaunchedMidiSoundSet(
+            container: container, gameSoundFont: EasyRpgGame.soundFont(at: container.gameURL))
+    }
+
+    func restartRequiredChanges(to current: any CoreSettings) -> [String] {
+        guard let current = current as? EasyRpgSettingsState else { return [] }
+        return midi.restartRequiredChanges(to: current.midi)
+    }
+}
+
+@MainActor
+private final class EasyRpgSettingsState: CoreSettings {
+    let midi: GameMidiSoundSetState
+
+    init(container: GameContainer) {
+        midi = GameMidiSoundSetState(
+            container: container, gameSoundFont: EasyRpgGame.soundFont(at: container.gameURL))
+    }
+
+    var hasCustomizations: Bool { midi.settings.hasCustomizations }
+    var isBusy: Bool { midi.isCopying }
+    /// The picker saves each choice itself.
+    func save() {}
+    func reset() { midi.reset() }
 }
