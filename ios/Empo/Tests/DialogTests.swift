@@ -176,7 +176,11 @@ final class DialogTests: ControllerFocusTestCase {
         focus.handle(.back)
         try await waitUntil { !model.isLaterStep }
         XCTAssertTrue(isOpen)
-        try await Task.sleep(for: .milliseconds(50))
+        // B does nothing until the first step is in place.
+        try await waitUntil {
+            focus.tick()
+            return focus.focusedID != nil
+        }
         focus.handle(.back)
         try await waitUntil { !model.isSheetOpen }
         XCTAssertEqual(model.answers, [])

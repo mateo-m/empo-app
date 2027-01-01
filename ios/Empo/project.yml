@@ -714,13 +714,13 @@ targets:
           - ControllerFocus/*
           - Dialog.swift
           - Glass.swift
-          - IconButton.swift
           - IntrinsicSheet.swift
           - Sheet.swift
           - Theme.swift
         excludes:
           - ControllerFocus/ControllerFocusInput.swift
           - ControllerFocus/ControllerFocusUIKit.swift
+          - ControllerFocus/ControllerKeyboard.swift
       - path: src-mac/ControllerFocusAppKit.swift
       - path: src-mac/DialogWindow.swift
       - path: src-mac/Haptics.swift

@@ -21,6 +21,8 @@ final class ControllerFocusPresses {
     private let acceptsInput: () -> Bool
     private var held: Set<PadInput> = []
     private var heldByPad: [AnyHashable: Set<PadInput>] = [:]
+    /// The pad that the last press came from, while it is connected.
+    private var lastPad: AnyHashable?
     /// Where each pad's stick points while it is engaged.
     private var sticks: [AnyHashable: PadInput] = [:]
     private var repeating: (input: PadInput, at: TimeInterval)?
@@ -45,12 +47,16 @@ final class ControllerFocusPresses {
             sticks[id] = stickDirection(pad.stick, engaged: sticks[id])
             let inputs = pad.buttons.union([sticks[id]].compactMap { $0 })
             pressed.formUnion(inputs)
-            if !inputs.isSubset(of: heldByPad[id] ?? []) { showSymbols(of: pad) }
+            if !inputs.isSubset(of: heldByPad[id] ?? []) {
+                lastPad = id
+                showSymbols(of: pad)
+            }
             heldByPad[id] = inputs
         }
         let presses = PadInput.allCases.filter { pressed.contains($0) && !held.contains($0) }
         held = pressed
-        if let repeating, !held.contains(repeating.input) {
+        // A button of the keyboard stops repeating when the keyboard closes.
+        if let repeating, !held.contains(repeating.input) || !repeats(repeating.input) {
             // The other arm of a diagonal push can still be down.
             self.repeating = held.first(where: repeats).map { ($0, time + Self.repeatDelay) }
         }
@@ -58,7 +64,7 @@ final class ControllerFocusPresses {
         // while the button is down.
         guard acceptsInput() else {
             repeating = nil
-            focus.yieldToGame()
+            focus.yieldToGame(afterPress: !presses.isEmpty)
             return
         }
         // Two arms of a D-pad pressed at once are one diagonal push.
@@ -79,6 +85,8 @@ final class ControllerFocusPresses {
     func disconnect(_ id: AnyHashable, remaining: Pad?) {
         sticks[id] = nil
         heldByPad[id] = nil
+        if let lastPad, lastPad != id { return }
+        lastPad = nil
         if let remaining {
             showSymbols(of: remaining)
             return

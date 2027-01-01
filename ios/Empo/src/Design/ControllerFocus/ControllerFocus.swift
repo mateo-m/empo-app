@@ -153,7 +153,7 @@ final class ControllerFocus {
     /// The SF Symbols of the buttons on the controller that pressed last.
     /// Y is a triangle on a PlayStation controller.
     var symbolNames: [PadButton: String] = [:]
-    /// True while a game has the controller of a user who was navigating.
+    /// True while a game has the controller that the user plays with.
     @ObservationIgnored private var isYielded = false
     /// How many things hold the focus still. A web sign-in does, because
     /// its prompt and page take only touches and iOS still reports the app
@@ -391,8 +391,8 @@ final class ControllerFocus {
 
     /// Hides the ring while a game has the controller. The next tick shows
     /// it again, unless a touch comes first.
-    func yieldToGame() {
-        guard isActive else { return }
+    func yieldToGame(afterPress: Bool) {
+        guard isActive || afterPress else { return }
         deactivate()
         isYielded = true
     }
@@ -588,6 +588,8 @@ final class ControllerFocus {
             pressBack(backIcon)
             return
         }
+        // The icon already closes the sheet while the last step fades out.
+        guard leavingStep.isEmpty else { return }
         #if os(iOS)
         if ControllerFocusPlatform.popNavigation(around: focusedTarget, in: window) { return }
         if let leading = ControllerFocusPlatform.barButtons(in: window)?.leading {

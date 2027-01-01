@@ -17,14 +17,12 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     private let pausedOverlay = PausedOverlay()
     private let controllers: ControllerInputManager
     private var aspectRatio: CGFloat?
-    private enum PauseReason { case user, minimized, hidden }
-    private var pauseReasons: Set<PauseReason> = []
-    var isPaused: Bool { !pauseReasons.isEmpty }
+    var isPaused: Bool { !dialogs.pauseReasons.isEmpty }
     let actions: PlayerActionRegistry
     private let dialogs = PlayerDialogs()
-    private lazy var dialogsHost = NSHostingView(
-        rootView: PlayerDialogsHost(player: self, gameTitle: launch.title, dialogs: dialogs))
-    private let controllerFocusInput = SDLControllerFocusInput(focus: .shared)
+    private lazy var controllerFocusInput = SDLControllerFocusInput(focus: .shared) { [dialogs] in
+        dialogs.coversGame
+    }
     private var gameEnded = false
     private var reportedError = false
     private var quits = false
@@ -59,7 +57,8 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             NSApp.applicationIconImage = icon
         }
         endWithEmpo()
-        window.contentView?.addSubview(dialogsHost)
+        dialogs.coverChanged = { [controllers] in controllers.suppressInjection = $0 }
+        addDialogsHost()
         prepareGame()
         actions.pauseMenu = { [weak self] in self?.togglePause(nil) }
         actions.moreMenu = { [weak self] in self?.showMenu() }
@@ -204,8 +203,8 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
                     PlayerAppDelegate.delegate(context)?.send(.gameRestarted(atTitle: atTitle, stop: text))
                     DispatchQueue.main.async {
                         MainActor.assumeIsolated {
-                            PlayerAppDelegate.delegate(context)?.presentInfo(
-                                getGameRestartMessage(atTitle: atTitle))
+                            PlayerAppDelegate.delegate(context)?.show(
+                                .info(getGameRestartMessage(atTitle: atTitle)))
                         }
                     }
                 default: break
@@ -237,6 +236,9 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             window.styleMask.formUnion([.resizable, .miniaturizable])
             window.collectionBehavior.insert(.fullScreenPrimary)
             window.tabbingMode = .disallowed
+            // A dialog that is open on the closed window shows again here.
+            // In a host that moved with it, its answer would do nothing.
+            addDialogsHost()
         case let view as NSView:
             guard let content = window.contentView else { return }
             view.frame = content.bounds
@@ -254,7 +256,6 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             pausedOverlay.autoresizingMask = [.width, .height]
             pausedOverlay.isHidden = !isPaused
             content.addSubview(pausedOverlay)
-            content.addSubview(dialogsHost)
         }
         let close = window.standardWindowButton(.closeButton)
         close?.target = self
@@ -343,26 +344,32 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     private func showInfo(_ message: String) {
         send(.info(message))
-        presentInfo(message)
-    }
-
-    private func presentInfo(_ message: String) {
         show(.info(message))
     }
 
     // MARK: - Dialogs and the More menu
 
+    private func addDialogsHost() {
+        window.contentView?.addSubview(
+            NSHostingView(
+                rootView: PlayerDialogsHost(player: self, gameTitle: launch.title, dialogs: dialogs)))
+    }
+
     /// A core that fails before it shows its game leaves this app's
     /// window hidden, and a sheet on a hidden window does not show. macOS
     /// also leaves Empo in front of an app that has no window yet.
-    private func show(_ kind: PlayerDialog.Kind) {
+    private func showWindow() {
         if window.isMiniaturized { window.deminiaturize(nil) }
         if !window.isVisible {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate()
         }
-        dialogs.showsMenu = false
+    }
+
+    private func show(_ kind: PlayerDialog.Kind) {
+        showWindow()
         dialogs.queue.append(PlayerDialog(kind: kind))
+        dialogs.showsMenu = false
     }
 
     func dialogClosed() {
@@ -381,13 +388,9 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     private func showMenu() {
         guard dialogs.queue.isEmpty else { return }
+        showWindow()
         ControllerFocus.shared.activate()
         dialogs.showsMenu = true
-    }
-
-    /// The controller drives the sheet over the game, and not the game.
-    func gameIsCovered(_ isCovered: Bool) {
-        controllers.suppressInjection = isCovered
     }
 
     var isFullScreen: Bool { window.styleMask.contains(.fullScreen) }
@@ -413,10 +416,10 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         setPauseReasons(isPaused ? [] : [.user])
     }
 
-    private func setPauseReasons(_ reasons: Set<PauseReason>) {
+    private func setPauseReasons(_ reasons: Set<PlayerDialogs.PauseReason>) {
         guard !gameEnded else { return }
         let wasPaused = isPaused
-        pauseReasons = reasons
+        dialogs.pauseReasons = reasons
         guard isPaused != wasPaused else { return }
         let paused = isPaused
         if paused {
@@ -466,10 +469,10 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     @objc private func windowDidMiniaturize(_ notification: Notification) {
-        setPauseReasons(pauseReasons.union([.minimized]))
+        setPauseReasons(dialogs.pauseReasons.union([.minimized]))
     }
     @objc private func windowDidDeminiaturize(_ notification: Notification) {
-        setPauseReasons(pauseReasons.subtracting([.minimized]))
+        setPauseReasons(dialogs.pauseReasons.subtracting([.minimized]))
     }
 
     // macOS 27: when the pointer is over the title bar as a window leaves
@@ -485,15 +488,22 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         window.makeKey()
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
     }
-    func applicationDidHide(_ notification: Notification) { setPauseReasons(pauseReasons.union([.hidden])) }
+    func applicationDidHide(_ notification: Notification) {
+        setPauseReasons(dialogs.pauseReasons.union([.hidden]))
+    }
     func applicationDidUnhide(_ notification: Notification) {
-        setPauseReasons(pauseReasons.subtracting([.hidden]))
+        setPauseReasons(dialogs.pauseReasons.subtracting([.hidden]))
     }
     func applicationDidResignActive(_ notification: Notification) { controllers.releaseAndForgetHeldInputs() }
 
     // MARK: - Quit
 
+    private var asksToQuit: Bool { dialogs.queue.contains { $0.kind == .quit } }
+
     @objc func closeGame(_ sender: Any?) {
+        // The run loop keeps the block below until the open question has its
+        // answer, and would then ask again.
+        guard !asksToQuit else { return }
         // The quit question blocks what calls it until the answer: the main
         // queue, or the timer that reads the controller.
         RunLoop.main.perform { NSApp.terminate(nil) }
@@ -510,7 +520,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if gameEnded { return .terminateNow }
-        guard !dialogs.queue.contains(where: { $0.kind == .quit }) else { return .terminateCancel }
+        guard !asksToQuit else { return .terminateCancel }
         show(.quit)
         return .terminateLater
     }

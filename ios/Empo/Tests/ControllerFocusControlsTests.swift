@@ -107,6 +107,34 @@ final class ControllerFocusControlsTests: ControllerFocusTestCase {
         try await waitUntil { model.option == "opened" }
     }
 
+    func testAMenuRunsTheChosenItemOnceItsSheetIsGoneAndBRunsNone() async throws {
+        let model = Model()
+        try await show(MenuHost(model: model))
+        let control = focus.focusedID
+
+        focus.handle(.activate)
+        try await waitForMenu(over: control)
+        focus.handle(.back)
+        try await waitUntil { window.rootViewController?.presentedViewController == nil }
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, control)
+        XCTAssertEqual(model.edits, [])
+
+        focus.handle(.activate)
+        try await waitForMenu(over: control)
+        focus.handle(.activate)
+        try await waitUntil { model.option == "opened" }
+        XCTAssertEqual(model.edits, [true])
+    }
+
+    private func waitForMenu(over control: ControllerFocusTargetID?) async throws {
+        try await waitUntil {
+            focus.tick()
+            return focus.focusedID != nil && focus.focusedID != control
+                && !ControllerFocusPlatform.isOpening(in: window)
+        }
+    }
+
     func testRightGoesThroughTheButtonOfARowBeforeWhatIsBesideTheRow() async throws {
         let model = Model()
         try await show(
@@ -178,6 +206,32 @@ private struct DisappearingButton: View {
             let action = model.makeAction()
             Button("Press") { action.run() }
         }
+    }
+}
+
+/// The selected item opens a sheet of its own.
+private struct MenuHost: View {
+    let model: Model
+    @State private var showsPage = false
+
+    var body: some View {
+        Text("Menu")
+            .controllerFocusMenu("Menu") {
+                ControllerMenuOption(isSelected: false) {
+                    model.edits.append(false)
+                } label: {
+                    Text("First")
+                }
+                ControllerMenuOption(isSelected: true) {
+                    model.edits.append(true)
+                    showsPage = true
+                } label: {
+                    Text("Selected")
+                }
+            }
+            .empoSheet(isPresented: $showsPage) {
+                Text("Page").onAppear { model.option = "opened" }
+            }
     }
 }
 
