@@ -76,6 +76,9 @@ public final class SQLiteDatabase {
             throw SQLiteError(code: code, message: message)
         }
         self.handle = handle
+        // The switch to the write-ahead log takes a lock too, so the
+        // timeout comes first.
+        try execute("PRAGMA busy_timeout = 5000")
         // A run touches a few rows and must survive a kill mid-write,
         // per 6.2. The write-ahead log keeps a killed process from
         // leaving a half-written page in the main file, and the
@@ -83,7 +86,6 @@ public final class SQLiteDatabase {
         try execute("PRAGMA journal_mode = WAL")
         try execute("PRAGMA synchronous = NORMAL")
         try execute("PRAGMA foreign_keys = ON")
-        try execute("PRAGMA busy_timeout = 5000")
     }
 
     deinit {

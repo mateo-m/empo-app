@@ -57,18 +57,15 @@ public final class BackupStateStore {
     ///
     /// A file this build cannot serve never blocks a run. The open
     /// deletes it and makes an empty store instead, and the outcome
-    /// says so.
+    /// says so. When something else stops the open, such as a lock that
+    /// another connection holds, it throws and deletes nothing.
     public init(url: URL?) throws {
         if let url {
             do {
                 let (database, outcome) = try Self.openFile(at: url)
                 self.database = database
                 self.openOutcome = outcome
-            } catch let error as SQLiteError where error.code == SQLITE_FULL {
-                // The disk has no room to move an older schema. The
-                // file is still whole, and the next open tries again.
-                throw error
-            } catch {
+            } catch let error as SQLiteError where Self.unusableFileCodes.contains(error.code) {
                 Self.removeDatabaseFiles(at: url)
                 let database = try SQLiteDatabase(url: url)
                 try Self.createSchema(in: database)
@@ -95,38 +92,43 @@ public final class BackupStateStore {
 
     // MARK: - Open and migrate
 
-    private static func openFile(at url: URL) throws -> (SQLiteDatabase, BackupStateOpen) {
-        let existed = FileManager.default.fileExists(atPath: url.path)
-        let database = try SQLiteDatabase(url: url)
-        let version = try database.userVersion
-        let tables = try database.tableNames()
+    /// The codes that blame what the file holds. Any other one, such as
+    /// a lock or a full disk, leaves the file whole for the next open.
+    private static let unusableFileCodes = [
+        SQLITE_CORRUPT, SQLITE_NOTADB, SQLITE_ERROR, SQLITE_CONSTRAINT,
+    ]
 
-        if !existed || tables.isEmpty {
-            try createSchema(in: database)
-            return (database, .created)
-        }
-        if version == schemaVersion {
+    private static func openFile(at url: URL) throws -> (SQLiteDatabase, BackupStateOpen) {
+        let database = try SQLiteDatabase(url: url)
+        if try database.userVersion == schemaVersion, try !database.tableNames().isEmpty {
             return (database, .opened)
         }
-        if (5..<schemaVersion).contains(version) {
-            try database.transaction {
-                // Another open of this file can finish the move while
-                // this one waits for the write lock.
-                let version = try database.userVersion
+        // Another open of this file can finish the same work while this
+        // one waits for the write lock, so the version is read again
+        // under the lock.
+        let outcome: BackupStateOpen = try database.transaction {
+            let version = try database.userVersion
+            let tables = try database.tableNames()
+            if tables.isEmpty {
+                try createSchema(in: database)
+                return .created
+            }
+            if (5...schemaVersion).contains(version) {
                 if version < 6 { try migrateFrom5(database) }
                 if version < 7 { try migrateFrom6(database) }
                 if version < 8 { try migrateFrom7(database) }
                 try database.setUserVersion(schemaVersion)
+                return .opened
             }
-            return (database, .opened)
+            // The cache is never truth, per 6.3, so any other version
+            // rebuilds.
+            for table in tables where !table.hasPrefix("sqlite_") {
+                try database.execute("DROP TABLE IF EXISTS \"\(table)\"")
+            }
+            try createSchema(in: database)
+            return .rebuilt(.schemaVersion(found: version))
         }
-        // The cache is never truth, per 6.3, so any other version
-        // rebuilds.
-        for table in tables where !table.hasPrefix("sqlite_") {
-            try database.execute("DROP TABLE IF EXISTS \"\(table)\"")
-        }
-        try createSchema(in: database)
-        return (database, .rebuilt(.schemaVersion(found: version)))
+        return (database, outcome)
     }
 
     private static func migrateFrom5(_ database: SQLiteDatabase) throws {
