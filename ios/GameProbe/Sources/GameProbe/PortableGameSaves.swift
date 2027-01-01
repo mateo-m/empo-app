@@ -38,7 +38,9 @@ import Foundation
 ///
 /// Engine directories (`Data/`, `Graphics/`, ...) are never
 /// entered: `Data/Scripts.rxdata` and friends are Marshal too,
-/// but they are game assets, not saves.
+/// but they are game assets, not saves. An RPG Maker 2000 or 2003
+/// game has its assets in many more folders, so there a picture, a
+/// sound or a movie such as `Picture/save1.png` is never a save.
 public enum PortableGameSaves {
 
     private static let saveFolderNames: Set<String> = [
@@ -68,6 +70,12 @@ public enum PortableGameSaves {
         "data", "graphics", "audio", "fonts", "system", "movies",
     ]
 
+    private static let mediaExtensions: Set<String> = [
+        "avi", "bmp", "flac", "it", "mid", "midi", "mod", "mp3", "mpeg",
+        "mpg", "oga", "ogg", "opus", "png", "s3m", "wav", "wma", "wmv",
+        "xm", "xyz",
+    ]
+
     /// Names (not paths) of the portable-save entries at `gameRoot`,
     /// sorted for determinism. Empty when the root is missing.
     public static func entryNames(
@@ -77,6 +85,7 @@ public enum PortableGameSaves {
         guard let entries = try? fm.contentsOfDirectory(atPath: gameRoot.path) else {
             return []
         }
+        let ignoredExtensions = EasyRpgGame.isGameRoot(gameRoot, fileManager: fm) ? mediaExtensions : []
         return entries.filter { name in
             let url = gameRoot.appendingPathComponent(name)
             var isDirectory: ObjCBool = false
@@ -87,9 +96,9 @@ public enum PortableGameSaves {
                 let lowered = name.lowercased()
                 if engineFolderNames.contains(lowered) { return false }
                 if saveFolderNames.contains(lowered) { return true }
-                return containsSaveShapedFile(url, fm: fm)
+                return containsSaveShapedFile(url, ignoredExtensions: ignoredExtensions, fm: fm)
             }
-            return isSaveShapedFile(name: name, at: url, fm: fm)
+            return isSaveShapedFile(name: name, at: url, ignoredExtensions: ignoredExtensions)
         }.sorted()
     }
 
@@ -103,7 +112,22 @@ public enum PortableGameSaves {
         return bytes[bytes.startIndex] == 0x04 && bytes[bytes.startIndex + 1] == 0x08
     }
 
-    private static func isSaveShapedFile(name: String, at url: URL, fm: FileManager) -> Bool {
+    private static func isSaveShapedFile(
+        name: String, at url: URL, ignoredExtensions: Set<String>
+    ) -> Bool {
+        // A restore keeps the save it replaced as `Save01.lsd.empo-displaced.bak`.
+        // A later restore can do the same to that copy.
+        var name = name
+        while true {
+            if let original = DisplacedCopy.originalName(ofDisplaced: name) {
+                name = original
+            } else if (name as NSString).pathExtension.lowercased() == "bak" {
+                name = (name as NSString).deletingPathExtension
+            } else {
+                break
+            }
+        }
+        if ignoredExtensions.contains((name as NSString).pathExtension.lowercased()) { return false }
         if ConcatenatedSaveRecovery.isSaveFilename(name) { return true }
         if hasGenericSaveName(name) { return true }
         return hasMarshalMagic(url)
@@ -141,7 +165,9 @@ public enum PortableGameSaves {
         return trimmed.isEmpty ? stem : String(trimmed)
     }
 
-    private static func containsSaveShapedFile(_ directory: URL, fm: FileManager) -> Bool {
+    private static func containsSaveShapedFile(
+        _ directory: URL, ignoredExtensions: Set<String>, fm: FileManager
+    ) -> Bool {
         guard let children = try? fm.contentsOfDirectory(atPath: directory.path) else {
             return false
         }
@@ -151,7 +177,7 @@ public enum PortableGameSaves {
             guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory),
                 !isDirectory.boolValue
             else { return false }
-            return isSaveShapedFile(name: child, at: url, fm: fm)
+            return isSaveShapedFile(name: child, at: url, ignoredExtensions: ignoredExtensions)
         }
     }
 }

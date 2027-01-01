@@ -4,6 +4,32 @@
 import Foundation
 
 extension Data {
+    /// Decodes as UTF-8 or with the encoding of the game's files. Without
+    /// one, or when neither fits, the bytes decide.
+    func decoded(as encoding: String.Encoding?) -> String? {
+        let legacy = encoding.flatMap { String(data: self, encoding: $0) }
+        guard let utf8 = String(data: self, encoding: .utf8) else {
+            return legacy ?? decodeAsLooseText()
+        }
+        // The bytes of 小猫 in the Chinese code page are also valid UTF-8,
+        // for the Cyrillic and Latin letters Сè.
+        if let legacy, Self.hasEastAsianLetter(legacy), Self.looksMisread(utf8) {
+            return legacy
+        }
+        return utf8
+    }
+
+    private static func hasEastAsianLetter(_ text: String) -> Bool {
+        text.unicodeScalars.contains { (0x3000..<0xFF00).contains($0.value) }
+    }
+
+    /// The two bytes of an East Asian letter can only be valid UTF-8 as a
+    /// letter below U+0800. A Western title has only Latin letters there.
+    private static func looksMisread(_ utf8: String) -> Bool {
+        let letters = utf8.precomposedStringWithCanonicalMapping.unicodeScalars.map(\.value)
+        return letters.contains { $0 >= 0x250 } && letters.allSatisfy { $0 < 0x800 }
+    }
+
     /// Decodes bytes as text: UTF-8 first, then Shift-JIS or
     /// Windows-1252, then Latin-1. This applies to Game.ini, loose
     /// `.rb` scripts, and similar files.
