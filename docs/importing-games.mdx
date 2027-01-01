@@ -12,7 +12,7 @@ sandbox, so the folder that you import from stays unchanged.
 
 | Input                       | Notes                                                          |
 | --------------------------- | -------------------------------------------------------------- |
-| A folder                    | A game that is already extracted, with `Game.exe` and `Data/`. A PSDK game has `Game.rb` and `Game.yarb` instead. |
+| A folder                    | A game that is already extracted, with `Game.exe` and `Data/`. A PSDK game has `Game.rb` and `Game.yarb` instead. An RPG Maker 2000 or 2003 game has `RPG_RT.ldb` and `RPG_RT.lmt`. |
 | `.zip`, `.7z`, or `.rar`    | An archive with the same content.                              |
 | `.jgp`                      | A JoiPlay Game Package. Empo reads its manifest and settings.  |
 | A self-extracting `.exe`    | A Windows extractor with the game inside it.                   |
@@ -33,10 +33,9 @@ sandbox, so the folder that you import from stays unchanged.
 </Steps>
 
 Empo then extracts the game, reads the title from its INI file, detects the RPG Maker version,
-and picks the Ruby interpreter for it. A PSDK game has no INI file, so Empo uses the name
+and picks the engine for it. A PSDK game has no INI file, so Empo uses the name
 of the folder or the archive as the title. If the game has a `Game.exe` with an icon, Empo uses that
-icon as the artwork on the card. If it has no icon, Empo looks for a title screen in
-`Graphics/Titles/`.
+icon as the artwork on the card. If it has no icon, Empo uses the picture of the title screen.
 
 :::tip
 A large archive takes time to extract. The card shows the progress. You can leave the app open

@@ -32,7 +32,7 @@ Keep this voice. A translation that is correct but stiff is wrong for Empo. Writ
 ## Words that stay in English
 
 - Empo.
-- Engine and core names: RPG Maker XP, VX, VX Ace, MV, MZ, Pokemon Essentials, PSDK, mkxp-z, Ruby, JoiPlay.
+- Engine and core names: RPG Maker 2000, 2003, XP, VX, VX Ace, MV, MZ, Pokemon Essentials, PSDK, mkxp-z, Ruby, JoiPlay.
 - File types and extensions: `.zip`, `.7z`, `.rar`, `.jgp`, `Game.exe`.
 - "Rescued Saves". It is the name of a real folder in the Files app. Put it in the quotation marks of the language, for example « Rescued Saves » in French and 「Rescued Saves」 in Japanese.
 - GitHub, Twitter.

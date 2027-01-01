@@ -19,6 +19,7 @@ A script can read them to find out that Empo runs the game.
 | RPG Maker XP, VX, and VX Ace | Yes                                       |
 | Pokémon SDK (PSDK)           | Yes                                       |
 | RPG Maker MV and MZ          | No. These games run JavaScript, not Ruby. |
+| RPG Maker 2000 and 2003      | No. These games do not run Ruby.          |
 
 ## Check that Empo runs the game
 
