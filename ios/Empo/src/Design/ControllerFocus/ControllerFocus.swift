@@ -129,6 +129,9 @@ final class ControllerFocus {
     /// True while only a close button could take the focus of a page. The
     /// bar shows before the content, which takes the focus when it comes.
     @ObservationIgnored private var isFocusProvisional = false
+    /// The targets of a sheet step that the user went back from, until the
+    /// step before it is in place again.
+    @ObservationIgnored private var leavingStep: Set<ControllerFocusTargetID> = []
     @ObservationIgnored private var barButtons: [ControllerFocusTarget] = []
     @ObservationIgnored private let barRing = ControllerFocusBarRing()
 
@@ -162,11 +165,13 @@ final class ControllerFocus {
         nextOrder += 1
         hasScopeOverRoot = scopes.count > 1
         focusedID = nil
+        leavingStep = []
         pendingMove = nil
     }
 
     func closeScope(_ id: ControllerFocusScopeID) {
         guard scopes.removeValue(forKey: id) != nil else { return }
+        leavingStep = []
         pendingMove = nil
         hasScopeOverRoot = scopes.count > 1
         if focusedTarget == nil {
@@ -393,7 +398,11 @@ final class ControllerFocus {
     /// until content registers, unless the focus was there before.
     private func resolveFocus() {
         guard focusedTarget == nil || isFocusProvisional, let places = topScope?.places else { return }
-        let candidates = reachable
+        let candidates = reachable.filter { !leavingStep.contains($0.target.id) }
+        // The second press of a double press on Back must not close the
+        // sheet or answer the question that fades out.
+        guard leavingStep.isEmpty || !candidates.isEmpty else { return }
+        leavingStep = []
         let place =
             backIcon != nil
             ? nil
@@ -456,6 +465,7 @@ final class ControllerFocus {
     /// The icon stays on screen as the Close icon, so without the reset it
     /// would keep the focus that belongs to the row of the first step.
     private func pressBack(_ icon: ControllerFocusTarget) {
+        leavingStep = Set(reachable.map(\.target.id))
         icon.activate()
         focusedID = nil
     }

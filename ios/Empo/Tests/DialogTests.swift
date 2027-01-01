@@ -164,19 +164,13 @@ final class DialogTests: ControllerFocusTestCase {
         focus.handle(.activate)
         focus.handle(.activate)
         try await waitUntil { model.isLaterStep }
-        try await Task.sleep(for: .milliseconds(600))
-        focus.tick()
         XCTAssertEqual(model.answers, [])
 
         // The first focus is on Back, so a stray A changes nothing.
-        focus.handle(.activate)
-        try await waitUntil { !model.isLaterStep }
-        try await Task.sleep(for: .milliseconds(600))
-        focus.tick()
-
+        try await press { !model.isLaterStep }
         // The focus is back on the row that opened the step.
-        focus.handle(.activate)
-        try await waitUntil { model.isLaterStep }
+        try await press { model.isLaterStep }
+        XCTAssertEqual(model.answers, [])
         try await Task.sleep(for: .milliseconds(50))
 
         focus.handle(.back)
@@ -194,6 +188,18 @@ final class DialogTests: ControllerFocusTestCase {
 
     private var isOpen: Bool {
         presented.map { !$0.isBeingPresented && !$0.isBeingDismissed } ?? false
+    }
+
+    /// Presses A until `isDone`, because a press does nothing while a step
+    /// moves in.
+    private func press(until isDone: () -> Bool) async throws {
+        try await waitUntil {
+            if !isDone() {
+                focus.tick()
+                focus.handle(.activate)
+            }
+            return isDone()
+        }
     }
 
     private func open(_ id: String, _ model: Model) async throws {
