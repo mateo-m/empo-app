@@ -40,4 +40,25 @@ final class ImportPickedCopyTests: XCTestCase {
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: prompt.request.sourceURL.path))
     }
+
+    func testACancelledImportKeepsNoCopyOfTheGamesThatWait() async throws {
+        let games = ["One", "Two"].map { picked.appendingPathComponent("\(UUID().uuidString)-\($0)") }
+        for game in games {
+            try FileManager.default.createDirectory(at: game, withIntermediateDirectories: true)
+        }
+        let pipeline = ImportPipeline()
+
+        pipeline.enqueue(games)
+        XCTAssertEqual(copies(of: games), 2)
+        pipeline.cancelValidation()
+
+        try await waitUntil { self.copies(of: games) == 0 }
+    }
+
+    private func copies(of games: [URL]) -> Int {
+        let names = Set(games.map(\.lastPathComponent))
+        let paths = FileManager.default.enumerator(atPath: ImportTemporaryDirectory.rootURL.path)
+        return (paths?.allObjects as? [String] ?? [])
+            .filter { names.contains(($0 as NSString).lastPathComponent) }.count
+    }
 }

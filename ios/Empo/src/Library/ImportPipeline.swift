@@ -367,6 +367,9 @@ final class ImportPipeline {
     }
 
     func cancelValidation() {
+        for directoryURL in queue.compactMap(\.stagedDirectoryURL) {
+            try? FileManager.default.removeItem(at: directoryURL)
+        }
         queue.removeAll()
         cancelCurrentResolution()
         guard let library else { return }
