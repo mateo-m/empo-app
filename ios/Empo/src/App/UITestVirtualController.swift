@@ -35,6 +35,10 @@ enum UITestVirtualController {
         case buttonB(pressed: Bool)
         case buttonY(pressed: Bool)
         case buttonOptions(pressed: Bool)
+        case buttonX(pressed: Bool)
+        case shoulder(left: Bool, pressed: Bool)
+        case trigger(left: Bool, pressed: Bool)
+        case buttonMenu(pressed: Bool)
         case paddle(pressed: Bool)
         case leftStick(x: Float, y: Float)
         case dpad(x: Float, y: Float)
@@ -51,6 +55,18 @@ enum UITestVirtualController {
         "y.up": [.buttonY(pressed: false)],
         "options.down": [.buttonOptions(pressed: true)],
         "options.up": [.buttonOptions(pressed: false)],
+        "x.down": [.buttonX(pressed: true)],
+        "x.up": [.buttonX(pressed: false)],
+        "lb.down": [.shoulder(left: true, pressed: true)],
+        "lb.up": [.shoulder(left: true, pressed: false)],
+        "rb.down": [.shoulder(left: false, pressed: true)],
+        "rb.up": [.shoulder(left: false, pressed: false)],
+        "lt.down": [.trigger(left: true, pressed: true)],
+        "lt.up": [.trigger(left: true, pressed: false)],
+        "rt.down": [.trigger(left: false, pressed: true)],
+        "rt.up": [.trigger(left: false, pressed: false)],
+        "menu.down": [.buttonMenu(pressed: true)],
+        "menu.up": [.buttonMenu(pressed: false)],
         "paddle.down": [.paddle(pressed: true)],
         "paddle.up": [.paddle(pressed: false)],
         "stick.right": [.leftStick(x: 1, y: 0)],
@@ -120,6 +136,14 @@ enum UITestVirtualController {
             pad.buttonY.setValue(pressed ? 1 : 0)
         case .buttonOptions(let pressed):
             pad.buttonOptions?.setValue(pressed ? 1 : 0)
+        case .buttonX(let pressed):
+            pad.buttonX.setValue(pressed ? 1 : 0)
+        case .shoulder(let left, let pressed):
+            (left ? pad.leftShoulder : pad.rightShoulder).setValue(pressed ? 1 : 0)
+        case .trigger(let left, let pressed):
+            (left ? pad.leftTrigger : pad.rightTrigger).setValue(pressed ? 1 : 0)
+        case .buttonMenu(let pressed):
+            pad.buttonMenu.setValue(pressed ? 1 : 0)
         case .dpad(let x, let y):
             pad.dpad.setValueForXAxis(x, yAxis: y)
         case .paddle:
@@ -213,6 +237,18 @@ final class SDLVirtualPad {
             SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_NORTH.rawValue), pressed)
         case .buttonOptions(let pressed):
             SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_BACK.rawValue), pressed)
+        case .buttonX(let pressed):
+            SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_WEST.rawValue), pressed)
+        case .shoulder(let left, let pressed):
+            let button = left ? SDL_GAMEPAD_BUTTON_LEFT_SHOULDER : SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER
+            SDL_SetJoystickVirtualButton(joystick, Int32(button.rawValue), pressed)
+        case .trigger(let left, let pressed):
+            let axis = left ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
+            SDL_SetJoystickVirtualAxis(
+                joystick, Int32(axis.rawValue),
+                Int16(pressed ? SDL_JOYSTICK_AXIS_MAX : SDL_JOYSTICK_AXIS_MIN))
+        case .buttonMenu(let pressed):
+            SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_START.rawValue), pressed)
         case .dpad(let x, let y):
             let arms: [(SDL_GamepadButton, Bool)] = [
                 (SDL_GAMEPAD_BUTTON_DPAD_UP, y > 0), (SDL_GAMEPAD_BUTTON_DPAD_DOWN, y < 0),

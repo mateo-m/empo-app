@@ -291,7 +291,7 @@ private struct ControllerFocusRingView: View {
         shape
             .overlay(alignment: .topTrailing) {
                 if showsMore {
-                    Image(systemName: ControllerFocus.shared.moreSymbolName)
+                    Image(systemName: ControllerFocus.shared.symbolName(of: .y))
                         .symbolVariant(.fill)
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, Color.brand)

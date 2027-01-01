@@ -584,6 +584,7 @@ targets:
           - Design/IconButton.swift
           - Design/ZoomTransition.swift
           - Design/NavigationBackground.swift
+          - Design/SearchField.swift
           - Design/Sheet.swift
           - Design/IntrinsicSheet.swift
           - Design/SheetToolbar.swift

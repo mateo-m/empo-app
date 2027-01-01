@@ -308,6 +308,7 @@ private struct SizeLimitPicker: View {
             HStack {
                 TextField("Size in GB", text: $typed)
                     .keyboardType(.decimalPad)
+                    .controllerKeyboard("Size in GB", text: $typed)
                 Button("Set") {
                     guard let gigabytes = typedGigabytes, gigabytes > 0 else { return }
                     set(Int64(gigabytes * Double(TargetDetailScreen.gigabyte)))
