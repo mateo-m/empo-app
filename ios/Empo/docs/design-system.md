@@ -363,6 +363,16 @@ focus. The engine is in `ios/Empo/src/Design/ControllerFocus`.
   controller is in use.
 - Give a long press menu to a control with `.empoContextMenu`, which adds Y.
 
+On the Mac, the engine and the rules are the same. These points differ:
+
+- A mouse click, a scroll or a key press hides the ring.
+- A controller cannot use the menu bar. Each command of the library that a player needs is also
+  in the sheet that Menu opens, or in the Y menu of a game.
+- Each sheet is a window of its own, and only the key window takes the controller.
+- The title bar cuts off a ring that is outside a toolbar control. Add
+  `.controllerFocusRingInside()` there.
+- Put rows in a grouped `Form` and not in a plain `List`, which cuts off the ring.
+
 ## Voice
 
 The interface text is short. It uses the first person where the author speaks, and it

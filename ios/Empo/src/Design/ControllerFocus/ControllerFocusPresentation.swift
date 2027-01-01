@@ -28,6 +28,7 @@ extension View {
         }
     }
 
+    #if os(iOS)
     func empoFullScreenCover<Content: View>(
         isPresented: Binding<Bool>,
         onDismiss: (() -> Void)? = nil,
@@ -37,11 +38,12 @@ extension View {
             PresentedScope(content: content())
         }
     }
+    #endif
 }
 
 /// Reads `dismiss` at the root of the presentation, where it closes the
 /// presentation and not a navigation stack inside it.
-private struct PresentedScope<Content: View>: View {
+struct PresentedScope<Content: View>: View {
     let content: Content
     @Environment(\.dismiss) private var dismiss
 

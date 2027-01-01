@@ -80,6 +80,16 @@ extension View {
     }
 }
 
+#if os(macOS)
+/// A Mac sheet takes the size of its content, and has no detents.
+private struct IntrinsicSheetDetent: ViewModifier {
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.frame(width: 440, height: height > 0 ? min(height, 620) : nil)
+    }
+}
+#else
 /// SwiftUI's `presentationDetents` snaps to a new height. UIKit's
 /// `animateChanges` moves there. The first height goes through
 /// SwiftUI so the sheet presents at the right size, and every change
@@ -157,3 +167,4 @@ private struct DetentAnimator: UIViewRepresentable {
         return nil
     }
 }
+#endif

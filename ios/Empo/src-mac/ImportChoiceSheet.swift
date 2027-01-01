@@ -144,7 +144,7 @@ private struct ChoiceRow: View {
                 }
             }
         }
-        .toggleStyle(.checkbox)
+        .toggleStyle(.empoCheckbox)
         .padding(Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

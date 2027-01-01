@@ -588,19 +588,16 @@ targets:
           - Library/ImportRootPickerSheet.swift
           - Library/SaveRecoverySheet.swift
           - Design/Haptics.swift
-          - Design/Button.swift
-          - Design/IconButton.swift
           - Design/ZoomTransition.swift
           - Design/NavigationBackground.swift
           - Design/SearchField.swift
-          - Design/Sheet.swift
-          - Design/IntrinsicSheet.swift
           - Design/SheetToolbar.swift
           - Design/SheetBarButton.swift
           - Design/PauseSnapshotOverlay.swift
           - Design/SplashIcons.swift
-          # Controller focus covers the iOS app only for now.
-          - Design/ControllerFocus
+          # src-mac has the Mac side of these.
+          - Design/ControllerFocus/ControllerFocusInput.swift
+          - Design/ControllerFocus/ControllerFocusUIKit.swift
           - Settings/SettingsView.swift
           - Hints
           # Backups run on iOS only for now.

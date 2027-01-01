@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
 import SwiftUI
-import UIKit
 
 /// The shape of a target's focus ring. It follows the control's own
 /// shape: capsules for buttons, circles for icon buttons, rounded
@@ -49,15 +48,24 @@ extension View {
 
     /// Makes a custom tap target reachable with a controller: A runs
     /// `action`. Buttons and toggles register through their styles.
-    func controllerFocusable(ring: ControllerFocusRing = .card, action: @escaping () -> Void) -> some View {
-        modifier(ControllerFocusTargetModifier(ring: ring, activate: { _ in action() }))
+    func controllerFocusable(
+        ring: ControllerFocusRing = .card, onFocus: @escaping () -> Void = {}, action: @escaping () -> Void
+    ) -> some View {
+        modifier(ControllerFocusTargetModifier(ring: ring, activate: { _ in action() }, onFocus: onFocus))
     }
 
+    /// What the Menu and shoulder buttons do on this screen.
+    func controllerFocusShortcuts(_ shortcuts: ControllerFocusShortcuts) -> some View {
+        modifier(ControllerFocusShortcutsModifier(shortcuts: shortcuts))
+    }
+
+    #if os(iOS)
     /// Makes a row of a `List` or a `Form` reachable whose press only the
     /// list itself can handle, such as a navigation link.
     func controllerFocusListRow() -> some View {
-        modifier(ControllerFocusTargetModifier(ring: .card, activate: ControllerFocusUIKit.selectRow))
+        modifier(ControllerFocusTargetModifier(ring: .card, activate: ControllerFocusPlatform.selectRow))
     }
+    #endif
 
     /// Right and left change `value` by one step while this has the focus.
     /// `onEditingChanged` gets true at the first change and false when the
@@ -143,6 +151,17 @@ private struct ControllerFocusMoreModifier: ViewModifier {
     }
 }
 
+private struct ControllerFocusShortcutsModifier: ViewModifier {
+    let shortcuts: ControllerFocusShortcuts
+    @Environment(\.controllerFocusScope) private var scope
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            if let scope { ControllerFocus.shared.setShortcuts(shortcuts, in: scope) }
+        }
+    }
+}
+
 private struct ControllerFocusLinkModifier: ViewModifier {
     let url: URL?
     @Environment(\.openURL) private var openURL
@@ -209,8 +228,9 @@ private struct ControllerFocusScopeModifier: ViewModifier {
 
 private struct ControllerFocusTargetModifier: ViewModifier {
     let ring: ControllerFocusRing
-    let activate: (UIView) -> Void
+    let activate: (PlatformView) -> Void
     var adjust: ((Int) -> Void)?
+    var onFocus: () -> Void = {}
     var onBlur: () -> Void = {}
     @Environment(\.controllerFocusScope) private var scope
     @Environment(\.controllerFocusExcluded) private var excluded
@@ -233,7 +253,7 @@ private struct ControllerFocusTargetModifier: ViewModifier {
         target.activate = { [weak target, activate] in target?.anchor.map(activate) }
         target.more = more.map { more in { more.run?() } }
         target.adjust = adjust
-        target.priority = priority
+        target.assignedPriority = priority
         target.isBack = isBack
         return
             content
@@ -253,7 +273,7 @@ private struct ControllerFocusTargetModifier: ViewModifier {
             }
             .onAppear(perform: register)
             .onChange(of: registration) { register() }
-            .onChange(of: isFocused) { if !isFocused { onBlur() } }
+            .onChange(of: isFocused) { if isFocused { onFocus() } else { onBlur() } }
             .onDisappear {
                 ControllerFocus.shared.unregister(target)
                 onBlur()
@@ -266,23 +286,6 @@ private struct ControllerFocusTargetModifier: ViewModifier {
         } else {
             ControllerFocus.shared.unregister(target)
         }
-    }
-}
-
-/// The UIKit view that places a target or a scope on screen.
-private struct ControllerFocusAnchor: UIViewRepresentable {
-    let attach: (UIView) -> Void
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        view.isAccessibilityElement = false
-        attach(view)
-        return view
-    }
-
-    func updateUIView(_ view: UIView, context: Context) {
-        attach(view)
     }
 }
 
@@ -371,6 +374,34 @@ struct EmpoBorderedButtonStyle: PrimitiveButtonStyle {
 extension PrimitiveButtonStyle where Self == EmpoBorderedButtonStyle {
     static var empoBordered: EmpoBorderedButtonStyle { EmpoBorderedButtonStyle() }
 }
+
+#if os(macOS)
+/// `.borderedProminent` that a controller can focus.
+struct EmpoProminentButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.borderedProminent)
+            .controllerFocusable(ring: .capsule, action: configuration.trigger)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == EmpoProminentButtonStyle {
+    static var empoProminent: EmpoProminentButtonStyle { EmpoProminentButtonStyle() }
+}
+
+/// `.checkbox` that a controller can focus.
+struct EmpoCheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(.checkbox)
+            .controllerFocusable { configuration.isOn.toggle() }
+    }
+}
+
+extension ToggleStyle where Self == EmpoCheckboxToggleStyle {
+    static var empoCheckbox: EmpoCheckboxToggleStyle { EmpoCheckboxToggleStyle() }
+}
+#endif
 
 /// Draws `look` and registers the button with the focus engine. Each
 /// design-system button style is a `PrimitiveButtonStyle` built on it.

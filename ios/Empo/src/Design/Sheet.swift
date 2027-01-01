@@ -58,6 +58,20 @@ enum SheetSurface {
     case material
 }
 
+private enum SheetMetrics {
+    #if os(macOS)
+    static let top = Spacing.xl
+    static let bottom = Spacing.xl
+    static let iconArea: CGFloat = 28
+    #else
+    static let top = Spacing.xl + Spacing.md
+    /// The home indicator's safe area already pads the bottom. A full
+    /// gutter under it reads as a hole.
+    static let bottom = Spacing.sm
+    static let iconArea: CGFloat = 44
+    #endif
+}
+
 /// The standard content-sized Empo sheet.
 ///
 /// Two title styles:
@@ -105,7 +119,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
         case .grouped:
             core.presentationBackground(Color(.systemGroupedBackground))
         case .material:
-            if #available(iOS 26.0, *) {
+            if #available(iOS 26.0, macOS 26.0, *) {
                 core
             } else {
                 core.presentationBackground(.regularMaterial)
@@ -170,7 +184,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
-        if hasFooter, #available(iOS 18.0, *) {
+        if hasFooter, #available(iOS 18.0, macOS 15.0, *) {
             // The content fades out under the pinned header and footer
             // only as far as it runs past them.
             scroll
@@ -192,7 +206,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
     private var headerBlock: some View {
         header
             .padding(.horizontal, Spacing.xl)
-            .padding(.top, Spacing.xl + Spacing.md)
+            .padding(.top, SheetMetrics.top)
             .padding(.bottom, Spacing.xl)
     }
 
@@ -201,9 +215,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
             content
         }
         .padding(.horizontal, Spacing.xl)
-        // The home indicator's safe area already pads the bottom. A
-        // full gutter under it reads as a hole.
-        .padding(.bottom, hasFooter ? 0 : Spacing.sm)
+        .padding(.bottom, hasFooter ? 0 : SheetMetrics.bottom)
     }
 
     @ViewBuilder private var footerBlock: some View {
@@ -213,7 +225,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
             }
             .padding(.horizontal, Spacing.xl)
             .padding(.top, Spacing.xl)
-            .padding(.bottom, Spacing.sm)
+            .padding(.bottom, SheetMetrics.bottom)
         }
     }
 
@@ -234,7 +246,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 44 + Spacing.lg)
+                    .padding(.horizontal, SheetMetrics.iconArea + Spacing.lg)
                     .id(String(localized: title))
                     .transition(.sheetStep(step))
                 if let barAction { icon(barAction) }
@@ -250,7 +262,9 @@ struct StandardSheet<Content: View, Footer: View>: View {
                 .contentTransition(.symbolEffect(.replace))
                 // The style would draw the ring around the touch area.
                 .controllerFocusable(ring: .circle, action: action.action)
-                .frame(width: 44, height: 44, alignment: .top)
+                .frame(
+                    width: SheetMetrics.iconArea, height: SheetMetrics.iconArea, alignment: .top
+                )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -316,7 +330,7 @@ private struct ScrollEdgeFade: Equatable {
 
     init() {}
 
-    @available(iOS 18.0, *)
+    @available(iOS 18.0, macOS 15.0, *)
     init(_ geometry: ScrollGeometry) {
         // `visibleRect` includes the safe area insets, and
         // `containerSize` does not.

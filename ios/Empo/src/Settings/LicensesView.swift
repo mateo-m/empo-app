@@ -29,6 +29,10 @@ struct LicensesView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            #if os(macOS)
+            // The row clips a focus ring that is taller than it.
+            .padding(.vertical, ControllerFocusRing.outset)
+            #endif
         }
         #if os(iOS)
         .navigationTitle("Open-source licenses")

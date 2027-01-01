@@ -26,9 +26,14 @@ struct LibraryGrid: View {
                     ) {
                         ForEach(games, id: \.viewIdentity) { game in
                             GameCard(game: game, isSelected: model.selection == game.id, isFocused: isFocused)
+                                // swiftlint:disable:next controller_focus_control
                                 .gesture(TapGesture(count: 2).onEnded { model.play(game) })
+                                // swiftlint:disable:next controller_focus_control
                                 .simultaneousGesture(TapGesture().onEnded { select(game) })
-                                .contextMenu { GameContextMenu(game: game, model: model) }
+                                .controllerFocusable(
+                                    onFocus: { model.selection = game.id }, action: { model.play(game) }
+                                )
+                                .empoContextMenu(game.title) { GameContextMenu(game: game, model: model) }
                                 .accessibilityAction { model.play(game) }
                                 .accessibilityAction(named: "Select") { select(game) }
                         }
@@ -36,6 +41,7 @@ struct LibraryGrid: View {
                     .padding(padding)
                 }
                 .contentShape(.rect)
+                // swiftlint:disable:next controller_focus_control
                 .onTapGesture { model.selection = nil }
                 .focusable()
                 .focusEffectDisabled()
@@ -148,7 +154,8 @@ private struct GameCard: View {
     }
 
     private var selectionStyle: AnyShapeStyle {
-        guard isSelected else { return AnyShapeStyle(.clear) }
+        // The focus ring of a controller marks the selected game.
+        guard isSelected, !ControllerFocus.shared.isActive else { return AnyShapeStyle(.clear) }
         return isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary.opacity(0.6))
     }
 

@@ -95,7 +95,6 @@ struct MidiSoundSetPicker: View {
         }
     }
 
-    #if os(iOS)
     @ViewBuilder private var controllerItems: some View {
         if let defaultSet {
             controllerItem(.appSetting, "Default", subtitle: Text(defaultSet.name))
@@ -123,7 +122,6 @@ struct MidiSoundSetPicker: View {
             }
         }
     }
-    #endif
 
     private var currentTitle: LocalizedStringKey {
         switch choice {
@@ -231,6 +229,7 @@ struct MidiSoundSetPicker: View {
                     Text(currentTitle)
                 }
                 .fixedSize()
+                .controllerFocusMenu(String(localized: "MIDI sound set")) { controllerItems }
             }
             #endif
             SettingsDescription(description)

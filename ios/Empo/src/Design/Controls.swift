@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-// The system controls that a controller can't use on iOS, each with the
+// The system controls that a controller can't use, each with the
 // same look and a way in for the controller. SwiftLint points here.
 
 /// A picker that shows its options in a menu or on a page. A opens them
@@ -27,7 +27,6 @@ struct EmpoPicker<Value: Hashable, MenuLabel: View>: View {
     }
 
     var body: some View {
-        #if os(iOS)
         control.controllerFocusMenu(String(localized: title)) {
             ForEach(options, id: \.self) { option in
                 ControllerMenuOption(isSelected: option == selection) {
@@ -37,9 +36,6 @@ struct EmpoPicker<Value: Hashable, MenuLabel: View>: View {
                 }
             }
         }
-        #else
-        control
-        #endif
     }
 
     @ViewBuilder private var control: some View {
@@ -125,13 +121,9 @@ struct EmpoSlider: View {
     }
 
     var body: some View {
-        #if os(iOS)
         slider.controllerFocusAdjustable(
             $value, in: range, step: step ?? (range.upperBound - range.lowerBound) / 20,
             onEditingChanged: onEditingChanged)
-        #else
-        slider
-        #endif
     }
 
     @ViewBuilder private var slider: some View {
@@ -147,17 +139,30 @@ struct EmpoSlider: View {
 struct EmpoNavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder let destination: () -> Destination
     @ViewBuilder let label: () -> Label
+    #if os(macOS)
+    @State private var isOpen = false
+
+    /// B goes back from a page because the page is a scope.
+    private var page: some View { PresentedScope(content: destination()) }
+    #endif
 
     var body: some View {
+        #if os(iOS)
         NavigationLink(destination: destination) {
-            #if os(iOS)
             label()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .controllerFocusListRow()
-            #else
-            label()
-            #endif
         }
+        #else
+        NavigationLink {
+            page
+        } label: {
+            label()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .controllerFocusable { isOpen = true }
+        }
+        .navigationDestination(isPresented: $isOpen) { page }
+        #endif
     }
 }
 
@@ -197,13 +202,9 @@ struct EmpoDisclosureTitle: View {
     let toggle: () -> Void
 
     var body: some View {
-        #if os(iOS)
         title
             .frame(maxWidth: .infinity, alignment: .leading)
             .controllerFocusable(action: toggle)
-        #else
-        title
-        #endif
     }
 }
 
@@ -213,11 +214,7 @@ extension View {
     func empoContextMenu<Items: View>(
         _ title: String, isEnabled: Bool = true, @ViewBuilder items: @escaping () -> Items
     ) -> some View {
-        #if os(iOS)
         contextMenu(menuItems: items)
             .controllerFocusMoreMenu(title, isEnabled: isEnabled, items: items)
-        #else
-        contextMenu(menuItems: items)
-        #endif
     }
 }

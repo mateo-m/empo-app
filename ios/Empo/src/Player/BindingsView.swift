@@ -29,11 +29,6 @@ struct BindingsView: View {
         }
     }
 
-    /// What moves the controller focus through this list.
-    private static let focusElements: Set<String> = [
-        "a", "b", "y", "dpup", "dpdown", "dpleft", "dpright", "-leftx", "+leftx", "-lefty", "+lefty",
-    ]
-
     @State private var scope: BindingsCatalog.Scope
     @State private var step: Step?
     @State private var highlight = PressedRowHighlight()
@@ -144,7 +139,7 @@ struct BindingsView: View {
             }
             .onAppear {
                 input.remapListener = SessionInput.RemapListener(
-                    elementPressed: { highlight.flash($0, scrolls: !Self.focusElements.contains($0)) },
+                    elementPressed: { highlight.flash(element: $0) },
                     controllersChanged: { refreshToken = UUID() },
                     keyPressed: { code in
                         if case .capturingKey = step {

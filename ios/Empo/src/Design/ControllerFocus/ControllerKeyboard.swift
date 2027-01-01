@@ -2,19 +2,20 @@
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
 import SwiftUI
-import UIKit
 
-/// The iOS keyboard takes no controller input, so a controller types on a
+/// A system keyboard takes no controller input, so a controller types on a
 /// keyboard of Empo's own, in a sheet.
 extension View {
     /// A on this text field opens the controller keyboard. Each key
     /// changes `text` at once, and the text stays when the keyboard
-    /// closes. A touch on the field still opens the iOS keyboard.
+    /// closes. A touch or a click on the field still works as usual.
     func controllerKeyboard(
         _ title: LocalizedStringResource, text: Binding<String>, kind: ControllerKeyboardKind = .text,
-        ring: ControllerFocusRing = .card
+        ring: ControllerFocusRing = .card, onDismiss: (() -> Void)? = nil
     ) -> some View {
-        modifier(ControllerKeyboardFieldModifier(title: title, text: text, kind: kind, ring: ring))
+        modifier(
+            ControllerKeyboardFieldModifier(
+                title: title, text: text, kind: kind, ring: ring, onDismiss: onDismiss))
     }
 
     /// For a control that is not a text field.
@@ -33,17 +34,16 @@ private struct ControllerKeyboardFieldModifier: ViewModifier {
     @Binding var text: String
     let kind: ControllerKeyboardKind
     let ring: ControllerFocusRing
+    let onDismiss: (() -> Void)?
     @State private var isOpen = false
 
     func body(content: Content) -> some View {
         content
             .controllerFocusable(ring: ring) {
-                // A touch can have left the iOS keyboard open.
-                UIApplication.shared.sendAction(
-                    #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                ControllerFocusPlatform.closeSystemKeyboard()
                 isOpen = true
             }
-            .controllerKeyboard(title, isPresented: $isOpen, text: $text, kind: kind)
+            .controllerKeyboard(title, isPresented: $isOpen, text: $text, kind: kind, onDismiss: onDismiss)
     }
 }
 

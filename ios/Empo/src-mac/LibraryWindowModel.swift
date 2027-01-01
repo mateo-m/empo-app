@@ -14,6 +14,7 @@ final class LibraryWindowModel {
     var search = ""
     var showsImporter = false
     var showsInspector = false
+    var showsInfoSheet = false
     var gameToDelete: GameEntry?
     var importToStop: String?
     var invalidReason: String?

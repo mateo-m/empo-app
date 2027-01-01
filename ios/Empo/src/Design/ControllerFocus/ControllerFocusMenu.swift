@@ -3,8 +3,8 @@
 
 import SwiftUI
 
-/// iOS draws an open menu in a window of its own that no app can drive,
-/// so a controller gets the same items in a sheet.
+/// The system draws an open menu in a window of its own that no app can
+/// drive, so a controller gets the same items in a sheet.
 extension View {
     /// A on this control opens a sheet with the buttons in `items`.
     func controllerFocusMenu<Items: View>(
@@ -19,6 +19,12 @@ extension View {
     ) -> some View {
         modifier(ControllerFocusMoreMenuModifier(title: title, isEnabled: isEnabled, items: items))
     }
+
+    func controllerMenuSheet<Items: View>(
+        _ title: String, isPresented: Binding<Bool>, @ViewBuilder items: @escaping () -> Items
+    ) -> some View {
+        modifier(ControllerMenuSheetModifier(title: title, isOpen: isPresented, items: items))
+    }
 }
 
 private struct ControllerFocusMenuModifier<Items: View>: ViewModifier {
@@ -29,7 +35,7 @@ private struct ControllerFocusMenuModifier<Items: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .controllerFocusable { isOpen = true }
-            .modifier(ControllerMenuSheetModifier(title: title, isOpen: $isOpen, items: items))
+            .controllerMenuSheet(title, isPresented: $isOpen, items: items)
     }
 }
 
@@ -42,7 +48,7 @@ private struct ControllerFocusMoreMenuModifier<Items: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .controllerFocusMore(isEnabled ? { isOpen = true } : nil)
-            .modifier(ControllerMenuSheetModifier(title: title, isOpen: $isOpen, items: items))
+            .controllerMenuSheet(title, isPresented: $isOpen, items: items)
     }
 }
 
