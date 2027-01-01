@@ -115,10 +115,8 @@ final class DialogTests: ControllerFocusTestCase {
         focus.handle(.back)
         try await waitUntil { presented?.isBeingDismissed == true }
         model.item = Question(id: "Play again")
-        try await waitUntil { presented?.isBeingDismissed != true && isOpen }
-        focus.tick()
-        focus.handle(.activate)
-        try await waitUntil { model.item == nil }
+        // A press between the two dialogs answers neither of them.
+        try await press { model.item == nil }
         XCTAssertEqual(model.answers, ["Play again"])
     }
 
