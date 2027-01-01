@@ -9,6 +9,16 @@ import XCTest
 @MainActor
 final class SDLControllerFocusInputTests: XCTestCase {
     func testAPressThatEndsWhileTheMainThreadIsBusyStillCounts() async throws {
+        try await assertCounts(.buttonA(pressed: true), then: .buttonA(pressed: false))
+    }
+
+    func testAStickFlickThatEndsWhileTheMainThreadIsBusyStillCounts() async throws {
+        try await assertCounts(.leftStick(x: -1, y: 0), then: .leftStick(x: 0, y: 0))
+    }
+
+    private func assertCounts(
+        _ start: UITestVirtualController.Command, then end: UITestVirtualController.Command
+    ) async throws {
         SDLControllers.shared.isAppActive = { true }
         defer { SDLControllers.shared.isAppActive = { NSApp.isActive } }
         let pad = SDLVirtualPad(name: "Empo Focus Test", isRecognized: true)
@@ -19,9 +29,9 @@ final class SDLControllerFocusInputTests: XCTestCase {
         try await settle()
         XCTAssertFalse(focus.isActive)
 
-        pad.apply(.buttonA(pressed: true))
+        pad.apply(start)
         SDL_PumpEvents()
-        pad.apply(.buttonA(pressed: false))
+        pad.apply(end)
         SDL_PumpEvents()
         try await waitUntil { focus.isActive }
         withExtendedLifetime(input) {}

@@ -13,6 +13,8 @@ final class SDLControllerFocusInput {
     /// A press that starts and ends while the main thread is busy is gone
     /// from the state of the pad. Its event is still there.
     private var pressedSinceTick: [SDL_JoystickID: Set<PadInput>] = [:]
+    /// The same for a flick of the stick or a tap on a trigger.
+    private var furthestSinceTick: [SDL_JoystickID: [SDL_GamepadAxis: Int16]] = [:]
     private var timer: Timer?
     /// SDL also reads a pad while the app is in the background. A press
     /// there is for the game or for another app.
@@ -65,6 +67,12 @@ final class SDLControllerFocusInput {
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN.rawValue where isAppActive:
             let pressed = Self.buttons.first { $0.1.rawValue == Int32(event.gbutton.button) }
             if let pressed { pressedSinceTick[event.gbutton.which, default: []].insert(pressed.0) }
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION.rawValue where isAppActive:
+            let axis = SDL_GamepadAxis(rawValue: Int32(event.gaxis.axis))
+            let furthest = furthestSinceTick[event.gaxis.which]?[axis] ?? 0
+            if event.gaxis.value.magnitude > furthest.magnitude {
+                furthestSinceTick[event.gaxis.which, default: [:]][axis] = event.gaxis.value
+            }
         default: break
         }
     }
@@ -94,7 +102,7 @@ final class SDLControllerFocusInput {
     private func close(_ id: SDL_JoystickID) {
         guard let gamepad = gamepads.removeValue(forKey: id) else { return }
         SDL_CloseGamepad(gamepad)
-        presses.disconnect(id, remaining: gamepads.values.first.map(read))
+        presses.disconnect(id, remaining: gamepads.first.map { read($0.value, id: $0.key) })
         updateTimer()
     }
 
@@ -106,28 +114,32 @@ final class SDLControllerFocusInput {
             // then has a ring next to the controller's.
             if focus.isActive { ControllerFocusPlatform.closeSystemKeyboard(in: window) }
         }
-        let held = gamepads.map { id, gamepad in
-            var pad = read(gamepad)
-            pad.buttons.formUnion(pressedSinceTick[id] ?? [])
-            return (AnyHashable(id), pad)
-        }
+        let held = gamepads.map { (AnyHashable($0.key), read($0.value, id: $0.key)) }
         pressedSinceTick = [:]
+        furthestSinceTick = [:]
         presses.update(
             Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime)
     }
 
-    private func read(_ gamepad: OpaquePointer) -> ControllerFocusPresses.Pad {
+    private func read(_ gamepad: OpaquePointer, id: SDL_JoystickID) -> ControllerFocusPresses.Pad {
+        func value(of axis: SDL_GamepadAxis) -> Float {
+            let now = SDL_GetGamepadAxis(gamepad, axis)
+            let furthest = furthestSinceTick[id]?[axis] ?? 0
+            let value = furthest.magnitude > now.magnitude ? furthest : now
+            return max(-1, Float(value) / Float(SDL_JOYSTICK_AXIS_MAX))
+        }
         var pad = ControllerFocusPresses.Pad { Self.symbolNames(of: gamepad) }
+        pad.buttons = pressedSinceTick[id] ?? []
         for (input, button) in Self.buttons where SDL_GetGamepadButton(gamepad, button) {
             pad.buttons.insert(input)
         }
-        for (input, trigger) in Self.triggers where Self.value(of: trigger, on: gamepad) > 0.5 {
+        for (input, trigger) in Self.triggers where value(of: trigger) > 0.5 {
             pad.buttons.insert(input)
         }
         // SDL's y axis grows down.
         pad.stick = (
-            Self.value(of: SDL_GAMEPAD_AXIS_LEFTX, on: gamepad),
-            -Self.value(of: SDL_GAMEPAD_AXIS_LEFTY, on: gamepad)
+            value(of: SDL_GAMEPAD_AXIS_LEFTX),
+            -value(of: SDL_GAMEPAD_AXIS_LEFTY)
         )
         return pad
     }
@@ -146,10 +158,6 @@ final class SDLControllerFocusInput {
         (.button(.leftTrigger), SDL_GAMEPAD_AXIS_LEFT_TRIGGER),
         (.button(.rightTrigger), SDL_GAMEPAD_AXIS_RIGHT_TRIGGER),
     ]
-
-    private static func value(of axis: SDL_GamepadAxis, on gamepad: OpaquePointer) -> Float {
-        max(-1, Float(SDL_GetGamepadAxis(gamepad, axis)) / Float(SDL_JOYSTICK_AXIS_MAX))
-    }
 
     private static func symbolNames(of gamepad: OpaquePointer) -> [PadButton: String] {
         let faces: [(PadButton, SDL_GamepadButton)] = [
