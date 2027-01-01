@@ -462,7 +462,8 @@ extension AppState {
 }
 
 extension AppState: EngineSessionCoordinatorDelegate {
-    var coordinatorPhase: GamePhase? { phase }
+    // A resumed game already runs, and `phase` follows after the zoom.
+    var coordinatorPhase: GamePhase? { resumeTask != nil ? .playing : phase }
     var coordinatorEngineReady: Bool { engineReady }
     var coordinatorSelectedGame: GameEntry? { selectedGame }
     var coordinatorActiveSessionGame: GameEntry? { activeSessionGame }
@@ -472,7 +473,7 @@ extension AppState: EngineSessionCoordinatorDelegate {
             Haptics.success()
             engineReady = true
             restoreCrashMarker()
-        } else if phase == .playing {
+        } else if coordinatorPhase == .playing {
             PauseManager.shared.snapshotCanFade = true
         }
     }
@@ -485,7 +486,7 @@ extension AppState: EngineSessionCoordinatorDelegate {
             ErrorReports.gameCrash(
                 game: reportedGame, saveLoad: saveLoad, end: .game, detail: session.crashDetail)
         }
-        phase = .ended(clean: cleanExit, started: phase == .playing)
+        phase = .ended(clean: cleanExit, started: coordinatorPhase == .playing)
         clearEndedGame()
     }
 
@@ -516,11 +517,7 @@ extension AppState: EngineSessionCoordinatorDelegate {
     }
 
     func coordinatorPausedGameStopped() {
-        // A game in the resume transition is no longer paused, and the
-        // library still shows.
-        guard resumeTask != nil else { return killPausedGame() }
-        session.killSession(of: selectedGame)
-        clearEndedGame()
+        killPausedGame()
     }
 
     func coordinatorGameEndedInBackground(_ session: BackgroundSession) {
