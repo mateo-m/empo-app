@@ -100,9 +100,11 @@ struct AddTargetSheet: View {
             return String(localized: "Turn on iCloud Drive for Empo in Settings.")
         case (.iCloudDrive, .notInThisBuild):
             return String(localized: "Not available in this version of Empo.")
-        case (.dropbox, _) where ControllerFocus.shared.isActive:
+        case (.dropbox, _), (.googleDrive, _):
+            let hasPhoneSignIn = service == .googleDrive && GoogleDriveSignIn.service?.deviceClient != nil
+            guard ControllerFocus.shared.isActive, !hasPhoneSignIn else { return nil }
             return String(localized: "You need the touchscreen to sign in.")
-        case (.iCloudDrive, .open), (.dropbox, _), (.googleDrive, _): return nil
+        case (.iCloudDrive, .open): return nil
         }
     }
 

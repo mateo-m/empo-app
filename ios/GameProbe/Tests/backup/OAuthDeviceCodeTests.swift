@@ -33,6 +33,14 @@ final class OAuthDeviceCodeTests: XCTestCase {
         XCTAssertNil(OAuthDeviceCode(body: Data("<html></html>".utf8)))
     }
 
+    func testACodeThatIsAlreadyDeadIsNoCode() {
+        let body = Data(
+            """
+            {"device_code": "d", "user_code": "u", "verification_uri": "https://example.com", "expires_in": 0}
+            """.utf8)
+        XCTAssertNil(OAuthDeviceCode(body: body))
+    }
+
     private func refusal(_ error: String, status: Int) -> OAuthDeviceRefusal {
         OAuthDeviceRefusal(
             kind: .googleDrive, status: status,
@@ -44,6 +52,7 @@ final class OAuthDeviceCodeTests: XCTestCase {
         XCTAssertEqual(refusal("slow_down", status: 403), .slowDown)
         XCTAssertEqual(refusal("access_denied", status: 403), .denied)
         XCTAssertEqual(refusal("expired_token", status: 400), .codeExpired)
+        XCTAssertEqual(refusal("invalid_grant", status: 400), .codeExpired)
     }
 
     func testAnOutageWaitsAndAWrongClientFails() {

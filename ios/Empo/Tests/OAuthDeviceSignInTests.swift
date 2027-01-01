@@ -55,6 +55,61 @@ final class OAuthDeviceSignInTests: XCTestCase {
         }
     }
 
+    func testACodeThatRunsOutDuringTheWaitIsNotSent() async throws {
+        let server = FakeServer(answers: [
+            (200, code("first", lifetime: 0.001)), nil, (200, code("second")),
+            (200, #"{"access_token": "access"}"#),
+        ])
+        let signIn = signIn(at: server)
+        try await signIn.getCode()
+        try await Task.sleep(for: .milliseconds(5))
+        guard case .signedIn = try await signIn.waitForAnswer() else {
+            return XCTFail("the sign-in gave no tokens")
+        }
+        let sent = await server.bodies.filter { $0.contains("device_code=first") }
+        XCTAssertEqual(sent, [])
+    }
+
+    func testTheChoiceOfTheUserCountsWhileARequestIsOpen() async throws {
+        let server = FakeServer(answers: [(200, code("first"))], hangsAfterwards: true)
+        let signIn = signIn(at: server)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let screen = UIViewController()
+        window.rootViewController = screen
+        window.isHidden = false
+
+        let run = Task { try await signIn.run(presenting: screen) }
+        await server.waitForRequests(2)
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+        signIn.close(with: .useThisDevice)
+        signIn.close(with: .cancelled)
+        guard case .useThisDevice = try await run.value else {
+            return XCTFail("the sign-in lost the choice")
+        }
+        XCTAssertNil(screen.presentedViewController)
+        XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+    }
+
+    func testARefreshUsesTheClientThatGotTheTokens() async throws {
+        let server = FakeServer(answers: [(200, #"{"access_token": "fresh", "expires_in": 3600}"#)])
+        let store = OAuthTokenStore(
+            targetId: "test-\(UUID().uuidString)",
+            service: OAuthTokenStore.Service(
+                kind: .googleDrive, tokenEndpoint: endpoint, clientId: "browser",
+                deviceClient: OAuthDeviceClient(codeEndpoint: endpoint, id: "device", secret: "secret")
+            ) { request async throws(BackupProviderError) in try await server.answer(request) },
+            tokens: OAuthTokens(
+                accessToken: "old", refreshToken: "refresh", expiresAt: .distantPast,
+                deviceClientId: "device"))
+        addTeardownBlock { try BackupKeychain.removeSecret(targetId: store.targetId) }
+        let token = try await store.accessToken()
+        XCTAssertEqual(token, "fresh")
+        let bodies = await server.bodies
+        XCTAssertEqual(
+            bodies, ["client_id=device&client_secret=secret&grant_type=refresh_token&refresh_token=refresh"])
+    }
+
     /// Google refuses a refresh token that another client got.
     func testABuildWithoutTheClientAsksForANewSignIn() async throws {
         let store = OAuthTokenStore(
@@ -72,9 +127,9 @@ final class OAuthDeviceSignInTests: XCTestCase {
         }
     }
 
-    private func code(_ deviceCode: String) -> String {
+    private func code(_ deviceCode: String, lifetime: Double = 60) -> String {
         """
-        {"device_code": "\(deviceCode)", "user_code": "GQVQ-JKEC", "interval": 0, "expires_in": 60,
+        {"device_code": "\(deviceCode)", "user_code": "GQVQ-JKEC", "interval": 0, "expires_in": \(lifetime),
          "verification_url": "https://www.google.com/device"}
         """
     }
@@ -93,12 +148,27 @@ final class OAuthDeviceSignInTests: XCTestCase {
 /// Gives its answers in order. A nil one is a request that got none.
 private actor FakeServer {
     private var answers: [(status: Int, body: String)?]
+    private let hangsAfterwards: Bool
+    private var waiter: (count: Int, continuation: CheckedContinuation<Void, Never>)?
     private(set) var bodies: [String] = []
 
-    init(answers: [(status: Int, body: String)?]) { self.answers = answers }
+    init(answers: [(status: Int, body: String)?], hangsAfterwards: Bool = false) {
+        self.answers = answers
+        self.hangsAfterwards = hangsAfterwards
+    }
 
-    func answer(_ request: URLRequest) throws(BackupProviderError) -> HTTPAnswer {
+    func waitForRequests(_ count: Int) async {
+        guard bodies.count < count else { return }
+        await withCheckedContinuation { waiter = (count, $0) }
+    }
+
+    func answer(_ request: URLRequest) async throws(BackupProviderError) -> HTTPAnswer {
         bodies.append(String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? "")
+        if let waiter, bodies.count >= waiter.count {
+            waiter.continuation.resume()
+            self.waiter = nil
+        }
+        if answers.isEmpty, hangsAfterwards { try? await Task.sleep(for: .seconds(60)) }
         guard !answers.isEmpty, let answer = answers.removeFirst() else { throw .offline }
         return HTTPAnswer(status: answer.status, body: Data(answer.body.utf8))
     }

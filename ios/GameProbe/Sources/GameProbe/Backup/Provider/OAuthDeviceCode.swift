@@ -21,7 +21,7 @@ public struct OAuthDeviceCode: Equatable, Sendable {
             // `verification_uri`.
             let address = (root["verification_url"] ?? root["verification_uri"]) as? String,
             let verificationURL = URL(string: address),
-            let lifetime = (root["expires_in"] as? NSNumber)?.doubleValue
+            let lifetime = (root["expires_in"] as? NSNumber)?.doubleValue, lifetime > 0
         else { return nil }
         self.deviceCode = deviceCode
         self.userCode = userCode
@@ -50,7 +50,8 @@ public enum OAuthDeviceRefusal: Equatable, Sendable {
         case "authorization_pending": self = .pending
         case "slow_down": self = .slowDown
         case "access_denied": self = .denied
-        case "expired_token": self = .codeExpired
+        // RFC 6749 uses `invalid_grant` for any grant that expired.
+        case "expired_token", "invalid_grant": self = .codeExpired
         default:
             let error = OAuthRefresh.error(
                 kind: kind, status: status, body: body, retryAfterHeader: retryAfterHeader)

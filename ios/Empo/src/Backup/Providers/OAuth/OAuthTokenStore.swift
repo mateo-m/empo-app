@@ -19,6 +19,9 @@ actor OAuthTokenStore {
         let tokenEndpoint: URL
         let clientId: String
         var deviceClient: OAuthDeviceClient?
+        var send: OAuthDeviceSignIn.Send = { request async throws(BackupProviderError) in
+            try await BackupAPISession.shared.send(request)
+        }
     }
 
     let targetId: String
@@ -153,7 +156,7 @@ actor OAuthTokenStore {
     private static func exchange(
         _ fields: [String: String], service: Service
     ) async throws(BackupProviderError) -> OAuthTokens {
-        let answer = try await BackupAPISession.shared.send(
+        let answer = try await service.send(
             OAuthForm.request(to: service.tokenEndpoint, fields: fields))
         guard answer.status == 200 else {
             throw OAuthRefresh.error(

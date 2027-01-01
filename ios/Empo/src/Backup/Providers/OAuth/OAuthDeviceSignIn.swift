@@ -27,6 +27,9 @@ final class OAuthDeviceSignIn {
     @ObservationIgnored private let service: OAuthService
     @ObservationIgnored private let client: OAuthDeviceClient
     @ObservationIgnored private let send: Send
+    @ObservationIgnored private var expiry = ContinuousClock.now
+    /// The seconds between two questions.
+    @ObservationIgnored private var interval = 0.0
     @ObservationIgnored private var polling: Task<Answer, Error>?
     @ObservationIgnored private var closedWith = Answer.cancelled
 
@@ -46,16 +49,25 @@ final class OAuthDeviceSignIn {
     func run(presenting screen: UIViewController) async throws -> Answer {
         try await getCode()
         // The user can leave the screen while the code loads.
-        guard screen.viewIfLoaded?.window != nil, screen.presentedViewController == nil else {
-            return .cancelled
-        }
-        let polling = Task { try await waitForAnswer() }
-        self.polling = polling
+        guard screen.viewIfLoaded?.window != nil, !screen.isBeingDismissed,
+            screen.presentedViewController == nil
+        else { return .cancelled }
         let host = UIHostingController(rootView: OAuthDeviceSignInHost(signIn: self))
         host.modalPresentationStyle = .overFullScreen
         host.view.backgroundColor = .clear
         screen.present(host, animated: false)
+        // Without the sheet, nothing could end the sign-in.
+        guard host.presentingViewController != nil else { return .cancelled }
 
+        // The user is on another device, and a controller cannot unlock
+        // this one.
+        let app = UIApplication.shared
+        let wasKeptAwake = app.isIdleTimerDisabled
+        app.isIdleTimerDisabled = true
+        defer { app.isIdleTimerDisabled = wasKeptAwake }
+
+        let polling = Task { try await waitForAnswer() }
+        self.polling = polling
         let result = await polling.result
         // The caller can show another screen, which needs this one gone.
         if host.presentingViewController != nil {
@@ -63,8 +75,8 @@ final class OAuthDeviceSignIn {
                 screen.dismiss(animated: true) { continuation.resume() }
             }
         }
-        if case .failure(let error) = result, error is CancellationError { return closedWith }
-        return try result.get()
+        // A request that the user cut off fails as if it were offline.
+        return polling.isCancelled ? closedWith : try result.get()
     }
 
     /// The first answer counts, because the sheet closes after each one.
@@ -87,24 +99,23 @@ final class OAuthDeviceSignIn {
         // A captive portal answers 200 with its own page and no code.
         guard let code = OAuthDeviceCode(body: answer.body) else { throw .offline }
         self.code = code
+        interval = code.interval
+        expiry = .now + .seconds(code.lifetime)
     }
 
     /// Asks for the tokens until the user answers. The service sends no
     /// event, and RFC 8628 states the time between two questions.
     func waitForAnswer() async throws -> Answer {
         while let code {
-            var interval = code.interval
-            let expiry = ContinuousClock.now + .seconds(code.lifetime)
-            codeLife: while ContinuousClock.now < expiry {
-                try await Task.sleep(for: .seconds(interval))
-                let answer: HTTPAnswer
-                do {
-                    answer = try await askForTokens(code)
-                } catch {
-                    // The network can come back while the code is valid.
-                    try Task.checkCancellation()
+            try await Task.sleep(for: .seconds(interval))
+            do {
+                // The code can expire during the wait, which also runs
+                // while iOS suspends the app.
+                guard ContinuousClock.now < expiry else {
+                    try await getCode()
                     continue
                 }
+                let answer = try await askForTokens(code)
                 if answer.status == 200 {
                     guard var tokens = OAuthTokens(answer: answer.body) else { continue }
                     tokens.deviceClientId = client.id
@@ -118,12 +129,15 @@ final class OAuthDeviceSignIn {
                 // RFC 8628 adds 5 seconds each time.
                 case .slowDown: interval += 5
                 case .denied: return .cancelled
-                case .codeExpired: break codeLife
+                case .codeExpired: expiry = .now
                 case .failed(let error): throw error
                 }
+            } catch BackupProviderError.offline, BackupProviderError.serverError,
+                BackupProviderError.throttled
+            {
+                // The service can come back while the sheet is open.
+                try Task.checkCancellation()
             }
-            try Task.checkCancellation()
-            try await getCode()
         }
         return .cancelled
     }

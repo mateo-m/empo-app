@@ -53,7 +53,9 @@ settings:
     # The "TVs and Limited Input devices" client of the same Google
     # Cloud project. People who use a controller sign in with it on
     # their phone. Google gives this client a secret, which stays out of
-    # the repo. With an empty id or secret they get the browser sign-in.
+    # the repo. The release job sets both from secrets of the same
+    # names, and a local build from Signing.xcconfig. With an empty id
+    # or secret they get the browser sign-in.
     GOOGLE_DRIVE_DEVICE_CLIENT_ID: ""
     GOOGLE_DRIVE_DEVICE_CLIENT_SECRET: ""
     # The release job sets it from the SENTRY_DSN secret, and a local

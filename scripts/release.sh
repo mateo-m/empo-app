@@ -186,6 +186,8 @@ build_release() {
         CODE_SIGNING_ALLOWED=NO \
         CONFIGURATION_BUILD_DIR="$products" \
         ${SENTRY_DSN:+SENTRY_DSN="$SENTRY_DSN"} \
+        ${GOOGLE_DRIVE_DEVICE_CLIENT_ID:+GOOGLE_DRIVE_DEVICE_CLIENT_ID="$GOOGLE_DRIVE_DEVICE_CLIENT_ID"} \
+        ${GOOGLE_DRIVE_DEVICE_CLIENT_SECRET:+GOOGLE_DRIVE_DEVICE_CLIENT_SECRET="$GOOGLE_DRIVE_DEVICE_CLIENT_SECRET"} \
         -xcconfig "$PROJECT_DIR/Sideload.xcconfig" \
         EMPO_CORES="$cores" \
         build 2>&1 | tail -n 40 >&2
@@ -194,6 +196,9 @@ build_release() {
     # The DSN comes from $SENTRY_DSN or from Signing.xcconfig.
     [[ -n "$(plutil -extract EmpoSentryDSN raw "$app/Info.plist" 2>/dev/null)" ]] ||
         fail "the app has no DSN, so it would send no error reports. Set SENTRY_DSN."
+    [[ -n "$(plutil -extract EmpoGoogleDriveDeviceClientId raw "$app/Info.plist" 2>/dev/null)" &&
+    -n "$(plutil -extract EmpoGoogleDriveDeviceClientSecret raw "$app/Info.plist" 2>/dev/null)" ]] ||
+        fail "the app cannot sign in to Google Drive on a phone. Set GOOGLE_DRIVE_DEVICE_CLIENT_ID and GOOGLE_DRIVE_DEVICE_CLIENT_SECRET."
 
     # SideStore and AltStore give an extension in Extensions/ no new
     # bundle ID, and iOS then refuses to install the whole app.

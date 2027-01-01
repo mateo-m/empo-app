@@ -56,11 +56,15 @@ private struct OAuthDeviceSignInSheet: View {
             }
         } footer: {
             SheetQuietButton("Use the touchscreen instead") { signIn.close(with: .useThisDevice) }
+                // The sheet opens on Close, because the page this opens
+                // ignores the controller.
+                .controllerFocusPriority(.last)
         }
     }
 
+    /// Google allows no other change to the address.
     private func address(of code: OAuthDeviceCode) -> String {
-        code.verificationURL.absoluteString.replacing(/^https?:\/\/(www\.)?/, with: "")
+        code.verificationURL.absoluteString.replacing(/^https?:\/\//, with: "")
     }
 }
 
