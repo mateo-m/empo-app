@@ -181,8 +181,8 @@ private struct ControllerMenuItems: View {
         if UpdateChecker.isSideloadBuild { CheckForUpdatesButton() }
         HelpMenuItems()
         Button("Quit \(AppInfo.name)") {
-            // The quit question holds this run loop turn until its answer,
-            // and the menu sheet leaves the screen after this turn.
+            // A controller press runs in the timer that reads the
+            // controller. The quit question would block that timer.
             RunLoop.main.perform { NSApp.terminate(nil) }
         }
     }

@@ -1581,7 +1581,7 @@ extension GameLibrary {
         }
     }
 
-    /// `skipSaveRescue` is the user's explicit "Delete Anyway"
+    /// `skipSaveRescue` is the user's explicit "Delete anyway"
     /// choice after a failed save rescue - the confirmed
     /// destructive path. Never pass true on a first attempt.
     func deleteGame(
@@ -1592,7 +1592,7 @@ extension GameLibrary {
     ) {
         // Re-resolve against live library state. The caller's entry
         // can be a snapshot from before an alert sat open (the
-        // Delete Anyway flow), and the game may have started an
+        // "Delete anyway" flow), and the game may have started an
         // update import since - deleting under a running swap
         // would tear the container the import owns.
         let live = games.first(where: { $0.id == entry.id }) ?? entry

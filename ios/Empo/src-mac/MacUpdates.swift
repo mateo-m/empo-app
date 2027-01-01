@@ -25,7 +25,6 @@ final class MacUpdates {
     func checkNow() async {
         guard !isCheckingNow else { return }
         isCheckingNow = true
-        defer { isCheckingNow = false }
         await launchCheck?.value
         status = .checking
         status = await UpdateChecker.checkNow()
@@ -34,6 +33,7 @@ final class MacUpdates {
     }
 
     private func showResult() {
+        defer { isCheckingNow = false }
         switch status {
         case .available(let latestVersion, let releaseURL):
             EmpoDialog("Update available: v\(latestVersion)", emblem: "arrow.down.circle") {

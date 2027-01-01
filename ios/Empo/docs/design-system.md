@@ -329,8 +329,10 @@ SwiftLint refuses `.alert`, `.confirmationDialog` and `NSAlert`. Build a dialog 
 
 ### Behavior
 
-- Cancel, a swipe down and B are the same: the dialog closes and nothing runs. Work that a
+- Cancel, a swipe down, B and Esc are the same: the dialog closes and nothing runs. Work that a
   cancel must do goes in the setter of the binding.
+- On a keyboard, Return takes the action, but never a destructive one. In a notice, Esc
+  also takes "Got it".
 - An answer runs after the dialog is gone, so it can open a sheet or push a page.
 - A dialog that comes up while a sheet is open waits until that sheet closes. Set
   `replacesSheet` only when a stopped game waits for the answer. The dialog then takes the
@@ -343,8 +345,7 @@ SwiftLint refuses `.alert`, `.confirmationDialog` and `NSAlert`. Build a dialog 
 ### Controller
 
 - The first focus is the action, so A goes ahead. In a destructive dialog it is Cancel, so
-  a stray A does no harm, and Return does nothing there. In a step that confirms something
-  destructive it is Back.
+  a stray A does no harm. In a step that confirms something destructive it is Back.
 - A does nothing until the dialog is open, so a held A cannot answer it.
 - After the dialog closes, the focus goes back to the control that opened it.
 

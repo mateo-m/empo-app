@@ -1292,7 +1292,7 @@ struct GameLibraryView: View {
         }
     }
 
-    /// The user's explicit "Delete Anyway" after a failed save
+    /// The user's explicit "Delete anyway" after a failed save
     /// rescue: delete without rescuing again.
     private func deleteGameDiscardingSaves(_ game: GameEntry) {
         library.delete(game, discardingSaves: true) { showDeleteFailure(title: $0, message: $1) }

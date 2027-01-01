@@ -129,6 +129,22 @@ struct DialogSheet<Answers: View>: View {
             DialogAnswersLayout { dialog.answers }
                 .buttonStyle(DialogAnswerStyle(choose: choose))
         }
+        .backgroundPreferenceValue(DialogKeys.self, keys)
+    }
+
+    /// Return takes the action, Esc takes Cancel. A notice has one answer,
+    /// and both keys take it.
+    private func keys(_ answers: DialogKeys.Answers) -> some View {
+        Group {
+            if let action = answers.action {
+                Button("", action: action).keyboardShortcut(.defaultAction)
+            }
+            if let cancel = answers.cancel ?? answers.action {
+                Button("", action: cancel).keyboardShortcut(.cancelAction)
+            }
+        }
+        .buttonStyle(.plain)
+        .hidden()
     }
 
     private var surface: SheetSurface {
@@ -137,6 +153,23 @@ struct DialogSheet<Answers: View>: View {
         #else
         .grouped
         #endif
+    }
+}
+
+/// The answers of the keyboard keys. SwiftUI ignores a shortcut that a
+/// button style sets, so each answer hands its action to the dialog.
+private struct DialogKeys: PreferenceKey {
+    struct Answers {
+        var cancel: (@MainActor () -> Void)?
+        var action: (@MainActor () -> Void)?
+    }
+
+    static let defaultValue = Answers()
+
+    static func reduce(value: inout Answers, nextValue: () -> Answers) {
+        let next = nextValue()
+        value.cancel = value.cancel ?? next.cancel
+        value.action = value.action ?? next.action
     }
 }
 
@@ -218,8 +251,8 @@ private struct DialogAnswer: View {
         switch configuration.role {
         case .cancel?:
             button
-                .keyboardShortcut(.cancelAction)
                 .buttonStyle(.secondary)
+                .preference(key: DialogKeys.self, value: .init(cancel: press))
         case .destructive?:
             button
                 .buttonStyle(.primary(tint: .destructive))
@@ -229,20 +262,22 @@ private struct DialogAnswer: View {
                 button.buttonStyle(.secondary)
             } else {
                 button
-                    .keyboardShortcut(.defaultAction)
                     .buttonStyle(.primary)
                     .controllerFocusPriority(.first)
+                    .preference(key: DialogKeys.self, value: .init(action: press))
             }
         }
     }
 
     private var button: some View {
-        Button(role: configuration.role) {
-            if configuration.role == .destructive { Haptics.impact() }
-            choose(configuration.trigger)
-        } label: {
+        Button(role: configuration.role, action: press) {
             configuration.label.frame(maxWidth: .infinity)
         }
+    }
+
+    private func press() {
+        if configuration.role == .destructive { Haptics.impact() }
+        choose(configuration.trigger)
     }
 }
 
