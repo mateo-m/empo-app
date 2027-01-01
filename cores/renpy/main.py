@@ -14,6 +14,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import renpy
 import renpy_start
 
+pause_reasons = set()
+
 
 def path_to_saves(gamedir, save_directory=None):
     """
@@ -102,15 +104,29 @@ def save_and_report(interface):
         autoclass("EmpoRenpyLink").gameSaved()
 
 
-def resume_sound():
+def pause_sound(reason="game"):
     """
+    Ren'Py gives no reason. The bridge gives "iOS" when iOS stops the
+    sound, for example for a call.
+    """
+
+    pause_reasons.add(reason)
+    pause_all()
+
+
+def resume_sound(reason="game"):
+    """
+    The end of a call must not start the sound of a paused game.
+
     The clock of a movie moves only when the game draws a frame. Without
     the time of the pause, Ren'Py takes a movie for late after the pause,
     and stops its picture when that is more than five seconds.
     """
 
-    renpy.audio.audio.advance_time()
-    unpause_all()
+    pause_reasons.discard(reason)
+    if not pause_reasons:
+        renpy.audio.audio.advance_time()
+        unpause_all()
 
 
 def load_picture(texture, surface, properties):
@@ -153,7 +169,7 @@ def set_config(config, name, value):
 
 def import_all():
     global from_surface, get_cached_picture, init_save_locations, mobile_save
-    global set_config_value, unpause_all
+    global pause_all, set_config_value, unpause_all
 
     import_modules()
 
@@ -167,6 +183,8 @@ def import_all():
     mobile_save = renpy.display.core.Interface.mobile_save
     renpy.display.core.Interface.mobile_save = save_and_report
 
+    pause_all = renpy.audio.audio.pause_all
+    renpy.audio.audio.pause_all = pause_sound
     unpause_all = renpy.audio.audio.unpause_all
     renpy.audio.audio.unpause_all = resume_sound
 

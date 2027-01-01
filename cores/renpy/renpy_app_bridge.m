@@ -56,6 +56,11 @@ void SDL_SetMainReady(void);
 @property (nonatomic, readonly) int backingWidth;
 @property (nonatomic, readonly) int backingHeight;
 @end
+
+// SDL makes one for each sound device that it opens.
+@interface SDLInterruptionListener : NSObject
+- (void)audioSessionInterruption:(NSNotification *)note;
+@end
 #endif
 
 // MARK: - What differs between Ren'Py 7 and Ren'Py 8
@@ -228,6 +233,9 @@ static CGRect gHostRegion;
 static NSData *gSnapshotRGBA;
 static int gSnapshotW;
 static int gSnapshotH;
+
+static __weak SDLInterruptionListener *gSoundListener;
+static void (*gSetSoundDevice)(id, SEL, void *);
 #endif
 
 static const CFTimeInterval kFpsWindowSeconds = 0.5;
@@ -609,6 +617,35 @@ static void reportTextInputMode(void) {
 #if !TARGET_OS_OSX
 static void ignoreCall(id self, SEL selector) {
 }
+
+static void setSoundDevice(SDLInterruptionListener *listener, SEL selector, void *device) {
+    gSetSoundDevice(listener, selector, device);
+    gSoundListener = listener;
+}
+
+static void tellSDL(AVAudioSessionInterruptionType type) {
+    [gSoundListener
+        audioSessionInterruption:[NSNotification notificationWithName:AVAudioSessionInterruptionNotification
+                                                               object:nil
+                                                             userInfo:@{
+                                                                 AVAudioSessionInterruptionTypeKey : @(type)
+                                                             }]];
+}
+
+// iOS stops the sound of a game at once, but a movie would go on.
+static void watchInterruptions(void) {
+    [NSNotificationCenter.defaultCenter
+        addObserverForName:AVAudioSessionInterruptionNotification
+                    object:nil
+                     queue:NSOperationQueue.mainQueue
+                usingBlock:^(NSNotification *note) {
+                    const NSUInteger type =
+                        [note.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
+                    if (type == AVAudioSessionInterruptionTypeBegan && gGameReady && !gTerminated) {
+                        runPython("import renpy\nrenpy.audio.audio.pause_all('iOS')\n");
+                    }
+                }];
+}
 #endif
 
 static void installSDLHooks(void) {
@@ -621,6 +658,9 @@ static void installSDLHooks(void) {
 #else
     Method swap = class_getInstanceMethod(objc_getClass("SDL_uikitopenglview"), @selector(swapBuffers));
     gSwapBuffers = (void (*)(id, SEL))method_setImplementation(swap, (IMP)swapBuffers);
+    Method setDevice =
+        class_getInstanceMethod(objc_getClass("SDLInterruptionListener"), @selector(setDevice:));
+    gSetSoundDevice = (void (*)(id, SEL, void *))method_setImplementation(setDevice, (IMP)setSoundDevice);
     // The launcher has its own keyboard for games.
 #if RENPY_MAJOR == 7
     Method show = class_getInstanceMethod(objc_getClass("SDL_uikitviewcontroller"), @selector(showKeyboard));
@@ -665,6 +705,9 @@ int gamecore_run_app(int argc, char **argv) {
 #endif
 
     installSDLHooks();
+#if !TARGET_OS_OSX
+    watchInterruptions();
+#endif
     SDL_SetMainReady();
 
     CFRunLoopObserverRef observer = CFRunLoopObserverCreateWithHandler(
@@ -747,9 +790,16 @@ void gamecore_requestResume(void) {
 #endif
 }
 
-// SDL listens to the interruptions of the audio session itself, and
-// starts its sound again when one ends.
+// SDL starts its sound again only after an interruption that it saw, and
+// iOS also stops the sound when headphones go away.
 void gamecore_restartAudio(void) {
+#if !TARGET_OS_OSX
+    tellSDL(AVAudioSessionInterruptionTypeBegan);
+    tellSDL(AVAudioSessionInterruptionTypeEnded);
+    if (gGameReady && !gTerminated) {
+        runPython("import renpy\nrenpy.audio.audio.unpause_all('iOS')\n");
+    }
+#endif
 }
 
 // Empo Player keeps the window of a paused game on the screen, so the
