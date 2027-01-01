@@ -125,6 +125,7 @@ struct GameHeroCard: View {
                     }
                 }
                 .clipShape(.rect(cornerRadius: Radius.lg))
+                .contentShape([.interaction, .accessibility], .rect(cornerRadius: Radius.lg))
                 .zoomTransitionSource(
                     id: GameTapSource.hero.transitionID(for: game.id),
                     in: heroNamespace, cornerRadius: Radius.lg
