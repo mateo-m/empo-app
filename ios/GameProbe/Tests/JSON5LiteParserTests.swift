@@ -201,6 +201,19 @@ final class JSON5LiteParserTests: XCTestCase {
         XCTAssertEqual(obj?["glob"] as? String, "a/*b*/c")
     }
 
+    // The VSync option of Pokemon Anil 4 writes these commas.
+    func testReadsMembersAfterExtraCommas() {
+        let raw = """
+            {
+              "syncToRefreshrate": false,,,
+              "dataPathApp": "Anil",,
+            }
+            """
+        let obj = JSON5LiteParser.parseObject(raw)
+        XCTAssertEqual(obj?["syncToRefreshrate"] as? Bool, false)
+        XCTAssertEqual(obj?["dataPathApp"] as? String, "Anil")
+    }
+
     // MARK: - Inputs json5pp also rejects
 
     func testRejectsUnterminatedBlockComment() {
