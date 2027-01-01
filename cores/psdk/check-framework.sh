@@ -40,7 +40,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ "${#FRAMEWORKS[@]}" -eq 0 ]; then
-    read -ra RUBIES <<<"$(psdk_rubies)"
+    read -ra RUBIES <<<"$(core_versions Psdk)"
     for ruby in "${RUBIES[@]}"; do
         FRAMEWORKS+=("$REPO_ROOT/ios/Dependencies/build-${SDK}-arm64/Psdk${ruby}Core.framework")
     done
