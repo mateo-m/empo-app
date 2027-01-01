@@ -169,14 +169,14 @@ final class RuntimeWatchTests: XCTestCase {
         XCTAssertEqual(
             model.entries.map(\.path),
             [
-                "Game/Data/Scripts.rxdata",
+                "Game/Data",
                 "Game/Game.rxdata",
                 "Game/Save Data/slot1.bin",
                 "Game/autosave.sav",
                 "Game/save1.dat",
             ])
         XCTAssertEqual(
-            model.entries.first { $0.path == "Game/Data/Scripts.rxdata" }?.source, .manualMark)
+            model.entries.first { $0.path == "Game/Data" }?.source, .manualMark)
         XCTAssertEqual(
             model.entries.first { $0.path == "Game/Game.rxdata" }?.source, .classifier)
     }
@@ -209,6 +209,25 @@ final class RuntimeWatchTests: XCTestCase {
         XCTAssertTrue(model.remove(path: "Game/Data"))
         XCTAssertFalse(model.remove(path: "Game/Game.rxdata"))
         XCTAssertTrue(model.entries.contains { $0.path == "Game/Game.rxdata" })
+    }
+
+    func testEveryRowWithAMarkComesOutAgain() {
+        for entry in editorModel.entries where entry.isRemovable {
+            var model = editorModel
+
+            XCTAssertTrue(model.remove(path: entry.path), entry.path)
+            XCTAssertFalse(model.entries.contains(entry), entry.path)
+        }
+    }
+
+    func testAMarkInsideAMarkedFolderKeepsItsOwnRow() {
+        let marks = ["Game/Data", "Game/Data/Scripts.rxdata"]
+        let set = BackupSetResolver.resolve(
+            GameBackupSetRequest(
+                containerURL: BackupFixtures.url("container"), mode: .slim, manualMarks: marks))
+        let rows = SaveFileEditorModel.from(set, manualMarks: marks).entries.map(\.path)
+
+        XCTAssertTrue(rows.contains("Game/Data/Scripts.rxdata"))
     }
 
     func testOnlyAMarkIsRemovable() {

@@ -16,6 +16,8 @@ struct SaveFileEditorView: View {
     let save: (SaveFileEditorModel) -> Void
 
     @State private var edited: SaveFileEditorModel?
+    /// The picker's pages go away together, from any depth.
+    @State private var isPicking = false
 
     private var shown: SaveFileEditorModel { edited ?? model }
 
@@ -41,18 +43,20 @@ struct SaveFileEditorView: View {
 
             if canEdit {
                 Section {
-                    EmpoNavigationLink("Add a file or folder") {
-                        GameFilePicker(container: container) { path, size in
-                            var next = shown
-                            next.add(path: path, sizeBytes: size)
-                            apply(next)
-                        }
-                    }
+                    Button("Add a file or folder") { isPicking = true }
                 }
             }
         }
         .navigationTitle("Save files")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $isPicking) {
+            GameFilePicker(container: container) { path, size in
+                var next = shown
+                next.add(path: path, sizeBytes: size)
+                apply(next)
+                isPicking = false
+            }
+        }
     }
 
     @ViewBuilder private func row(_ entry: SaveFileEntry) -> some View {
@@ -115,8 +119,6 @@ struct GameFilePicker: View {
     var directory: URL?
     let mark: (String, Int64) -> Void
 
-    @Environment(\.dismiss) private var dismiss
-
     private var url: URL { directory ?? container.gameURL }
 
     private var entries: [URL] {
@@ -170,7 +172,7 @@ struct GameFilePicker: View {
             Text(entry.lastPathComponent)
             Spacer()
             if !isDirectory {
-                Text(BackupText.bytes(Self.size(of: entry)))
+                Text(BackupText.bytes(BackupSetResolver.size(of: entry)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -181,15 +183,10 @@ struct GameFilePicker: View {
         let root = container.url.standardizedFileURL.path + "/"
         let path = entry.standardizedFileURL.path
         guard path.hasPrefix(root) else { return }
-        mark(String(path.dropFirst(root.count)), Self.size(of: entry))
-        dismiss()
+        mark(String(path.dropFirst(root.count)), BackupSetResolver.size(of: entry))
     }
 
     private static func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
-    }
-
-    private static func size(of url: URL) -> Int64 {
-        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
 }
