@@ -90,6 +90,7 @@ struct GameCard: View {
             }
             .overlay { centerOverlay }
             .clipShape(.rect(cornerRadius: Radius.md))
+            .contentShape([.interaction, .accessibility], .rect(cornerRadius: Radius.md))
         // NOTE: cardShadow lives at the GameLibraryView callsite,
         // not here. Applied AFTER zoomTransitionSource so the
         // transition source's clip doesn't crop the shadow.
@@ -103,6 +104,7 @@ struct GameCard: View {
                     .overlay { artworkView }
                     .overlay { centerOverlay }
                     .clipShape(.rect(cornerRadius: Radius.md))
+                    .contentShape([.interaction, .accessibility], .rect(cornerRadius: Radius.md))
             )
 
             VStack(spacing: Spacing.xxs) {
