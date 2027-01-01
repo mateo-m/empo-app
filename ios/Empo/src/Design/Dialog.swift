@@ -133,14 +133,15 @@ struct DialogSheet<Answers: View>: View {
     }
 
     /// Return takes the action, Esc takes Cancel. A notice has one answer,
-    /// and both keys take it.
+    /// and both keys take it. Without a Cancel, Esc closes the question
+    /// unanswered, as B does.
     private func keys(_ answers: DialogKeys.Answers) -> some View {
         Group {
             if let action = answers.action {
                 Button("", action: action).keyboardShortcut(.defaultAction)
             }
-            if let cancel = answers.cancel ?? answers.action {
-                Button("", action: cancel).keyboardShortcut(.cancelAction)
+            if let escape = answers.cancel ?? (answers.isQuestion ? { choose {} } : answers.action) {
+                Button("", action: escape).keyboardShortcut(.cancelAction)
             }
         }
         .buttonStyle(.plain)
@@ -162,6 +163,7 @@ private struct DialogKeys: PreferenceKey {
     struct Answers {
         var cancel: (@MainActor () -> Void)?
         var action: (@MainActor () -> Void)?
+        var isQuestion = false
     }
 
     static let defaultValue = Answers()
@@ -170,6 +172,7 @@ private struct DialogKeys: PreferenceKey {
         let next = nextValue()
         value.cancel = value.cancel ?? next.cancel
         value.action = value.action ?? next.action
+        value.isQuestion = value.isQuestion || next.isQuestion
     }
 }
 
@@ -257,9 +260,12 @@ private struct DialogAnswer: View {
             button
                 .buttonStyle(.primary(tint: .destructive))
                 .controllerFocusPriority(.destructive)
+                .preference(key: DialogKeys.self, value: .init(isQuestion: true))
         default:
             if isSecond {
-                button.buttonStyle(.secondary)
+                button
+                    .buttonStyle(.secondary)
+                    .preference(key: DialogKeys.self, value: .init(isQuestion: true))
             } else {
                 button
                     .buttonStyle(.primary)
