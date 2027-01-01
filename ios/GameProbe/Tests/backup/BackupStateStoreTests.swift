@@ -1,3 +1,4 @@
+import CSQLite
 import Foundation
 import XCTest
 
@@ -329,27 +330,42 @@ final class BackupStateStoreTests: XCTestCase {
         XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
     }
 
-    func testAnOpenDuringAnotherConnectionsLockKeepsTheRecords() throws {
+    /// A connection that keeps every other one out until it closes.
+    private func lockTheDatabase() throws -> SQLiteDatabase {
+        let other = try SQLiteDatabase(url: databaseURL)
+        try other.execute("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE")
+        return other
+    }
+
+    func testAnOpenWaitsForAnotherConnectionsLock() throws {
         let first = try BackupStateStore(url: databaseURL)
         try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
         first.close()
-        let lockIsHeld = expectation(description: "the lock is held")
-        let url = databaseURL
-        DispatchQueue.global().async {
-            guard let other = try? SQLiteDatabase(url: url) else { return }
-            try? other.execute("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE")
-            _ = try? other.query("SELECT * FROM dirty_game")
-            lockIsHeld.fulfill()
-            // The open below has to meet the lock, and nothing reports
-            // that it waits.
-            Thread.sleep(forTimeInterval: 0.3)
-            other.close()
-        }
-        wait(for: [lockIsHeld], timeout: 5)
+        nonisolated(unsafe) let other = try lockTheDatabase()
+        // The open below has to meet the lock, and nothing reports that
+        // it waits.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { other.close() }
 
         let store = try BackupStateStore(url: databaseURL)
         defer { store.close() }
 
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    func testALockThatOutlastsTheWaitKeepsTheRecords() throws {
+        let first = try BackupStateStore(url: databaseURL)
+        try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        first.close()
+        let other = try lockTheDatabase()
+
+        XCTAssertThrowsError(try BackupStateStore(url: databaseURL)) { error in
+            XCTAssertEqual((error as? SQLiteError)?.code, SQLITE_BUSY)
+        }
+        other.close()
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
         XCTAssertEqual(store.openOutcome, .opened)
         XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
     }
