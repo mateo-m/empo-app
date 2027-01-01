@@ -13,8 +13,9 @@ import XCTest
 final class ControllerFocusTests: XCTestCase {
     private var focus: ControllerFocus!
     private var window: UIWindow!
-    /// Fills the window. A scope finds its text under it.
-    private var content: UIView!
+    /// Fills the window. A scope finds its text in its view.
+    private var screen: UIViewController!
+    private var content: UIView { screen.view }
     private var root: ControllerFocusScopeID!
     private var roots: [ControllerFocusScopeRoot] = []
     private var activated: [String] = []
@@ -24,8 +25,9 @@ final class ControllerFocusTests: XCTestCase {
     override func setUp() async throws {
         focus = ControllerFocus()
         window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
-        content = UIView(frame: window.bounds)
-        window.addSubview(content)
+        screen = UIViewController()
+        screen.view.frame = window.bounds
+        window.addSubview(screen.view)
         root = ControllerFocusScopeID()
         roots = []
         activated = []
@@ -36,6 +38,7 @@ final class ControllerFocusTests: XCTestCase {
     override func tearDown() async throws {
         focus = nil
         window = nil
+        screen = nil
     }
 
     // MARK: - Moves
@@ -554,9 +557,19 @@ final class ControllerFocusTests: XCTestCase {
         _ scope: ControllerFocusScopeID, view: UIView? = nil, dismiss: (() -> Void)? = nil
     ) {
         let root = ControllerFocusScopeRoot()
-        root.view = view ?? content
+        root.view = view ?? scopeMarker()
         roots.append(root)
         focus.openScope(scope, root: root, dismiss: dismiss)
+    }
+
+    /// SwiftUI puts the view that marks a scope in a container of its own,
+    /// beside the content and not around it.
+    private func scopeMarker() -> UIView {
+        let container = UIView(frame: content.bounds)
+        let marker = UIView(frame: container.bounds)
+        container.addSubview(marker)
+        content.addSubview(container)
+        return marker
     }
 
     /// Puts a navigation stack in the window, in a scope of its own.
