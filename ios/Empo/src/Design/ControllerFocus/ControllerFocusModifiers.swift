@@ -122,9 +122,15 @@ private struct ControllerFocusTargetModifier: ViewModifier {
             .environment(\.controllerFocusMore, nil)
             .background(ControllerFocusAnchor { target.anchor = $0 })
             .overlay {
-                ControllerFocusRingView(ring: ring)
-                    .opacity(isFocused ? 1 : 0)
-                    .animation(Motion.snappy, value: isFocused)
+                // A system menu shows an invisible ring as an empty row
+                // under each item.
+                ZStack {
+                    if isFocused {
+                        ControllerFocusRingView(ring: ring)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Motion.snappy, value: isFocused)
             }
             .onAppear(perform: register)
             .onChange(of: registration) { register() }
