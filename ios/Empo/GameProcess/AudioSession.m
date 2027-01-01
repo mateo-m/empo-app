@@ -27,7 +27,9 @@ static void restartSoundIfStopped(void) {
 // iOS stops the sound output of the process for a call and never starts
 // it again. It can send the start of an interruption with no end, and
 // a process that is suspended during the call can get neither, so a
-// return from the background counts as a stop too.
+// return from the background counts as a stop too. When headphones or
+// a screen with speakers go away, it stops an audio queue and sends only
+// the route change.
 static void watchSoundStops(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -41,6 +43,16 @@ static void watchSoundStops(void) {
                                 AVAudioSessionInterruptionTypeBegan) {
                                 gSoundStopped = YES;
                             } else {
+                                restartSoundIfStopped();
+                            }
+                        }];
+        [center addObserverForName:AVAudioSessionRouteChangeNotification
+                            object:nil
+                             queue:main
+                        usingBlock:^(NSNotification *note) {
+                            if ([note.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue] ==
+                                AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
+                                gSoundStopped = YES;
                                 restartSoundIfStopped();
                             }
                         }];
