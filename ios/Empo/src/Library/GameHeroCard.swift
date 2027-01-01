@@ -132,7 +132,8 @@ struct GameHeroCard: View {
                 )
                 .cardShadow()
         }
-        .buttonStyle(CardPressStyle())
+        .buttonStyle(CardPressStyle(cornerRadius: Radius.lg))
+        .controllerFocusRingColor(ofCoverOf: game)
         .gameContextMenu(
             game: game, appState: appState, onPlay: onTap, gameToDelete: $gameToDelete,
             gameForSettings: $gameForSettings,

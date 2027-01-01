@@ -39,7 +39,8 @@ struct PrimaryButtonStyle: PrimitiveButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         ControllerFocusButton(
-            configuration: configuration, look: PrimaryLook(size: size, tint: tint), ring: .capsule)
+            configuration: configuration, look: PrimaryLook(size: size, tint: tint), ring: .capsule,
+            tint: tint)
     }
 }
 
@@ -79,7 +80,8 @@ struct SecondaryButtonStyle: PrimitiveButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         ControllerFocusButton(
-            configuration: configuration, look: SecondaryLook(size: size, tint: tint), ring: .capsule)
+            configuration: configuration, look: SecondaryLook(size: size, tint: tint), ring: .capsule,
+            tint: tint)
     }
 }
 
@@ -114,8 +116,11 @@ extension PrimitiveButtonStyle where Self == SecondaryButtonStyle {
 
 /// A scale-down press effect for tappable cards.
 struct CardPressStyle: PrimitiveButtonStyle {
+    var cornerRadius = Radius.md
+
     func makeBody(configuration: Configuration) -> some View {
-        ControllerFocusButton(configuration: configuration, look: CardPressLook(), ring: .card)
+        ControllerFocusButton(
+            configuration: configuration, look: CardPressLook(), ring: .rounded(cornerRadius))
     }
 }
 
@@ -132,8 +137,11 @@ private struct CardPressLook: ButtonStyle {
 
 /// A light opacity press effect for list rows.
 struct ListRowPressStyle: PrimitiveButtonStyle {
+    let cornerRadius: CGFloat
+
     func makeBody(configuration: Configuration) -> some View {
-        ControllerFocusButton(configuration: configuration, look: ListRowPressLook(), ring: .card)
+        ControllerFocusButton(
+            configuration: configuration, look: ListRowPressLook(), ring: .rounded(cornerRadius))
     }
 }
 

@@ -129,11 +129,12 @@ private struct GameInfoForm: View {
                         .controllerFocusMenu(String(localized: "Change Game Artwork")) { artworkItems }
 
                     TextField("Title", text: $customTitle, prompt: Text(originalTitle))
+                        .labelsHidden()
                         .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.center)
                         .onSubmit(saveTitle)
                         .accessibilityLabel("Edit game title")
-                        .controllerKeyboard("Title", text: $customTitle, onDismiss: saveTitle)
+                        .controllerKeyboard("Title", text: $customTitle, ring: .bezel, onDismiss: saveTitle)
 
                     HStack {
                         Button("Play") { model.play(game) }

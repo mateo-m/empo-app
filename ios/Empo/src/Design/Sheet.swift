@@ -61,15 +61,18 @@ enum SheetSurface {
 private enum SheetMetrics {
     #if os(macOS)
     static let top = Spacing.xl
-    static let bottom = Spacing.xl
     static let iconArea: CGFloat = 28
     #else
     static let top = Spacing.xl + Spacing.md
-    /// The home indicator's safe area already pads the bottom. A full
-    /// gutter under it reads as a hole.
-    static let bottom = Spacing.sm
     static let iconArea: CGFloat = 44
     #endif
+
+    /// A full gutter under the home indicator's safe area reads as a hole.
+    /// A floating iPad sheet and a device with a Home button have no safe
+    /// area there.
+    static func bottom(safeArea: CGFloat) -> CGFloat {
+        safeArea > 0 ? Spacing.sm : Spacing.xl
+    }
 }
 
 /// The standard content-sized Empo sheet.
@@ -104,6 +107,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
     @State private var footerHeight: CGFloat = 0
     @State private var bodyHeight: CGFloat = 0
     @State private var fade = ScrollEdgeFade()
+    @State private var bottomSafeArea: CGFloat = 0
 
     private var hasFooter: Bool { Footer.self != EmptyView.self }
 
@@ -137,6 +141,15 @@ struct StandardSheet<Content: View, Footer: View>: View {
             $0.size.height
         } action: {
             bodyHeight = $0
+        }
+        .background {
+            Color.clear
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.safeAreaInsets.bottom
+                } action: {
+                    bottomSafeArea = $0
+                }
+                .ignoresSafeArea(.keyboard)
         }
         .intrinsicSheetDetent(size: $sheetSize, chromeAllowance: 0)
         .tint(.brand)
@@ -215,7 +228,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
             content
         }
         .padding(.horizontal, Spacing.xl)
-        .padding(.bottom, hasFooter ? 0 : SheetMetrics.bottom)
+        .padding(.bottom, hasFooter ? 0 : SheetMetrics.bottom(safeArea: bottomSafeArea))
     }
 
     @ViewBuilder private var footerBlock: some View {
@@ -225,7 +238,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
             }
             .padding(.horizontal, Spacing.xl)
             .padding(.top, Spacing.xl)
-            .padding(.bottom, SheetMetrics.bottom)
+            .padding(.bottom, SheetMetrics.bottom(safeArea: bottomSafeArea))
         }
     }
 
@@ -268,6 +281,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .modifier(SheetIconTaps(step: step == .first ? 0 : 1))
         .controllerFocusPriority(.last)
         .controllerFocusBack(action.symbol == .back)
         .accessibilityLabel(Text(action.label))
@@ -447,9 +461,9 @@ struct SheetCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
-        .controllerFocusRingInside()
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(.rect(cornerRadius: Radius.md))
+        .controllerFocusCard(cornerRadius: Radius.md)
     }
 }
 
@@ -595,6 +609,21 @@ private struct SheetStepFade: ViewModifier, Animatable {
             .opacity(animatableData)
             .allowsHitTesting(isSettled)
             .controllerFocusExcluded(!isSettled)
+    }
+}
+
+/// The icon takes no tap while the steps change. Back becomes Close in the
+/// same place, so the second tap of a double tap would close the sheet.
+private struct SheetIconTaps: ViewModifier, Animatable {
+    /// 0 is the first step and 1 is a later one. SwiftUI animates it.
+    var step: Double
+    var animatableData: Double {
+        get { step }
+        set { step = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.allowsHitTesting(step == 0 || step == 1)
     }
 }
 

@@ -200,11 +200,25 @@ extension EmpoDisclosureGroup where Label == EmpoDisclosureTitle {
 struct EmpoDisclosureTitle: View {
     let title: Text
     let toggle: () -> Void
+    #if os(macOS)
+    private let arrowWidth = Spacing.lg
+    #endif
 
     var body: some View {
+        #if os(iOS)
         title
             .frame(maxWidth: .infinity, alignment: .leading)
             .controllerFocusable(action: toggle)
+            // A wider ring touches the arrow beside the title.
+            .controllerFocusRingTight()
+        #else
+        // The ring goes around the arrow too.
+        title
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, arrowWidth)
+            .controllerFocusable(action: toggle)
+            .padding(.leading, -arrowWidth)
+        #endif
     }
 }
 

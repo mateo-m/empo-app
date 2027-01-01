@@ -281,6 +281,7 @@ struct PlayerView: View {
                 guard EngineState.shared.pauseRequest == nil, !layout.editSessionActive,
                     !ControllerFocus.shared.hasScopeOverRoot
                 else { return }
+                if input.controller.hasConnectedController { ControllerFocus.shared.activate() }
                 showMoreSheet = true
             }
             actions.toggleTouchControls = { toggleHideControls() }

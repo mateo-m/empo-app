@@ -41,7 +41,7 @@ final class ControllerFocusPresses {
     }
 
     /// Call once a frame, with all the connected controllers. A press while
-    /// the app is not active belongs to another app.
+    /// the app is not active belongs to another app or to the system.
     func update(_ pads: [AnyHashable: Pad], at time: TimeInterval, isAppActive: Bool = true) {
         var pressed = Set<PadInput>()
         for (id, pad) in pads {
@@ -109,8 +109,7 @@ final class ControllerFocusPresses {
     }
 
     private func showSymbols(of pad: Pad) {
-        let names = pad.symbolNames()
-        if focus.symbolNames != names { focus.symbolNames = names }
+        focus.symbolNames = pad.symbolNames()
     }
 
     /// The stick points along its larger axis.

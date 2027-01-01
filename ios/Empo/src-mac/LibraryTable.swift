@@ -35,13 +35,15 @@ struct LibraryTable: View {
                         ProgressView(value: game.importProgress)
                             .progressViewStyle(.linear)
                             .frame(maxWidth: 80)
+                            // The selected row is filled with the brand color.
+                            .tint(model.selection == game.id ? .white : .brand)
                     }
                 }
                 .opacity(game.isDeleting ? Alpha.disabled : 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .controllerFocusable(onFocus: { model.selection = game.id }, action: { model.play(game) })
                 .controllerFocusMoreMenu(game.title) { GameContextMenu(game: game, model: model) }
-                .controllerFocusRingInside()
+                .controllerFocusPriority(model.selection == game.id ? .first : .normal)
                 // The focused row is selected, which fills it with the brand color.
                 .controllerFocusRingColor(.white)
             }

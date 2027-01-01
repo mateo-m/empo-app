@@ -200,6 +200,9 @@ enum Motion {
     /// Quick micro-interaction - button press, toggle, small state change.
     static let snappy = Animation.spring(duration: 0.18, bounce: 0.0)
 
+    /// The controller's focus ring on its way from one control to the next.
+    static let focusRing = Spring(duration: 0.25, bounce: 0)
+
     // -- Big elements: cards, rows, navigation, layout shifts (250-350ms) --
 
     /// General-purpose transition - list changes, layout shifts, navigation.

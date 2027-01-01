@@ -70,7 +70,9 @@ final class ControllerFocusInput: NSObject {
 
     @objc private func tick(_ link: CADisplayLink) {
         let held = pads.map { (AnyHashable($0.key), read($0.value)) }
-        presses.update(Dictionary(uniqueKeysWithValues: held), at: link.timestamp)
+        presses.update(
+            Dictionary(uniqueKeysWithValues: held), at: link.timestamp,
+            isAppActive: UIApplication.shared.applicationState == .active)
     }
 
     private func read(_ controller: GCController) -> ControllerFocusPresses.Pad {

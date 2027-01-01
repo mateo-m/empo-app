@@ -39,6 +39,8 @@ struct HintBanner: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
+                .controllerFocusRingOutset(.zero)
                 .accessibilityLabel("Dismiss hint")
             }
         }

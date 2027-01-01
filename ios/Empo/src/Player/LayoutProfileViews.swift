@@ -46,7 +46,6 @@ struct LayoutProfilePickerSheet: View {
                 if !profiles.isEmpty {
                     Section {
                         SearchField("Search profiles", text: $searchText)
-                            .controllerFocusRingInside()
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
@@ -57,6 +56,7 @@ struct LayoutProfilePickerSheet: View {
                     }
                 }
             }
+            .overlay { NoProfileFound(search: searchText, found: visibleProfiles) }
             .navigationTitle("Layout profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -131,6 +131,17 @@ struct LayoutProfilePickerSheet: View {
     }
 }
 
+private struct NoProfileFound: View {
+    let search: String
+    let found: [String]
+
+    var body: some View {
+        if found.isEmpty, !search.trimmingCharacters(in: .whitespaces).isEmpty {
+            ContentUnavailableView.search(text: search)
+        }
+    }
+}
+
 // MARK: - Manager
 
 struct LayoutProfilesSettingsView: View {
@@ -160,7 +171,6 @@ struct LayoutProfilesSettingsView: View {
             if !profiles.isEmpty {
                 Section {
                     SearchField("Search profiles", text: $searchText)
-                        .controllerFocusRingInside()
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
@@ -197,6 +207,7 @@ struct LayoutProfilesSettingsView: View {
                 }
             }
         }
+        .overlay { NoProfileFound(search: searchText, found: visibleProfiles) }
         .navigationTitle("Layout profiles")
         .animation(.default, value: visibleProfiles)
         .toolbar {

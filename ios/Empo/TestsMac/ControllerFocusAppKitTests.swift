@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
 import AppKit
+import SwiftUI
 import XCTest
 
 @testable import Empo
@@ -32,4 +33,81 @@ final class ControllerFocusAppKitTests: XCTestCase {
         ControllerFocusPlatform.closeSystemKeyboard(in: window)
         XCTAssertIdentical(window.firstResponder, view)
     }
+
+    /// SwiftUI has no promise about the views of a form, so a macOS that
+    /// changes them fails here.
+    func testARowOfAFormGetsTheCornersOfItsCard() throws {
+        let places = (0..<3).map { _ in Place() }
+        show(
+            Form {
+                ForEach(places.indices, id: \.self) { Text(verbatim: "Row").background(places[$0].anchor) }
+            }
+            .formStyle(.grouped))
+
+        let anchors = try places.map { try XCTUnwrap($0.view) }
+        let rows = try anchors.map { try XCTUnwrap(ControllerFocusPlatform.listRow(around: $0)) }
+
+        XCTAssertGreaterThan(rows[0].radii.topLeading, 0)
+        XCTAssertEqual(rows[0].radii.bottomLeading, 0)
+        XCTAssertEqual(rows[1].radii, RectangleCornerRadii())
+        XCTAssertEqual(rows[2].radii.topLeading, 0)
+        XCTAssertEqual(rows[2].radii.bottomLeading, rows[0].radii.topLeading)
+        for (anchor, row) in zip(anchors, rows) { XCTAssertTrue(row.frame.contains(anchor.bounds)) }
+    }
+
+    func testARowOfATableGetsTheShapeOfItsSelection() throws {
+        struct Game: Identifiable { let id: Int }
+        let place = Place()
+        show(
+            Table([Game(id: 0)]) {
+                TableColumn("Title") { _ in Text(verbatim: "Row").background(place.anchor) }
+                TableColumn("Added") { _ in Text(verbatim: "Today") }
+            })
+
+        let anchor = try XCTUnwrap(place.view)
+        let row = try XCTUnwrap(ControllerFocusPlatform.listRow(around: anchor))
+
+        XCTAssertGreaterThan(row.radii.topLeading, 0)
+        XCTAssertEqual(row.frame.width, 380)
+    }
+
+    func testARowKeepsItsPlaceWhenRowsComeAboveIt() throws {
+        struct Page: View {
+            let place: Place
+            @State private var rows = 1
+
+            var body: some View {
+                Form {
+                    Section { Text(verbatim: "First") }
+                    if rows > 1 { Section { ForEach(1..<rows, id: \.self) { Text(verbatim: "\($0)") } } }
+                    Section { Button(String("Last")) {}.background(place.anchor) }
+                }
+                .formStyle(.grouped)
+                .onAppear { rows = 3 }
+            }
+        }
+        let place = Place()
+
+        show(Page(place: place))
+
+        XCTAssertNotNil(place.view?.window)
+    }
+
+    private func show(_ content: some View) {
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: content.frame(width: 400, height: 300))
+        window.contentView?.layoutSubtreeIfNeeded()
+        addTeardownBlock { @MainActor in window.close() }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
+    }
+}
+
+/// Holds the anchor view like a target does.
+@MainActor
+private final class Place {
+    weak var view: NSView?
+    var anchor: some View { ControllerFocusAnchor { self.view = $0 } }
 }

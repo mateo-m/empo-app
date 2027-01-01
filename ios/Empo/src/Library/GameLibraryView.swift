@@ -169,6 +169,8 @@ struct GameLibraryView: View {
         // animation, and an opacity keyed on it would fade in over
         // the root background `AppWindow` paints.
         .opacity(dormant ? 0 : 1)
+        .controllerFocusShortcuts(
+            ControllerFocusShortcuts(back: { if selectionMode { exitSelectionMode() } }))
     }
 
     private var navigationContent: some View {
@@ -686,6 +688,7 @@ struct GameLibraryView: View {
                     .transition(.viewModeSwitch)
             }
         }
+        .controllerFocusPriority(.first)
         .overlay {
             if !debouncedSearch.isEmpty && games.isEmpty {
                 ContentUnavailableView.search(text: debouncedSearch)
@@ -771,6 +774,8 @@ struct GameLibraryView: View {
                     .transition(.cardAppear)
 
                 librarySectionHeader
+                    .padding(.top, Spacing.sm)
+                    .padding(.bottom, Spacing.xs)
             }
 
             ForEach(pending, id: \.id) { pendingEntry in
@@ -882,7 +887,9 @@ struct GameLibraryView: View {
                 }
             }
         }
-        .buttonStyle(ListRowPressStyle())
+        .buttonStyle(ListRowPressStyle(cornerRadius: Radius.sm))
+        .controllerFocusRingOutset(GameListRow.ringOutset)
+        .controllerFocusRingColor(ofCoverOf: game)
         .gameContextMenu(
             game: game,
             appState: appState,
@@ -942,6 +949,7 @@ struct GameLibraryView: View {
             }
             .id("\(game.id)-invalid")
             .buttonStyle(CardPressStyle())
+            .controllerFocusRingColor(ofCoverOf: game)
             .transition(.cardAppear)
             .gameContextMenu(
                 game: game,
@@ -990,6 +998,7 @@ struct GameLibraryView: View {
         // internal .animation(Motion.gentle, value: …),
         // so no remount is needed.
         .buttonStyle(CardPressStyle())
+        .controllerFocusRingColor(ofCoverOf: game)
         .transition(.cardAppear)
         .gameContextMenu(
             game: game,

@@ -84,7 +84,7 @@ private struct ControllerMenuButtonStyle: PrimitiveButtonStyle {
     let choose: (@escaping () -> Void) -> Void
 
     func makeBody(configuration: Configuration) -> some View {
-        Button {
+        Button(role: configuration.role) {
             choose(configuration.trigger)
         } label: {
             configuration.label
