@@ -49,7 +49,7 @@ final class MidiSoundSetCopies {
 }
 
 /// The sound set that the player imported for MIDI music, for the whole
-/// app or for one game. Without one, the engine uses the sound set it ships.
+/// app or for one game. Without one, the engine uses `builtIn`.
 struct MidiSoundSet {
     enum ImportError: Error {
         case notASoundSet
@@ -63,8 +63,9 @@ struct MidiSoundSet {
             folderURL: container.empoStateURL.appendingPathComponent("SoundFonts", isDirectory: true))
     }
 
-    /// The file name of the sound set that the engine ships.
-    static let builtInName: String? = {
+    /// The sound set that the RPG Maker XP core ships. The other cores use
+    /// the same file.
+    static let builtIn: URL? = {
         guard
             let framework = Bundle.main.privateFrameworksURL.flatMap({
                 Bundle(url: $0.appendingPathComponent("MkxpCore.framework"))
@@ -72,9 +73,11 @@ struct MidiSoundSet {
             let folder = framework.url(
                 forResource: "SoundFonts", withExtension: nil, subdirectory: "Assets.bundle")
         else { return nil }
-        return MidiSoundSet(folderURL: folder).current?.deletingPathExtension().lastPathComponent
-            .replacingOccurrences(of: "-", with: " ")
+        return MidiSoundSet(folderURL: folder).current
     }()
+
+    static let builtInName = builtIn?.deletingPathExtension().lastPathComponent
+        .replacingOccurrences(of: "-", with: " ")
 
     let folderURL: URL
 

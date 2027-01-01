@@ -170,7 +170,7 @@ CLASS_OWNERS=$(
     objc_classes "$APP/Empo" | sed 's/$/ Empo/'
     for core in $PRESENT_CORES; do
         owner=OneGameCores
-        [[ "$core" == MvmzCore ]] && owner=$core
+        case "$core" in MvmzCore | EasyRpgCore) owner=$core ;; esac
         objc_classes "$APP/Frameworks/$core.framework/$core" | sed "s/\$/ $owner/"
     done | sort -u
     [[ ! -d "$ANGLE" ]] || objc_classes "$ANGLE/MetalANGLE" | sed 's/$/ MetalANGLE/'
@@ -248,6 +248,7 @@ for core in $PRESENT_CORES; do
     case "$core" in
         MkxpCore) min=25000000 ;;
         Psdk*Core) min=15000000 ;;
+        EasyRpgCore) min=10000000 ;;
         # A web view host with no engine inside.
         MvmzCore) min=50000 ;;
         Renpy7Core) min=18000000 ;;

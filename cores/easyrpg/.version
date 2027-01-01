@@ -1,0 +1,5 @@
+# The EasyRPG core release from github.com/mateo-m/easyrpg-apple-mobile
+# that cores/easyrpg/fetch.sh downloads. The release notes give the sha256.
+EASYRPG_CORE_VERSION=v3
+EASYRPG_CORE_SHA256=6768dc6a155dd67bf58f293ca2c8050448041a4e9d4b4bb5e13ee0c5831a2a13
+EASYRPG_CORE_ASSET=easyrpg-ios.tar.gz

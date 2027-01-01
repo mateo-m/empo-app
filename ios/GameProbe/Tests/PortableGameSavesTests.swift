@@ -75,6 +75,43 @@ final class PortableGameSavesTests: XCTestCase {
         XCTAssertEqual(PortableGameSaves.entryNames(atGameRoot: root), [])
     }
 
+    func testRpgMaker2000SavesAreFoundAndItsPicturesAreNot() throws {
+        try write(Data([0x0B]), to: "Save01.lsd")
+        try write(Data([0x0B]), to: "RPG_RT.ldb")
+        try write(Data([0x0B]), to: "RPG_RT.lmt")
+        try write(Data([0x89]), to: "save1.png")
+        try write(Data([0x89]), to: "Picture/save1.png")
+        try write(Data([0x89]), to: "Picture/" + DisplacedCopy.fileName(for: "save1.png"))
+        try write(Data([0x89]), to: "Picture/Save2.png.BAK")
+        try write(Data([0x89]), to: "Picture/" + DisplacedCopy.fileName(for: "Save3.png.bak") + ".bak")
+        try write(Data([0x52]), to: "Sound/Save.wav")
+        try write(Data([0x01]), to: "Battle/save1.sav")
+        XCTAssertEqual(PortableGameSaves.entryNames(atGameRoot: root), ["Battle", "Save01.lsd"])
+    }
+
+    func testTheSaveThatARestoreReplacedIsFound() throws {
+        for name in ["Save01.lsd", "Game.rxdata"] {
+            try write(Data([0x0B]), to: DisplacedCopy.fileName(for: name))
+            try write(Data([0x0B]), to: DisplacedCopy.fileName(for: name, number: 2))
+        }
+        try write(Data([0x0B]), to: DisplacedCopy.fileName(for: DisplacedCopy.fileName(for: "Save02.lsd")))
+        try write(Data([0x0B]), to: DisplacedCopy.fileName(for: "Save03.lsd.bak") + ".bak")
+        try write(Data([0x0B]), to: DisplacedCopy.fileName(for: "RPG_RT.ini"))
+        XCTAssertEqual(
+            PortableGameSaves.entryNames(atGameRoot: root),
+            [
+                "Game.rxdata.empo-displaced-2.bak", "Game.rxdata.empo-displaced.bak",
+                "Save01.lsd.empo-displaced-2.bak", "Save01.lsd.empo-displaced.bak",
+                "Save02.lsd.empo-displaced.bak.empo-displaced.bak",
+                "Save03.lsd.bak.empo-displaced.bak.bak",
+            ])
+    }
+
+    func testAnotherGameKeepsASaveNamedLikeAPicture() throws {
+        try write(Data([0x89]), to: "Slots/save1.png")
+        XCTAssertEqual(PortableGameSaves.entryNames(atGameRoot: root), ["Slots"])
+    }
+
     func testNamedSaveFoldersDetectedEvenWhenEmptyOrOpaque() throws {
         for name in ["Save", "Saves", "Save Data", "SaveData", "Save Game"] {
             try fm.createDirectory(

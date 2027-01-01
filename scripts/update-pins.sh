@@ -65,6 +65,7 @@ FAILED=0
 update_pin cores/mkxp/.version MKXP_CORE mateo-m/mkxp-z-apple-mobile '^v[0-9]+$' || FAILED=1
 update_pin cores/psdk/.version PSDK_CORE mateo-m/psdk-apple-mobile '^v[0-9]+$' || FAILED=1
 update_pin cores/mvmz/.version MVMZ_CORE mateo-m/mvmz-apple-mobile '^v[0-9]+$' || FAILED=1
+update_pin cores/easyrpg/.version EASYRPG_CORE mateo-m/easyrpg-apple-mobile '^v[0-9]+$' || FAILED=1
 
 # The mkxp-z core compiles against one ANGLE release, and the MANIFEST
 # at the start of its archive names it. cores/mkxp/build-framework-ios.sh

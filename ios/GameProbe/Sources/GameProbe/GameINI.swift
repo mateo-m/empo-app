@@ -62,11 +62,15 @@ public enum GameINI {
 
     /// Reads `[section] key=value` from a Game.ini file. The parser
     /// matches `section` and `key` without case. It accepts optional
-    /// whitespace around `=` (`title =BLACK SOULS`).
-    public static func parseINIValue(in iniURL: URL, section: String, key: String) -> String? {
-        guard let value = try? Data(contentsOf: iniURL).decodeAsLooseText() else {
-            return nil
-        }
+    /// whitespace around `=` (`title =BLACK SOULS`). Without an
+    /// `encoding`, the bytes of the file decide it.
+    public static func parseINIValue(
+        in iniURL: URL, section: String, key: String, encoding: String.Encoding? = nil
+    ) -> String? {
+        guard
+            let data = try? Data(contentsOf: iniURL),
+            let value = data.decoded(as: encoding)
+        else { return nil }
 
         let sectionLower = "[\(section.lowercased())]"
         let keyLower = key.lowercased()

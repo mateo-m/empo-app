@@ -118,6 +118,43 @@ final class RestartHintTests: XCTestCase {
         XCTAssertEqual(launched.restartRequiredChanges(to: current), ["MIDI sound set"])
     }
 
+    func testEasyRpgGameNeedsARestartAfterASoundSetChange() throws {
+        let core = EasyRpgCore()
+        let launched = try XCTUnwrap(core.launchedSettings(for: container))
+        XCTAssertEqual(launched.restartRequiredChanges(to: try easyRpgSettings()), [])
+
+        choose(.imported)
+        try writeSoundSet(into: MidiSoundSet.game(container).folderURL)
+
+        XCTAssertEqual(launched.restartRequiredChanges(to: try easyRpgSettings()), ["MIDI sound set"])
+        try easyRpgSettings().reset()
+        XCTAssertEqual(launched.restartRequiredChanges(to: try easyRpgSettings()), [])
+        XCTAssertNil(MidiSoundSet.game(container).current)
+    }
+
+    func testEasyRpgPlaysThePickedSoundSetThenTheOneOfTheGameThenTheBuiltIn() throws {
+        try moveAppSoundSetAside()
+        XCTAssertEqual(easyRpgSoundFont(), try XCTUnwrap(MidiSoundSet.builtIn).path)
+
+        try writeSoundSet(into: MidiSoundSet.app.folderURL)
+        XCTAssertEqual(easyRpgSoundFont(), MidiSoundSet.app.current?.path)
+
+        let own = container.gameURL.appendingPathComponent("EasyRPG.soundfont")
+        try Data("RIFF".utf8).write(to: own)
+        XCTAssertEqual(easyRpgSoundFont(), own.path)
+
+        choose(.builtIn)
+        XCTAssertEqual(easyRpgSoundFont(), MidiSoundSet.builtIn?.path)
+    }
+
+    private func easyRpgSettings() throws -> any CoreSettings {
+        try XCTUnwrap(EasyRpgCore().makeSettings(for: container))
+    }
+
+    private func easyRpgSoundFont() -> String? {
+        EasyRpgCore().launch(container).first { $0.key == GAMECORE_SETTING_MIDI_SOUND_FONT }?.value
+    }
+
     /// A walk of a large game folder on the main thread stops the app, and iOS can end it.
     func testOnlyTheSearchBeforeTheStartWalksTheGameFolder() async throws {
         try writeSoundSet(into: container.gameURL.appendingPathComponent("Audio/BGM", isDirectory: true))
@@ -166,7 +203,7 @@ final class RestartHintTests: XCTestCase {
     }
 
     private func choose(_ soundSet: GameMidiSoundSet?) {
-        var settings = MkxpSettings.load(from: container.empoStateURL)
+        var settings = GameMidiSettings()
         settings.midiSoundSet = soundSet
         settings.save(to: container.empoStateURL)
     }

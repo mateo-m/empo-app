@@ -41,6 +41,7 @@ for CORE in ${EMPO_CORES}; do
     case "$CORE" in
         MkxpCore) HOW="cores/mkxp/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
         Psdk*Core) HOW="cores/psdk/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
+        EasyRpgCore) HOW="cores/easyrpg/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
         Renpy*Core) HOW="cores/renpy/build-framework-ios.sh --sdk ${PLATFORM_NAME}" ;;
         MvmzCore)
             HOW="build the MvmzCore target"

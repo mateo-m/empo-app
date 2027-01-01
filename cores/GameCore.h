@@ -114,8 +114,9 @@ enum {
     GAMECORE_SCANCODE_HOME = 74,
 };
 
-// Lifecycle callbacks (Engine -> UI). They fire on a core thread. The UI
-// must dispatch to main for any UI updates.
+// Lifecycle callbacks (Engine -> UI). Every callback in this file fires on
+// a thread of the core or on the main thread. The UI must dispatch to main
+// for any UI updates.
 typedef void (*gamecore_EngineTerminatedCallback)(void *userdata);
 typedef void (*gamecore_GameRectChangedCallback)(float x, float y, float w, float h, void *userdata);
 
@@ -149,11 +150,11 @@ typedef enum {
 
 typedef void (*gamecore_SaveEventCallback)(GameCoreSaveEvent event, const char *detail, void *userdata);
 
-// Fires on engine thread when paused (snapshot captured, audio suspended).
+// Fires when paused (snapshot captured, audio suspended).
 typedef void (*gamecore_PausedCallback)(void *userdata);
 typedef void (*gamecore_ResumedCallback)(void *userdata);
 
-// One-shot: fires on engine thread after first frame is swapped post-resume
+// One-shot: fires after first frame is swapped post-resume
 // (or fresh start). UI uses this to fade the snapshot / dismiss loading.
 typedef void (*gamecore_FrameRenderedCallback)(void *userdata);
 
@@ -296,10 +297,16 @@ void gamecore_applySessionConfig(const GameCoreSessionConfig *config);
 // GameCoreSessionConfig only when every core needs it.
 void gamecore_setSetting(const char *key, const char *value);
 
-// "1" or "0". The PSDK and MV/MZ cores.
+// "1" or "0". The PSDK, MV/MZ and EasyRPG cores.
 #define GAMECORE_SETTING_SMOOTH_SCALING "smoothScaling"
 // "1" or "0". The PSDK core.
 #define GAMECORE_SETTING_FIXED_ASPECT_RATIO "fixedAspectRatio"
+// The file (.sf2 or .dls) that plays MIDI music. "" plays it with the small
+// synthesizer of the core. The EasyRPG core reads it at the start of a game.
+#define GAMECORE_SETTING_MIDI_SOUND_FONT "midiSoundFont"
+// The RTP folders that the player added, with ':' between them. The EasyRPG
+// core reads them at the start of a game, before the free RTP that it ships.
+#define GAMECORE_SETTING_RTP_FOLDERS "rtpFolders"
 // The folder of the private key that signs the saves. The Ren'Py cores.
 #define GAMECORE_SETTING_SIGNING_KEY_FOLDER "signingKeyFolder"
 // The mkxp core reads the keys below.

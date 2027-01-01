@@ -18,14 +18,17 @@ public enum RTPImport {
     /// file that is not an RTP.
     public static let maximumSize = 1 << 30
 
-    private static let folders = ["audio", "graphics", "fonts"]
+    /// The RTPs of 2000 and 2003 are under 20 MB. Each of their files
+    /// unpacks in memory, so this also keeps a hostile one small.
+    static let maximumNsisSize = 1 << 26
+
     private static let languages: Set<String> = ["en", "english"]
 
     /// Files can put an empty folder or a file where a copy goes.
-    public static func isCopy(at folder: URL) -> Bool {
+    public static func isCopy(of package: RTPPackage, at folder: URL) -> Bool {
         let media = FileManager.default.subdirectoryNames(at: folder)
-            .filter { ["audio", "graphics"].contains($0.lowercased()) }
-        return Set(media.map { $0.lowercased() }).count == 2
+            .filter { package.requiredFolders.contains($0.lowercased()) }
+        return Set(media.map { $0.lowercased() }) == package.requiredFolders
             && media.allSatisfy { holdsFile(folder.appendingPathComponent($0, isDirectory: true)) }
     }
 
@@ -38,7 +41,7 @@ public enum RTPImport {
     }
 
     /// Reads the RTP in `source`, a folder or an installer, and writes
-    /// its Audio, Graphics and Fonts folders into `destination`.
+    /// its media folders into `destination`.
     public static func copy(from source: URL, to destination: URL) throws -> RTPPackage {
         guard source.isDirectory else { return try extract(installer: source, to: destination) }
         for folder in [source] + source.subdirectories {
@@ -61,32 +64,39 @@ public enum RTPImport {
         throw failure
     }
 
-    /// Returns nil when `folder` is not an RTP folder. A game folder also
-    /// has Audio and Graphics, so a folder with `Game.ini` or `Data` is
-    /// not one.
+    /// Returns nil when `folder` is not an RTP folder.
     private static func copyRTPFolder(_ folder: URL, to destination: URL) throws -> RTPPackage? {
         let children = Dictionary(
             folder.subdirectories.map { ($0.lastPathComponent.lowercased(), $0) },
             uniquingKeysWith: { a, _ in a })
-        guard let graphics = children["graphics"], children["audio"] != nil, children["data"] == nil,
-            !folder.directoryEntries(matchingExtensions: ["ini"]).contains(where: {
-                $0.lastPathComponent.lowercased() == "game.ini"
-            }),
-            let package = RTPPackage.detect(
-                graphicsFolders: Set(graphics.subdirectories.map(\.lastPathComponent)))
-        else { return nil }
-        let files = try mediaFiles(in: folders.compactMap { children[$0] })
+        guard let package = package(in: folder, children: children) else { return nil }
+        let files = try mediaFiles(in: package.folders.sorted().compactMap { children[$0] })
         for file in files {
             let target = destination.appendingPathComponent(file.path)
             try FileManager.default.createDirectory(
                 at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: file.url, to: target)
         }
-        guard isCopy(at: destination) else {
+        guard isCopy(of: package, at: destination) else {
             try? FileManager.default.removeItem(at: destination)
             return nil
         }
         return package
+    }
+
+    /// A game has the same media folders as an RTP, so a folder with the
+    /// data of a game is not one.
+    private static func package(in folder: URL, children: [String: URL]) -> RTPPackage? {
+        let files = Set(
+            folder.directoryEntries(matchingExtensions: ["ini", "ldb"]).map {
+                $0.lastPathComponent.lowercased()
+            })
+        if let graphics = children["graphics"], children["audio"] != nil {
+            guard children["data"] == nil, !files.contains("game.ini") else { return nil }
+            return RTPPackage.detect(
+                graphicsFolders: Set(graphics.subdirectories.map(\.lastPathComponent)))
+        }
+        return files.contains("rpg_rt.ldb") ? nil : RTPPackage.detect(folders: Set(children.keys))
     }
 
     /// The regular files in `sources`, with their paths from the parent
@@ -124,7 +134,7 @@ public enum RTPImport {
         } catch InnoSetupArchive.Failure.damaged {
             throw Failure.damaged
         } catch is InnoSetupArchive.Failure {
-            throw Failure.notRPGMakerFiles
+            return try extract(nsisInstaller: installer, to: destination)
         }
 
         var byPath: [String: (file: InnoSetupArchive.File, parts: [String])] = [:]
@@ -157,12 +167,39 @@ public enum RTPImport {
         return package
     }
 
+    /// The installers of the 2000 and 2003 RTPs.
+    private static func extract(nsisInstaller: URL, to destination: URL) throws -> RTPPackage {
+        do {
+            let archive = try NsisArchive(contentsOf: nsisInstaller)
+            let isGame = archive.files.contains { $0.path.map { $0.lowercased() } == ["rpg_rt.ldb"] }
+            guard !isGame,
+                let package = RTPPackage.detect(
+                    folders: Set(archive.files.compactMap { $0.path.count == 2 ? $0.path[0] : nil }))
+            else { throw Failure.notRPGMakerFiles }
+            var remaining = maximumNsisSize
+            for file in archive.files
+            where file.path.count == 2 && package.folders.contains(file.path[0].lowercased()) {
+                let contents = try archive.contents(of: file, limit: remaining)
+                remaining -= contents.count
+                let folder = destination.appendingPathComponent(file.path[0], isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try contents.write(to: folder.appendingPathComponent(file.path[1]))
+            }
+            return package
+        } catch InnoSetupArchive.Failure.damaged {
+            throw Failure.damaged
+        } catch is InnoSetupArchive.Failure {
+            throw Failure.notRPGMakerFiles
+        }
+    }
+
     /// The parts of an `{app}/Audio/…`, `{app}/Graphics/…` or
     /// `{app}/Fonts/…` path. A part such as `..` comes only from a hostile
     /// installer, so the file is left out.
     static func mediaPath(_ path: String) -> [String]? {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count > 2, parts[0].lowercased() == "{app}", folders.contains(parts[1].lowercased()),
+        guard parts.count > 2, parts[0].lowercased() == "{app}",
+            ["audio", "graphics", "fonts"].contains(parts[1].lowercased()),
             parts.dropFirst().allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." })
         else { return nil }
         return Array(parts.dropFirst())

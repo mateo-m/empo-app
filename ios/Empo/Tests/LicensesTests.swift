@@ -16,6 +16,7 @@ final class LicensesTests: XCTestCase {
                 switch core.framework {
                 case "MkxpCore": "mkxp-z-apple-mobile"
                 case "MvmzCore": "mvmz-apple-mobile"
+                case "EasyRpgCore": "easyrpg-apple-mobile"
                 case "Renpy7Core", "Renpy8Core": "Ren'Py"
                 default: "psdk-apple-mobile"
                 }

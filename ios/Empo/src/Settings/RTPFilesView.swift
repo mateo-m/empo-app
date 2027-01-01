@@ -24,7 +24,7 @@ struct RTPFilesSections: View {
             #endif
         } footer: {
             Text(
-                "Some RPG Maker XP, VX, and VX Ace games need these shared files. All your games use the same copy."
+                "Some RPG Maker 2000, 2003, XP, VX, and VX Ace games need these shared files. All your games use the same copy."
             )
         }
         // `scenePhase` stays `.inactive` under the UIHostingController.

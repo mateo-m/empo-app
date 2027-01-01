@@ -17,7 +17,7 @@ Issues, ideas, and PRs are welcome.
 
 ## Build
 
-The Ruby cores and the MV and MZ core come from the releases of their own repos: [mkxp-z-apple-mobile](https://github.com/mateo-m/mkxp-z-apple-mobile), [psdk-apple-mobile](https://github.com/mateo-m/psdk-apple-mobile), and [mvmz-apple-mobile](https://github.com/mateo-m/mvmz-apple-mobile). The Ren'Py cores come from the Ren'Py releases on [renpy.org](https://www.renpy.org/). The Xcode build downloads the release that `cores/<core>/.version` pins, and wraps it in a framework. After you clone:
+The Ruby cores, the MV and MZ core, and the EasyRPG core come from the releases of their own repos: [mkxp-z-apple-mobile](https://github.com/mateo-m/mkxp-z-apple-mobile), [psdk-apple-mobile](https://github.com/mateo-m/psdk-apple-mobile), [mvmz-apple-mobile](https://github.com/mateo-m/mvmz-apple-mobile), and [easyrpg-apple-mobile](https://github.com/mateo-m/easyrpg-apple-mobile). The Ren'Py cores come from the Ren'Py releases on [renpy.org](https://www.renpy.org/). The Xcode build downloads the release that `cores/<core>/.version` pins, and wraps it in a framework. After you clone:
 
 ```sh
 brew install bun xcodegen gh
@@ -87,7 +87,7 @@ If you read the code, note these unusual parts. The build depends on them:
 - **SDL and the Ruby VM stay alive.** The app creates SDL, the GL context, OpenAL, and the Ruby interpreter once. It then reuses them for the whole process. iOS does not let an app restart itself between games, and CRuby's `ruby_init()` runs only once per process.
 - **Syntax patches on Ruby 3.1.** The Ruby 3.1 build applies [PR #304's parser patches](https://github.com/mkxp-z/mkxp-z/pull/304). They let Pokemon Essentials games that mix old syntax with newer methods parse on Ruby 3.1. The host turns on LEGACY mode for a game that needs it. Other games use plain 3.1 parsing.
 - **Windows API stand-ins in Ruby.** [`win32_wrap.rb`](https://github.com/mateo-m/mkxp-z-apple-mobile/blob/dev/scripts/preload/win32_wrap.rb) (CC0, by Ancurio and Splendide Imaginarius) and [`platform_compat.rb`](https://github.com/mateo-m/mkxp-z-apple-mobile/blob/dev/scripts/preload/platform_compat.rb) replace the Windows functions that games expect. They also block `system`, `fork`, and `spawn`, so a game cannot start a new process. They hide load errors from encrypted archives.
-- **Touch controls send SDL events.** The overlay calls `SDL_PushEvent` with made-up key events, so the engine reads them as it reads a real keyboard. New buttons or layouts need no engine change.
+- **Touch controls send key events.** The overlay gives each press to the core with `gamecore_injectKeyEvent`, so the engine reads it as it reads a real keyboard. New buttons or layouts need no engine change.
 
 ## Pull requests
 

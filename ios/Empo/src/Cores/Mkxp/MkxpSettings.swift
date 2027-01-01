@@ -35,9 +35,6 @@ struct MkxpSettings: GameSettingsGroup {
     /// `System.network_enabled?` before game scripts load.
     @Setting<Bool?, RestartFlag> var networkEnabled: Bool?
 
-    /// nil follows the sound set of the app settings.
-    @Setting<GameMidiSoundSet?, RestartFlag> var midiSoundSet: GameMidiSoundSet?
-
     static func displayLabel(forKey key: String) -> String {
         switch key {
         case "useInGameKeyboard": return String(localized: "In-game keyboard")
@@ -46,7 +43,6 @@ struct MkxpSettings: GameSettingsGroup {
         case "rubyVersionOverride": return String(localized: "Ruby version")
         case "joiplayCompat": return String(localized: "JoiPlay compatibility")
         case "networkEnabled": return String(localized: "Network access")
-        case "midiSoundSet": return String(localized: "MIDI sound set")
         default:
             assertionFailure("Missing displayLabel mapping for MkxpSettings.\(key)")
             return key
@@ -56,18 +52,6 @@ struct MkxpSettings: GameSettingsGroup {
     var postloadScriptsEnabled: Bool { postloadScripts ?? true }
     var joiplayCompatEnabled: Bool { joiplayCompat ?? false }
     var networkAccessEnabled: Bool { networkEnabled ?? true }
-
-    /// The sound font for the engine. An empty path is the engine's built-in
-    /// set, and nil leaves the sound font to the game's `mkxp.json`.
-    func midiSoundFont(for container: GameContainer, gameSoundFont: URL?) -> String? {
-        if midiSoundSet == .builtIn {
-            return ""
-        }
-        if midiSoundSet == .imported, let file = MidiSoundSet.game(container).current {
-            return file.path
-        }
-        return gameSoundFont?.path ?? MidiSoundSet.app.current?.path
-    }
 }
 
 /// The sound font that a game ships. Default plays it, not the app's set.
@@ -119,44 +103,23 @@ enum MkxpGameSoundFont {
     }
 }
 
-enum GameMidiSoundSet: String, Codable {
-    case builtIn
-    /// The file in the game's own `EmpoState/SoundFonts/`.
-    case imported
-}
-
 struct MkxpLaunchedSettings: CoreLaunchedSettings {
     let settings: MkxpSettings
     let engine: MkxpEngineSettings
-    let midiSoundFont: String?
-    let midiSoundFontFile: Int?
+    let midi: LaunchedMidiSoundSet
 
     init(container: GameContainer) {
         settings = MkxpSettings.load(from: container.empoStateURL)
         engine = MkxpEngineSettings.load(from: container.empoStateURL)
-        midiSoundFont = settings.midiSoundFont(
-            for: container, gameSoundFont: MkxpGameSoundFont.url(in: container))
-        midiSoundFontFile = Self.fileNumber(of: midiSoundFont)
-    }
-
-    /// An import of a file with the same name keeps the path, but the
-    /// new file has a different file number.
-    static func fileNumber(of path: String?) -> Int? {
-        path.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0))?[.systemFileNumber] as? Int }
+        midi = LaunchedMidiSoundSet(
+            container: container, gameSoundFont: MkxpGameSoundFont.url(in: container))
     }
 
     func restartRequiredChanges(to current: any CoreSettings) -> [String] {
         guard let current = current as? MkxpSettingsState else { return [] }
-        var changed = current.settings.restartRequiredFieldsChanged(from: settings)
-        // An import replaces the file and keeps the setting the same.
-        let soundSetLabel = MkxpSettings.displayLabel(forKey: "midiSoundSet")
-        if current.midiSoundFont != midiSoundFont
-            || Self.fileNumber(of: current.midiSoundFont) != midiSoundFontFile,
-            !changed.contains(soundSetLabel)
-        {
-            changed.append(soundSetLabel)
-        }
-        return changed + current.engine.restartRequiredFieldsChanged(from: engine)
+        return current.settings.restartRequiredFieldsChanged(from: settings)
+            + midi.restartRequiredChanges(to: current.midi)
+            + current.engine.restartRequiredFieldsChanged(from: engine)
     }
 }
 
@@ -168,9 +131,7 @@ final class MkxpSettingsState: CoreSettings {
     /// What the script scan found. It labels the Auto-detect rows.
     private(set) var profile: MkxpProfile
     let isPokemonEssentials: Bool
-    /// The file in the game's own sound set folder. The picker sets it after an import.
-    var gameMidiSoundSet: URL?
-    private(set) var gameSoundFont: URL?
+    let midi: GameMidiSoundSetState
 
     @ObservationIgnored let container: GameContainer
 
@@ -183,39 +144,29 @@ final class MkxpSettingsState: CoreSettings {
         self.profile = MkxpProfile.load(for: container)
         self.isPokemonEssentials = PokemonEssentialsDetection.detect(
             in: container.gameURL, stateDirectory: container.empoStateURL)
-        self.gameMidiSoundSet = MidiSoundSet.game(container).current
-        self.gameSoundFont = MkxpGameSoundFont.url(in: container)
+        self.midi = GameMidiSoundSetState(
+            container: container, gameSoundFont: MkxpGameSoundFont.url(in: container))
         // The Files app or Finder can add a sound font to the game folder after the last start.
         Task { [weak self] in await self?.searchGameSoundFont() }
     }
 
-    /// Default plays the app's set, which another window can change.
-    var midiSoundFont: String? {
-        _ = MidiSoundSetCopies.shared.revision(of: .app)
-        return settings.midiSoundFont(for: container, gameSoundFont: gameSoundFont)
-    }
-
     func searchGameSoundFont() async {
-        gameSoundFont = await MkxpGameSoundFont.search(in: container)
+        midi.gameSoundFont = await MkxpGameSoundFont.search(in: container)
     }
 
-    var hasCustomizations: Bool { settings.hasCustomizations || engine.hasOverrides }
+    var hasCustomizations: Bool {
+        settings.hasCustomizations || engine.hasOverrides || midi.settings.hasCustomizations
+    }
 
-    var isBusy: Bool { MidiSoundSetCopies.shared.isCopying(into: .game(container)) }
+    var isBusy: Bool { midi.isCopying }
 
-    /// The sound set picker and `reset()` write `midiSoundSet` themselves.
-    /// An import can end after this state loaded, so this copy of it is old.
     func save() {
-        var saved = settings
-        saved.midiSoundSet = MkxpSettings.load(from: container.empoStateURL).midiSoundSet
-        saved.save(to: container.empoStateURL)
+        settings.save(to: container.empoStateURL)
         engine.save(to: container.empoStateURL)
     }
 
     func reset() {
-        try? MidiSoundSet.game(container).removeImported()
-        MidiSoundSetCopies.shared.removed(.game(container))
-        gameMidiSoundSet = nil
+        midi.reset()
         settings = MkxpSettings()
         settings.save(to: container.empoStateURL)
         profile = MkxpProfile.load(for: container, rescan: true)

@@ -10,11 +10,17 @@ import os
 struct QueuedImportRequest: Identifiable, Hashable, Sendable {
     let id: UUID
     let sourceURL: URL
+    /// The folder of Empo that holds the source. Nil when the source is
+    /// the user's own file or folder.
+    let stagedDirectoryURL: URL?
     let archiveName: String
 
-    init(id: UUID = UUID(), sourceURL: URL, archiveName: String? = nil) {
+    init(
+        id: UUID = UUID(), sourceURL: URL, stagedDirectoryURL: URL? = nil, archiveName: String? = nil
+    ) {
         self.id = id
         self.sourceURL = sourceURL
+        self.stagedDirectoryURL = stagedDirectoryURL
         self.archiveName = archiveName ?? sourceURL.deletingPathExtension().lastPathComponent
     }
 }
@@ -257,9 +263,30 @@ final class ImportPipeline {
     }
 
     func enqueue(_ urls: [URL]) {
+        #if os(iOS)
+        queue.append(contentsOf: urls.map(Self.takePickedCopy))
+        #else
         queue.append(contentsOf: urls.map { QueuedImportRequest(sourceURL: $0) })
+        #endif
         startNextResolutionIfPossible()
     }
+
+    #if os(iOS)
+    /// The picker gives a copy in tmp that iOS deletes after a minute. The
+    /// import can wait longer than that for an answer or for the import
+    /// before it, so the copy moves to a folder of Empo at once.
+    private static func takePickedCopy(_ url: URL) -> QueuedImportRequest {
+        do {
+            let directoryURL = try ImportTemporaryDirectory.makeScopedDirectory(kind: .stagedSource)
+            let stagedURL = directoryURL.appendingPathComponent(url.lastPathComponent)
+            try FileManager.default.moveItem(at: url, to: stagedURL)
+            return QueuedImportRequest(sourceURL: stagedURL, stagedDirectoryURL: directoryURL)
+        } catch {
+            NSLog("[Import] Couldn't move the picked item: %@", "\(error)")
+            return QueuedImportRequest(sourceURL: url)
+        }
+    }
+    #endif
 
     func dismissAlert() {
         alert = nil
@@ -340,6 +367,9 @@ final class ImportPipeline {
     }
 
     func cancelValidation() {
+        for directoryURL in queue.compactMap(\.stagedDirectoryURL) {
+            try? FileManager.default.removeItem(at: directoryURL)
+        }
         queue.removeAll()
         cancelCurrentResolution()
         guard let library else { return }
@@ -710,63 +740,35 @@ private enum ImportPipelineService {
             }
 
             let fm = FileManager.default
-            guard ArchiveExtractor.Format(extension: url.pathExtension) != nil else {
-                try Task.checkCancellation()
-                // A folder with a packed exe gets a private copy, so
-                // the probe can unpack into it without touching the
-                // user's folder.
-                guard EnigmaVirtualBoxImport.containsPackedExecutable(under: url) else {
-                    return ImportPreparedSource(
-                        workingURL: url,
-                        cleanupDirectoryURL: nil
-                    )
-                }
-                let copyDirectoryURL = try ImportTemporaryDirectory.makeScopedDirectory(
-                    kind: .stagedArchive,
-                    fm: fm
-                )
-                let copyURL = copyDirectoryURL.appendingPathComponent(url.lastPathComponent)
-                do {
-                    try fm.copyItem(at: url, to: copyURL)
-                    try GameTreeUpdate.removeSymbolicLinks(under: copyURL, fm: fm)
-                } catch {
-                    try? fm.removeItem(at: copyDirectoryURL)
-                    throw error
-                }
-                try EnigmaVirtualBoxImport.unpackProbeFiles(under: copyURL)
+            let isArchive = ArchiveExtractor.Format(extension: url.pathExtension) != nil
+            // The probe unpacks a packed exe next to it, which must not
+            // change the user's folder.
+            let needsOwnCopy = isArchive || EnigmaVirtualBoxImport.containsPackedExecutable(under: url)
+            guard needsOwnCopy else {
                 return ImportPreparedSource(
-                    workingURL: copyURL, cleanupDirectoryURL: copyDirectoryURL)
+                    workingURL: url, cleanupDirectoryURL: request.stagedDirectoryURL)
             }
 
-            let archiveCopyDirectoryURL = try ImportTemporaryDirectory.makeScopedDirectory(
-                kind: .stagedArchive,
-                fm: fm
-            )
-            let archiveCopyURL = archiveCopyDirectoryURL.appendingPathComponent(url.lastPathComponent)
-            var copied = false
-            defer {
-                if !copied {
-                    try? fm.removeItem(at: archiveCopyDirectoryURL)
-                }
-            }
-
-            #if os(iOS)
-            // No cancel check here: the caller deletes the picker's copy
-            // only after this move.
+            let directoryURL =
+                try request.stagedDirectoryURL
+                ?? ImportTemporaryDirectory.makeScopedDirectory(kind: .stagedSource, fm: fm)
+            let source = ImportPreparedSource(
+                workingURL: directoryURL.appendingPathComponent(url.lastPathComponent),
+                cleanupDirectoryURL: directoryURL)
             do {
-                try fm.moveItem(at: url, to: archiveCopyURL)
+                try Task.checkCancellation()
+                if request.stagedDirectoryURL == nil {
+                    try fm.copyItem(at: url, to: source.workingURL)
+                }
+                if !isArchive {
+                    try GameTreeUpdate.removeSymbolicLinks(under: source.workingURL, fm: fm)
+                    try EnigmaVirtualBoxImport.unpackProbeFiles(under: source.workingURL)
+                }
             } catch {
-                try fm.copyItem(at: url, to: archiveCopyURL)
+                source.cleanup()
+                throw error
             }
-            #else
-            // The Mac open panel and a drop give the user's own file, not a copy.
-            try Task.checkCancellation()
-            try fm.copyItem(at: url, to: archiveCopyURL)
-            #endif
-            copied = true
-
-            return ImportPreparedSource(
-                workingURL: archiveCopyURL, cleanupDirectoryURL: archiveCopyDirectoryURL)
+            return source
         }
     }
 

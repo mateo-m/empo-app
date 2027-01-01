@@ -10,7 +10,7 @@ The app has two pause modes:
 1. **Manual pause.** The user taps the pause button in the toolbar. The engine stops, the UI goes back to the library, and the game card shows a pause indicator. A tap on the card resumes the game with a hero zoom animation. Before iOS 18 the player opens with the standard push.
 2. **Background pause.** The app moves to the background. The engine stops with no UI change, and the player view stays mounted. The game resumes when the app comes back to the foreground.
 
-Both modes use the same engine pause. They differ in how the UI responds. The Ruby cores block the game thread on a condition variable. The MV/MZ core stops the game in its web page. On iOS, the Ren'Py cores tell the game that the app went to the background. On a Mac, they hold the game between two frames.
+Both modes use the same engine pause. They differ in how the UI responds. The Ruby cores block the game thread on a condition variable. The MV/MZ core stops the game in its web page. The EasyRPG core holds its game thread. On iOS, the Ren'Py cores tell the game that the app went to the background. On a Mac, they hold the game between two frames.
 
 The app calls the `gamecore_*` functions. `AppCoreForwarders.c` sends each call to the core of the game, so the app uses the same flow for every core.
 
@@ -58,6 +58,13 @@ The game runs in a `WKWebView`, so there is no engine thread to block. `mvmz_app
 3. When the call returns, `WKWebView takeSnapshotWithConfiguration:` captures the frame the game stopped on. The paused callback fires with that snapshot.
 4. `mvmz_requestResume()` calls `mvmz_resume`, which calls `__mvmz.resume()`. It runs the kept callbacks on the next frame, resumes the audio and the media, and sets `SceneManager._currentTime` to now. Without this, MV runs up to 15 updates at once to catch up with the pause.
 
+## Pause in the RPG Maker 2000 and 2003 core
+
+1. `gamecore_requestPause()` calls `easyrpg_pause`, which returns the number of the request.
+2. At its next frame, the core stops the sound output and calls the paused callback on the game thread, with that number. The thread then waits.
+3. The bridge goes to the main thread and drops a report whose number is not the one of the last request, because the user can resume and pause again before the report arrives. Else it copies the newest picture of the game as the snapshot, and fires the paused callback of the app.
+4. `gamecore_requestResume()` calls `easyrpg_resume`, which wakes the thread and starts the sound output. The core reports the next picture as the rendered frame.
+
 ## Pause in the Ren'Py cores
 
 On iOS, Ren'Py has its own pause for an app that goes to the background, so `renpy_app_bridge.m` uses it for both modes. SDL does not see the real background and foreground: SDL 2 reads them in an app delegate that Empo does not use, and the bridge turns off the observer of SDL 3. Without that, a game that the person paused would start again when the app comes back.
@@ -76,7 +83,7 @@ A call stops the sound output of the process. iOS does not start it again, and O
 1. An interruption that begins, a move to the background, or headphones or a screen with speakers that go away mark the sound as stopped. iOS can send the start of an interruption with no end. A suspended process can get no notification at all.
 2. When the interruption ends, or when the scene becomes active, it turns the audio session on again. If iOS refuses, the next activation tries again.
 3. It calls `gamecore_restartAudio()` only while the scene is active. A sound device that starts in the background fails, because the app has no background audio mode.
-4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound. The Ren'Py cores tell SDL about an interruption and its end, because SDL starts its sound again only after one that it saw.
+4. The Ruby cores pause and resume the OpenAL Soft device, which starts its output again. If the start fails, OpenAL Soft marks the device disconnected, and the core reopens it. A paused game keeps its sources or its device paused until its resume. The MV/MZ core does nothing, because WebKit plays its sound. The EasyRPG core pauses and starts its audio queue again. The Ren'Py cores tell SDL about an interruption and its end, because SDL starts its sound again only after one that it saw.
 
 The picture of a movie in a Ren'Py game does not stop with the sound. So the bridge pauses Ren'Py's sound when an interruption begins, which also holds the movie, and `gamecore_restartAudio()` ends that pause. `main.py` keeps this pause apart from the pause of the game, so the end of a call does not start the sound of a paused game.
 
@@ -104,11 +111,11 @@ It never reads FBO 0, the screen. After `swapBuffers`, iOS leaves the on-screen 
 
 **Storage (`app_bridge.cpp`, `psdk_app_bridge.cpp`):**
 
-Each core copies the RGBA data into a `std::vector<unsigned char>`. A mutex guards the vector. The app reads it with two calls: `gamecore_getSnapshotSize()` gives the dimensions, and `gamecore_copySnapshotRGBA()` copies the bytes into a buffer that the app owns.
+Each of these two cores copies the RGBA data into a `std::vector<unsigned char>`, and a mutex guards the vector. The MV/MZ and EasyRPG bridges use an `NSMutableData` instead. The app reads it with two calls: `gamecore_getSnapshotSize()` gives the dimensions, and `gamecore_copySnapshotRGBA()` copies the bytes into a buffer that the app owns.
 
 **Retrieval (Swift, `EngineSessionCoordinator.swift`):**
 
-The paused callback runs on the engine thread. `capturePauseSnapshot()` reads the snapshot and converts the bytes to a `CGImage`, then to a `UIImage`. The callback then goes to the main thread. `AppState.handlePause(snapshot:)` stores the image as `pauseManager.pauseSnapshot`. It ignores a background pause.
+The paused callback runs on the engine thread, or on the main thread with the MV/MZ and EasyRPG cores. `capturePauseSnapshot()` reads the snapshot and converts the bytes to a `CGImage`, then to a `UIImage`. The callback then goes to the main thread. `AppState.handlePause(snapshot:)` stores the image as `pauseManager.pauseSnapshot`. It ignores a background pause.
 
 **Display (Swift, `PauseSnapshotOverlay.swift`):**
 
@@ -140,7 +147,7 @@ The hero zoom from the game card to `GameLoadingView` needs a visible library. S
 
 1. After 350 ms, the hero zoom duration, `resumePausedGame()` sets `phase = .playing`.
 2. The library hides, and `PlayerView` appears. `PlayerView` shows the same snapshot at `engineState.gameRect`. The controls stay hidden until the fade starts.
-3. The engine draws a frame, and `coordinatorFrameRendered()` sets `snapshotCanFade` to true. If no frame comes in 300 ms, a backup timer in `resumePausedGame()` sets it.
+3. When the engine draws its first frame, `coordinatorFrameRendered()` sets `snapshotCanFade` to true. That frame can come during the hero zoom, and then the fade starts as soon as `PlayerView` appears. If no frame comes in 300 ms after the zoom, a backup timer in `resumePausedGame()` sets it.
 4. The snapshot fades out, and the controls fade in. The live game shows under the snapshot.
 
 ---
@@ -153,6 +160,7 @@ The hero zoom from the game card to `GameLoadingView` needs a visible library. S
 | `mkxp-z-apple-mobile/src/app_bridge.cpp`       | Condition variable, audio pause and resume, snapshot storage                  |
 | `cores/psdk/psdk_app_bridge.cpp`    | The same pause, audio, and snapshot code for the PSDK cores                   |
 | `cores/mvmz/mvmz_app_bridge.m`              | Pause, resume, and snapshot for the MV/MZ core                                |
+| `cores/easyrpg/easyrpg_app_bridge.m`           | Pause, resume, and snapshot for the EasyRPG core                              |
 | `cores/renpy/renpy_app_bridge.m`               | Pause, resume, and snapshot for the Ren'Py cores                              |
 | `mvmz-apple-mobile/src/runtime.js`             | Keeps the frames and pauses the audio in the page                             |
 | `ios/Empo/src/App/AppCoreForwarders.c`         | Sends each `gamecore_*` call to the core of the game                          |

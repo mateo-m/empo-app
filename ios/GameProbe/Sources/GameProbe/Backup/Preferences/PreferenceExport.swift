@@ -122,7 +122,8 @@ public enum PreferenceKeys {
 
     public static let all: [PreferenceEntry] = [
         theme, interfaceHaptics, controllerHaptics, respectsSilentMode, controlsEditSnapToGrid, errorReports,
-        debugMode, debugLogs, maxLogFiles, showViewportBounds, showTouchZone, pointerInjection, caBundleLastRefresh,
+        debugMode, debugLogs, maxLogFiles, showViewportBounds, showTouchZone, pointerInjection,
+        caBundleLastRefresh,
         rubyGameRunner, lastGameReport, lastResignActive, dataAppGroup,
         quitClosesGamesWithoutAsking,
         libraryDisplayMode, librarySortOption, showContinuePlaying, titlePosition,

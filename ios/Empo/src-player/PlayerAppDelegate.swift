@@ -126,19 +126,23 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     /// Ends the game when Empo quits it with SIGTERM, and when Empo
     /// itself ends, also by a crash or a force quit.
     private func endWithEmpo() {
-        // SDL blocks SIGTERM in every thread it starts, and the other
-        // threads block it too, so `kill` never ends the mkxp core. A
-        // kqueue signal source still sees a blocked signal.
+        // Without this, SIGTERM ends the process before the source below
+        // can close the game. A kqueue signal source still sees a signal
+        // that the process ignores, or that SDL blocks in its threads.
+        signal(SIGTERM, SIG_IGN)
+        let endNow = { @Sendable [killsGame = launch.canKillSession] in
+            Self.end(status: 128 + SIGTERM, killsGame: killsGame)
+        }
         let terminationSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global())
-        terminationSignal.setEventHandler(handler: Self.endNow)
+        terminationSignal.setEventHandler(handler: endNow)
         let parentExit = DispatchSource.makeProcessSource(
             identifier: getppid(), eventMask: .exit, queue: .global())
-        parentExit.setEventHandler(handler: Self.endNow)
+        parentExit.setEventHandler(handler: endNow)
         endSources = [terminationSignal, parentExit]
         endSources.forEach { $0.resume() }
         // When Empo ended before the source above existed, launchd
         // (pid 1) is already the parent, and its exit never comes.
-        if getppid() == 1 { Self.endNow() }
+        if getppid() == 1 { endNow() }
     }
 
     private func prepareGame() {
@@ -211,9 +215,9 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         }
     }
 
-    /// The MV/MZ core gives a view, which goes in this app's window. The
-    /// mkxp core gives the NSWindow that SDL made for it. SDL keeps
-    /// that window's delegate, and reads its size from that window.
+    /// The MV/MZ and EasyRPG cores give a view, which goes in this app's
+    /// window. The mkxp core gives the NSWindow that SDL made for it. SDL
+    /// keeps that window's delegate, and reads its size from that window.
     private func adoptGame() {
         guard !adoptedGame, let pointer = gamecore_getGameWindow() else { return }
         switch Unmanaged<AnyObject>.fromOpaque(pointer).takeUnretainedValue() {
@@ -295,11 +299,21 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         window.center()
     }
 
-    /// No core has a call that stops its game cleanly, so a save that
-    /// the game writes at this moment is cut short.
-    nonisolated private static func endNow() {
+    /// The EasyRPG core waits here until the game has written its last
+    /// files. A frozen game never finishes that, so the process then ends
+    /// after 3 seconds. The other cores do not wait, so a save that their
+    /// game writes at this moment is cut short.
+    nonisolated private static func end(status: Int32, killsGame: Bool) {
+        if killsGame {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { _exit(status) }
+            if Thread.isMainThread {
+                gamecore_killSession()
+            } else {
+                DispatchQueue.main.sync { gamecore_killSession() }
+            }
+        }
         fflush(nil)
-        _exit(128 + SIGTERM)
+        _exit(status)
     }
 
     // MARK: - Engine events
@@ -484,8 +498,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     // under it. PSDK's fonts free their textures after SFML's GL context
     // is gone, and the process crashes.
     func applicationWillTerminate(_ notification: Notification) {
-        fflush(nil)
-        _exit(0)
+        Self.end(status: 0, killsGame: launch.canKillSession)
     }
 }
 

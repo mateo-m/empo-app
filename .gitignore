@@ -54,6 +54,11 @@ ios/Dependencies/psdk-core.*
 ios/Dependencies/mvmz-core/
 ios/Dependencies/mvmz-core.*
 
+# The EasyRPG core release, fetched by cores/easyrpg/fetch.sh.
+# Version-pinned via cores/easyrpg/.version (tracked).
+ios/Dependencies/easyrpg-core/
+ios/Dependencies/easyrpg-core.*
+
 # The Ren'Py releases, fetched by cores/renpy/fetch.sh.
 # Version-pinned via cores/renpy/.version (tracked).
 ios/Dependencies/renpy-core/

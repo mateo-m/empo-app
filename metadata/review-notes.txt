@@ -1,4 +1,4 @@
-Empo plays PC games made with RPG Maker (XP, VX, VX Ace, MV, MZ) and PSDK, from files that the user already has. It works like a PC game emulator (Guideline 4.7). Empo does not include, list, sell, host, or download any game. The user imports a game folder or archive from the Files app.
+Empo plays PC games made with RPG Maker (2000, 2003, XP, VX, VX Ace, MV, MZ) and PSDK, from files that the user already has. It works like a PC game emulator (Guideline 4.7). Empo does not include, list, sell, host, or download any game. The user imports a game folder or archive from the Files app.
 
 To test:
 1. On the review device, open https://aureliendossantos.itch.io/symphony-of-the-night in Safari and download the free game. This short puzzle game uses sound, so turn the sound on.

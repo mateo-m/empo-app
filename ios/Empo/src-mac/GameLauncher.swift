@@ -139,6 +139,7 @@ final class GameLauncher {
             caBundlePath: CABundleStore.effectivePath,
             iconPath: game.artworkPath,
             supportsCheats: start.core.supportsCheats,
+            canKillSession: start.core.canKillSession,
             live: Self.liveSettings(of: start.container, manifest: manifestBindings))
 
         let process = Process()

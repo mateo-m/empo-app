@@ -99,8 +99,8 @@ struct GameLoadingView: View {
                         .opacity(isPlayingPhase ? 0 : 1)
 
                     switch mode {
-                    case .loading: loadingContent
-                    case .resuming: resumeContent
+                    case .resuming where !isEnded: resumeContent
+                    case .loading, .resuming: loadingContent
                     }
                 }
                 // The pause wakes this content inside an animation.
