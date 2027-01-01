@@ -111,8 +111,9 @@ final class OAuthDeviceSignInTests: XCTestCase {
 
     func testARefreshUsesTheClientThatGotTheTokens() async throws {
         let server = FakeServer(answers: [(200, #"{"access_token": "fresh", "expires_in": 3600}"#)])
+        let targetId = "test-\(UUID().uuidString)"
         let store = OAuthTokenStore(
-            targetId: "test-\(UUID().uuidString)",
+            targetId: targetId,
             service: OAuthTokenStore.Service(
                 kind: .googleDrive, tokenEndpoint: endpoint, clientId: "browser",
                 deviceClient: OAuthDeviceClient(codeEndpoint: endpoint, id: "device", secret: "secret")
@@ -120,7 +121,7 @@ final class OAuthDeviceSignInTests: XCTestCase {
             tokens: OAuthTokens(
                 accessToken: "old", refreshToken: "refresh", expiresAt: .distantPast,
                 deviceClientId: "device"))
-        addTeardownBlock { try BackupKeychain.removeSecret(targetId: store.targetId) }
+        addTeardownBlock { try BackupKeychain.removeSecret(targetId: targetId) }
         let token = try await store.accessToken()
         XCTAssertEqual(token, "fresh")
         let bodies = await server.bodies

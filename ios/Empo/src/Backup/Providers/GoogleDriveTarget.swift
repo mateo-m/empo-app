@@ -143,9 +143,10 @@ actor GoogleDriveTarget: BackupProvider, AccountReading {
     /// The id of the `Empo Backups` folder. It creates the folder on
     /// the first call that finds none.
     ///
-    /// Under `drive.file` the query answers only files this OAuth
-    /// client created, so it names no parent. The user may have moved
-    /// the folder somewhere else in their Drive, and it still counts.
+    /// Under `drive.file` the query answers only files that the clients
+    /// of Empo's Google Cloud project created, so it names no parent.
+    /// The user may have moved the folder somewhere else in their
+    /// Drive, and it still counts.
     private func rootFolderId() async throws(BackupProviderError) -> String {
         let lookup: (task: Task<String, any Error>, number: Int)
         if let rootFolder {
