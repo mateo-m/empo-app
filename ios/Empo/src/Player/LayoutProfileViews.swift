@@ -235,6 +235,9 @@ struct LayoutProfilesSettingsView: View {
 
     private func reload() {
         profiles = LayoutProfilesManager.store.listProfiles()
+        // Without profiles the list hides the search field, and a search
+        // would still hide the built-in profile.
+        if profiles.isEmpty { searchText = "" }
         defaultName = LayoutProfilesManager.defaultProfileName
     }
 
