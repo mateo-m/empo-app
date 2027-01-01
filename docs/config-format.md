@@ -34,6 +34,7 @@ Both parsers preserve `//` sequences **inside** quoted strings (for example URLs
   values. Do not use them in config files.
 - Both parsers skip extra commas after a member of an object (`"vsync": false,,`), because some
   games write them. They reject extra commas in an array.
+- The app rejects a file with more than 512 levels of nested brackets. The engine has no limit.
 
 ## Session flags outside mkxp.json
 
