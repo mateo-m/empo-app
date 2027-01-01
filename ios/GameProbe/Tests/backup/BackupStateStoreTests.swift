@@ -330,6 +330,21 @@ final class BackupStateStoreTests: XCTestCase {
         XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
     }
 
+    func testAnOlderSchemaWithAMissingTableRebuildsAndStaysUsable() throws {
+        let raw = try SQLiteDatabase(url: databaseURL)
+        try raw.execute(Self.version5Schema)
+        try raw.execute("DROP TABLE uploaded_manifest")
+        try raw.setUserVersion(5)
+        raw.close()
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .rebuilt(.corrupt))
+        try store.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
     /// A connection that keeps every other one out until it closes.
     private func lockTheDatabase() throws -> SQLiteDatabase {
         let other = try SQLiteDatabase(url: databaseURL)
