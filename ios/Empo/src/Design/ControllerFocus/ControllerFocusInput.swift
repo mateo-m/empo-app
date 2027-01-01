@@ -101,7 +101,7 @@ final class ControllerFocusInput: NSObject {
         held = pressed
         if let repeating, !held.contains(repeating.input) {
             // The other arm of a diagonal push can still be down.
-            self.repeating = held.first(where: \.isDirection).map { ($0, link.timestamp + Self.repeatDelay) }
+            self.repeating = held.first(where: repeats).map { ($0, link.timestamp + Self.repeatDelay) }
         }
         // A press during play stays the game's, even when a sheet opens
         // while the button is down.
@@ -114,13 +114,24 @@ final class ControllerFocusInput: NSObject {
         let directions = presses.filter(\.isDirection)
         for input in presses where !input.isDirection || input == directions.first {
             focus.handle(input.command)
-            if input.repeats { repeating = (input, link.timestamp + Self.repeatDelay) }
+            if repeats(input) { repeating = (input, link.timestamp + Self.repeatDelay) }
         }
         if let repeating, presses.isEmpty, link.timestamp >= repeating.at {
             focus.handle(repeating.input.command)
             self.repeating = (repeating.input, link.timestamp + Self.repeatInterval)
         }
         focus.tick()
+    }
+
+    /// On the keyboard, X and the shoulder buttons delete and move through
+    /// text. Elsewhere they do nothing, and must not end the repeat of a
+    /// held direction.
+    private func repeats(_ input: PadInput) -> Bool {
+        switch input {
+        case .up, .down, .left, .right: true
+        case .button(let button):
+            focus.showsKeyboard && [.x, .leftShoulder, .rightShoulder].contains(button)
+        }
     }
 
     private func nameButtons(on pad: GCController) {
@@ -179,14 +190,6 @@ private enum PadInput: Hashable, CaseIterable {
     var isDirection: Bool {
         if case .button = self { return false }
         return true
-    }
-
-    /// X and the shoulder buttons delete and move through text.
-    var repeats: Bool {
-        switch self {
-        case .up, .down, .left, .right: true
-        case .button(let button): [.x, .leftShoulder, .rightShoulder].contains(button)
-        }
     }
 }
 

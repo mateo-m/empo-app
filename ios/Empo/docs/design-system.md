@@ -233,7 +233,8 @@ From top to bottom. Each part is optional, except the action.
 
 ### Tap targets
 
-- Everything that the user can tap is 44 pt tall or more.
+- Everything that the user can tap is 44 pt tall or more. The keys of the controller
+  keyboard are 36 pt in landscape, where five rows must fit without scrolling.
 - When a row has one action, the whole row is the button. The trailing chevron, link or
   checkmark is only decoration.
 

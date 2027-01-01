@@ -491,12 +491,7 @@ final class ControllerFocusTests: XCTestCase {
         gamepad.leftThumbstick.setValueForXAxis(0.4, yAxis: 0)
 
         gamepad.dpad.setValueForXAxis(1, yAxis: 0)
-        // A predicate expectation looks once a second, and by then the held
-        // direction has moved again.
-        let deadline = Date(timeIntervalSinceNow: 5)
-        while focus.focusedID != second.id, deadline.timeIntervalSinceNow > 0 {
-            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
-        }
+        runUntil { focus.focusedID == second.id }
         gamepad.dpad.setValueForXAxis(0, yAxis: 0)
 
         // Longer than a held direction takes to move again.
@@ -504,7 +499,56 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, second.id)
     }
 
+    func testAHeldShoulderButtonMovesTheCaretOnAfterAShortDelete() throws {
+        addTarget("key", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        var typed: [ControllerKeyboardShortcut] = []
+        focus.setKeyboard({ typed.append($0) }, in: root)
+        let pad = GCController.withExtendedGamepad()
+        let gamepad = try XCTUnwrap(pad.extendedGamepad)
+        let input = ControllerFocusInput(focus: focus) { true }
+        input.start()
+        defer { input.stop() }
+        NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
+        focus.handle(.activate)
+
+        gamepad.leftShoulder.setValue(1)
+        runUntil { typed == [.caretLeft] }
+        gamepad.buttonX.setValue(1)
+        runUntil { typed == [.caretLeft, .delete] }
+        gamepad.buttonX.setValue(0)
+        runUntil { typed.count >= 4 }
+        XCTAssertEqual(Array(typed.prefix(4)), [.caretLeft, .delete, .caretLeft, .caretLeft])
+    }
+
+    func testAKeyboardButtonDoesNotStopAHeldDirectionOutsideTheKeyboard() throws {
+        addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let second = addTarget("second", CGRect(x: 120, y: 0, width: 100, height: 50), in: root)
+        let third = addTarget("third", CGRect(x: 240, y: 0, width: 100, height: 50), in: root)
+        let pad = GCController.withExtendedGamepad()
+        let gamepad = try XCTUnwrap(pad.extendedGamepad)
+        let input = ControllerFocusInput(focus: focus) { true }
+        input.start()
+        defer { input.stop() }
+        NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
+        focus.handle(.activate)
+
+        gamepad.dpad.setValueForXAxis(1, yAxis: 0)
+        runUntil { focus.focusedID == second.id }
+        gamepad.buttonX.setValue(1)
+        runUntil { focus.focusedID == third.id }
+        XCTAssertEqual(focus.focusedID, third.id)
+    }
+
     // MARK: - Helpers
+
+    /// A predicate expectation looks once a second, and by then a held
+    /// button has repeated.
+    private func runUntil(_ condition: () -> Bool) {
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while !condition(), deadline.timeIntervalSinceNow > 0 {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+    }
 
     private func open(
         _ scope: ControllerFocusScopeID, view: UIView? = nil, dismiss: (() -> Void)? = nil

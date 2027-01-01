@@ -70,7 +70,7 @@ private struct ControllerKeyboard: View {
     var body: some View {
         StandardSheet(title: title, barAction: SheetBarAction("Close") { dismiss() }) {
             HStack(spacing: Spacing.md) {
-                ControllerKeyboardField(typed: typed, isHidden: isHidden)
+                ControllerKeyboardField(title: title, typed: typed, isHidden: isHidden)
                 if kind == .secret {
                     IconButton(
                         isHidden ? "eye" : "eye.slash", label: isHidden ? "Show text" : "Hide text",
@@ -93,7 +93,9 @@ private struct ControllerKeyboard: View {
                     shortcut(
                         .shift, button: .leftTrigger, label: "Shift key",
                         icon: typed.shift == .locked
-                            ? "capslock.fill" : typed.shift == .once ? "shift.fill" : "shift")
+                            ? "capslock.fill" : typed.shift == .once ? "shift.fill" : "shift"
+                    )
+                    .accessibilityAddTraits(typed.shift == .off ? [] : .isSelected)
                     shortcut(
                         .symbols, button: .rightTrigger, label: typed.showsSymbols ? "Letters" : "Symbols",
                         icon: typed.showsSymbols ? "abc" : "textformat.123")
@@ -104,6 +106,8 @@ private struct ControllerKeyboard: View {
                 if kind == .address { Button("https://" as String) { insert("https://") } }
             }
             .buttonStyle(ControllerKeyStyle(height: keyHeight))
+            // Ten keys fit side by side on a narrow iPhone up to this size.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .onAppear {
             guard let scope else { return }
@@ -142,6 +146,7 @@ private struct ControllerKeyboard: View {
 
 /// The typed text with its caret, which stays in view in a long text.
 private struct ControllerKeyboardField: View {
+    let title: LocalizedStringResource
     let typed: ControllerKeyboardText
     let isHidden: Bool
 
@@ -164,9 +169,10 @@ private struct ControllerKeyboardField: View {
             hint(.rightShoulder)
         }
         .padding(.horizontal, Spacing.lg)
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.md))
         .accessibilityElement()
+        .accessibilityLabel(Text(title))
         .accessibilityValue(Text(verbatim: shown(typed.characters[...])))
     }
 

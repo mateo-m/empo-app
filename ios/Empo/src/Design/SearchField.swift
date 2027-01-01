@@ -29,6 +29,9 @@ struct SearchField: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.primary)
                 }
+                // In a list row, the automatic style makes the whole row
+                // press the button.
+                .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
                 .accessibilityLabel("Clear search")
             }
         }

@@ -166,6 +166,8 @@ final class ControllerFocus {
         topScope.flatMap { keyboards[$0.id] }
     }
 
+    var showsKeyboard: Bool { keyboard != nil }
+
     // MARK: - Registration
 
     /// A new scope is the top one, so focus leaves the scope under it
