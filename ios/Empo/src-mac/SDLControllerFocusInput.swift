@@ -8,11 +8,7 @@ import AppKit
 @MainActor
 final class SDLControllerFocusInput {
     private let focus: ControllerFocus
-    /// False while the controller belongs to the game.
-    private let acceptsInput: () -> Bool
-    private lazy var presses = ControllerFocusPresses(focus: focus) { [unowned self] in
-        isAppActive && acceptsInput()
-    }
+    private let presses: ControllerFocusPresses
     private var gamepads: [SDL_JoystickID: OpaquePointer] = [:]
     /// A press that starts and ends while the main thread is busy is gone
     /// from the state of the pad. Its event is still there.
@@ -26,7 +22,7 @@ final class SDLControllerFocusInput {
 
     init(focus: ControllerFocus, acceptsInput: @escaping () -> Bool = { true }) {
         self.focus = focus
-        self.acceptsInput = acceptsInput
+        presses = ControllerFocusPresses(focus: focus, acceptsInput: acceptsInput)
     }
 
     func start() {
@@ -125,7 +121,8 @@ final class SDLControllerFocusInput {
         pressedSinceTick = [:]
         furthestSinceTick = [:]
         presses.update(
-            Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime)
+            Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime,
+            isAppActive: isAppActive)
     }
 
     private func read(_ gamepad: OpaquePointer, id: SDL_JoystickID) -> ControllerFocusPresses.Pad {

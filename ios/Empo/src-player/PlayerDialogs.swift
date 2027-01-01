@@ -23,15 +23,12 @@ final class PlayerDialogs {
     enum PauseReason { case user, minimized, hidden }
 
     /// Each dialog waits for the answer to the one before it.
-    var queue: [PlayerDialog] = [] { didSet { coverChanged(coversGame) } }
-    var showsMenu = false { didSet { coverChanged(coversGame) } }
+    var queue: [PlayerDialog] = [] { didSet { changed() } }
+    var showsMenu = false { didSet { changed() } }
     var pauseReasons: Set<PauseReason> = []
     /// A press in the same moment must not reach the game, so this does
     /// not wait for SwiftUI.
-    @ObservationIgnored var coverChanged: (Bool) -> Void = { _ in }
-
-    /// The controller then drives the sheet over the game, and not the game.
-    var coversGame: Bool { showsMenu || !queue.isEmpty }
+    @ObservationIgnored var changed: () -> Void = {}
 
     var hasError: Bool {
         queue.contains { if case .error = $0.kind { true } else { false } }

@@ -20,8 +20,8 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     var isPaused: Bool { !dialogs.pauseReasons.isEmpty }
     let actions: PlayerActionRegistry
     private let dialogs = PlayerDialogs()
-    private lazy var controllerFocusInput = SDLControllerFocusInput(focus: .shared) { [dialogs] in
-        dialogs.coversGame
+    private lazy var controllerFocusInput = SDLControllerFocusInput(focus: .shared) { [unowned self] in
+        isGameCovered
     }
     private var gameEnded = false
     private var reportedError = false
@@ -57,7 +57,9 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             NSApp.applicationIconImage = icon
         }
         endWithEmpo()
-        dialogs.coverChanged = { [controllers] in controllers.suppressInjection = $0 }
+        dialogs.changed = { [unowned self] in updateGameInput() }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(sheetEnded), name: NSWindow.didEndSheetNotification, object: nil)
         addDialogsHost()
         prepareGame()
         actions.pauseMenu = { [weak self] in self?.togglePause(nil) }
@@ -348,6 +350,23 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     // MARK: - Dialogs and the More menu
+
+    /// The controller then drives the sheet over the game, and not the
+    /// game. A sheet stays on the window while it moves out.
+    private var isGameCovered: Bool {
+        dialogs.showsMenu || !dialogs.queue.isEmpty || window.attachedSheet != nil
+    }
+
+    private func updateGameInput() {
+        controllers.suppressInjection = isGameCovered
+    }
+
+    /// AppKit blocks the main thread while a sheet moves out. SDL still holds
+    /// the presses from that time, and they are not for the game.
+    @objc private func sheetEnded() {
+        SDLControllers.shared.pumpEvents()
+        updateGameInput()
+    }
 
     private func addDialogsHost() {
         window.contentView?.addSubview(

@@ -40,8 +40,9 @@ final class ControllerFocusPresses {
         self.acceptsInput = acceptsInput
     }
 
-    /// Call once a frame, with all the connected controllers.
-    func update(_ pads: [AnyHashable: Pad], at time: TimeInterval) {
+    /// Call once a frame, with all the connected controllers. A press while
+    /// the app is not active belongs to another app.
+    func update(_ pads: [AnyHashable: Pad], at time: TimeInterval, isAppActive: Bool = true) {
         var pressed = Set<PadInput>()
         for (id, pad) in pads {
             sticks[id] = stickDirection(pad.stick, engaged: sticks[id])
@@ -62,9 +63,9 @@ final class ControllerFocusPresses {
         }
         // A press during play stays the game's, even when a sheet opens
         // while the button is down.
-        guard acceptsInput() else {
+        guard isAppActive, acceptsInput() else {
             repeating = nil
-            focus.yieldToGame(afterPress: !presses.isEmpty)
+            focus.yieldToGame(afterPress: isAppActive && !presses.isEmpty)
             return
         }
         // Two arms of a D-pad pressed at once are one diagonal push.
