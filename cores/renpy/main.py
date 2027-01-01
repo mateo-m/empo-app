@@ -102,6 +102,17 @@ def save_and_report(interface):
         autoclass("EmpoRenpyLink").gameSaved()
 
 
+def resume_sound():
+    """
+    The clock of a movie moves only when the game draws a frame. Without
+    the time of the pause, Ren'Py takes a movie for late after the pause,
+    and stops its picture when that is more than five seconds.
+    """
+
+    renpy.audio.audio.advance_time()
+    unpause_all()
+
+
 def load_picture(texture, surface, properties):
     """
     iOS ends a game process that uses more than about 300 MB, and the
@@ -142,7 +153,7 @@ def set_config(config, name, value):
 
 def import_all():
     global from_surface, get_cached_picture, init_save_locations, mobile_save
-    global set_config_value
+    global set_config_value, unpause_all
 
     import_modules()
 
@@ -155,6 +166,9 @@ def import_all():
 
     mobile_save = renpy.display.core.Interface.mobile_save
     renpy.display.core.Interface.mobile_save = save_and_report
+
+    unpause_all = renpy.audio.audio.unpause_all
+    renpy.audio.audio.unpause_all = resume_sound
 
     if "EMPO_RENPY_GAME_PROCESS" in os.environ:
         from_surface = renpy.gl2.gl2texture.Texture.from_surface
