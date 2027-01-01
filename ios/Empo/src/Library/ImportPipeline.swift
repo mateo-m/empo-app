@@ -1249,9 +1249,6 @@ extension GameLibrary {
                         }
                     }
 
-                    try ImportSignpost.interval("validate", id: batchID) {
-                        try GameImportValidator.validate(tmpDest)
-                    }
                     checkCancellations()
                     guard !active.isEmpty else {
                         await finishBatch(failures)
@@ -1260,15 +1257,17 @@ extension GameLibrary {
 
                     for sel in active {
                         let container = GameContainer(folderName: sel.importID)
-                        containers[sel.importID] = container
-
                         let root: URL
                         do {
                             root = try resolveRoot(in: tmpDest, relativePath: sel.relativePath)
+                            try ImportSignpost.interval("validate", id: batchID) {
+                                try GameImportValidator.validate(root)
+                            }
                         } catch {
                             failSelection(sel, error)
                             continue
                         }
+                        containers[sel.importID] = container
 
                         var artworkPath = GameCores.core(forGameAt: root)?.titlePicture(at: root)?.path
                         if artworkPath == nil {

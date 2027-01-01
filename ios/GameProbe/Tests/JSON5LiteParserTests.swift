@@ -110,6 +110,39 @@ final class JSON5LiteParserTests: XCTestCase {
         XCTAssertEqual(obj?["windowTitle"] as? String, "My Game")
     }
 
+    /// The text is a string literal because `String(data:encoding:)`
+    /// drops the mark on current systems.
+    func testParseObjectSkipsAByteOrderMark() {
+        let obj = JSON5LiteParser.parseObject("\u{FEFF}{\"a\": 1, /* b */ \"c\": 2}")
+        XCTAssertEqual(obj?["a"] as? Int, 1)
+        XCTAssertEqual(obj?["c"] as? Int, 2)
+    }
+
+    func testDecodeSkipsAByteOrderMark() {
+        let values = JSON5LiteParser.decode([String: Int].self, from: "\u{FEFF}{\"a\": 1, /* b */ \"c\": 2}")
+        XCTAssertEqual(values, ["a": 1, "c": 2])
+    }
+
+    /// Imports decode the files of a game package on a thread with a
+    /// 512 KB stack.
+    func testDecodeRefusesADeepDocumentOnASmallStack() {
+        struct Name: Decodable { let name: String }
+        let done = expectation(description: "decode")
+        let thread = Thread {
+            for depth in [255, 256, 20_000] {
+                let raw =
+                    #"{"name": "x", "a": "# + String(repeating: "[", count: depth)
+                    + String(repeating: "]", count: depth) + "}"
+                XCTAssertEqual(
+                    JSON5LiteParser.decode(Name.self, from: raw)?.name, depth == 255 ? "x" : nil, "\(depth)")
+            }
+            done.fulfill()
+        }
+        thread.stackSize = 512 * 1024
+        thread.start()
+        wait(for: [done], timeout: 60)
+    }
+
     func testParseObjectStillNilOnGarbage() {
         XCTAssertNil(JSON5LiteParser.parseObject("not json at all {"))
         XCTAssertNil(JSON5LiteParser.parseObject("[1, 2]"))

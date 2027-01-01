@@ -5,7 +5,8 @@ description: The JSON5 dialect that Empo and its engine both parse, the files th
 
 Empo and its engine parse config files with the same parser: json5pp, the engine's JSON5
 implementation. The app embeds the identical parser through the `ios/Json5` package. A file
-that one side parses, the other side also parses.
+that one side parses, the other side also parses, except a file with very deep nesting (see
+[Quirks to know](#quirks-to-know)).
 
 | File                 | Read by      |
 | -------------------- | ------------ |
@@ -34,6 +35,7 @@ Both parsers preserve `//` sequences **inside** quoted strings (for example URLs
   values. Do not use them in config files.
 - Both parsers skip extra commas after a member of an object (`"vsync": false,,`), because some
   games write them. They reject extra commas in an array.
+- The app rejects a file with more than 256 levels of nested brackets. The engine has no limit.
 
 ## Session flags outside mkxp.json
 

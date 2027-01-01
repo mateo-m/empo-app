@@ -232,6 +232,19 @@ public enum ManagedMkxpConfig {
         return parseJSONWithComments(raw) == nil
     }
 
+    /// The engine reads this file only as UTF-8, and ignores it in any
+    /// other encoding.
+    public static func loadBaseDict(from gameDirectory: URL) -> [String: Any]? {
+        let devURL = devConfigURL(in: gameDirectory)
+        guard FileManager.default.fileExists(atPath: devURL.path),
+            let raw = try? String(contentsOf: devURL, encoding: .utf8),
+            let parsed = parseJSONWithComments(raw)
+        else {
+            return nil
+        }
+        return parsed
+    }
+
     /// Values stored in the sparse overlay only (missing keys are nil).
     public static func readOverlay(from stateDirectory: URL) -> MkxpEngineValues {
         guard let overlay = loadOverlayDict(from: stateDirectory) else {
@@ -613,17 +626,6 @@ public enum ManagedMkxpConfig {
 
     private static func parseJSONWithComments(_ raw: String) -> [String: Any]? {
         JSON5LiteParser.parseObject(raw)
-    }
-
-    static func loadBaseDict(from gameDirectory: URL) -> [String: Any]? {
-        let devURL = devConfigURL(in: gameDirectory)
-        guard FileManager.default.fileExists(atPath: devURL.path),
-            let raw = try? String(contentsOf: devURL, encoding: .utf8),
-            let parsed = parseJSONWithComments(raw)
-        else {
-            return nil
-        }
-        return parsed
     }
 
     private static func loadOverlayDict(from stateDirectory: URL) -> [String: Any]? {

@@ -10,15 +10,8 @@ import Json5
 /// package wraps the engine's own json5pp parser for this.
 public enum JSON5LiteParser {
 
-    /// On a syntax error, this returns the input unchanged, so the
-    /// strict parser rejects it as json5pp does.
-    public static func normalizeToStrictJSON(_ raw: String) -> String {
-        (try? Json5.normalizeToStrictJSON(raw)) ?? raw
-    }
-
     public static func parseObject(_ raw: String) -> [String: Any]? {
-        let strict = normalizeToStrictJSON(raw)
-        return (try? JSONSerialization.jsonObject(with: Data(strict.utf8))) as? [String: Any]
+        try? parseObjectReportingSyntaxError(withoutByteOrderMark(raw))
     }
 
     public static func parseObjectReportingSyntaxError(_ raw: String) throws -> [String: Any]? {
@@ -27,8 +20,15 @@ public enum JSON5LiteParser {
     }
 
     public static func decode<T: Decodable>(_ type: T.Type, from raw: String) -> T? {
-        let cleaned = normalizeToStrictJSON(raw)
-        guard let data = cleaned.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        guard let strict = try? Json5.normalizeToStrictJSON(withoutByteOrderMark(raw)) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: Data(strict.utf8))
+    }
+
+    /// Some Windows editors start a file with a byte order mark.
+    /// json5pp refuses it, and older iOS versions keep it in the text
+    /// that `String(data:encoding:)` returns.
+    private static func withoutByteOrderMark(_ raw: String) -> String {
+        let scalars = raw.unicodeScalars
+        return scalars.first == "\u{FEFF}" ? String(scalars.dropFirst()) : raw
     }
 }

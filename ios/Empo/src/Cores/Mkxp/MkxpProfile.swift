@@ -54,9 +54,7 @@ enum MkxpRuntimeProbe {
     static func rgssVersion(in gameDirectory: URL) -> Int? {
         let fm = FileManager.default
 
-        if let data = try? Data(contentsOf: gameDirectory.appendingPathComponent("mkxp.json")),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let v = json["rgssVersion"] as? Int,
+        if let v = ManagedMkxpConfig.loadBaseDict(from: gameDirectory)?["rgssVersion"] as? Int,
             (1...3).contains(v)
         {
             return v

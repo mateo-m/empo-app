@@ -158,6 +158,38 @@ final class Json5Tests: XCTestCase {
         XCTAssertThrowsError(try Json5.normalizeToStrictJSON(#"{"a": 007}"#))
     }
 
+    /// The parser calls itself for each nested value. Without a limit,
+    /// this input overflows the stack and the app closes.
+    func testRejectsValuesNestedTooDeep() throws {
+        func nested(_ depth: Int) -> String {
+            String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
+        }
+        XCTAssertNoThrow(try Json5.normalizeToStrictJSON(nested(256)))
+        let error = try syntaxError("\n" + nested(257))
+        XCTAssertEqual(error.line, 2)
+        XCTAssertEqual(error.column, 257)
+        XCTAssertThrowsError(try Json5.normalizeToStrictJSON(nested(100_000)))
+        // The closing brackets here are text, so they close nothing.
+        XCTAssertThrowsError(
+            try Json5.normalizeToStrictJSON(
+                String(repeating: #"["]\"]",/*]*/"#, count: 100_000)))
+    }
+
+    func testBracketsInTextAndCommentsAreNotNesting() throws {
+        let brackets = String(repeating: "[{", count: 600)
+        let object = try parseObject(
+            """
+            {
+              // it's \(brackets)
+              /* "\(brackets) **/
+              "a": "\\"\(brackets)",
+              'b': '"\(brackets)',
+            }
+            """)
+        XCTAssertEqual(object["a"] as? String, "\"" + brackets)
+        XCTAssertEqual(object["b"] as? String, "\"" + brackets)
+    }
+
     // MARK: - Error positions
 
     func testErrorPositionOnLineThree() throws {

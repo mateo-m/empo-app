@@ -165,6 +165,56 @@ void locate_offset(const std::string &text, size_t offset,
     *column = static_cast<long>(static_cast<long long>(limit) - last_newline);
 }
 
+// json5pp and JSONSerialization, which reads the output of this shim,
+// call themselves for each nested value. On a 512 KB thread stack,
+// JSONSerialization overflows at about 480 nested objects.
+constexpr int max_depth = 256;
+
+// Find the bracket that nests deeper than `max_depth`. Return npos
+// when there is none. Brackets in strings and comments do not count.
+size_t find_too_deep(const std::string &text)
+{
+    int depth = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        switch (text[i]) {
+        case '[':
+        case '{':
+            if (++depth > max_depth) {
+                return i;
+            }
+            break;
+        case ']':
+        case '}':
+            --depth;
+            break;
+        case '"':
+        case '\'': {
+            const char quote = text[i];
+            for (++i; i < text.size() && text[i] != quote; ++i) {
+                if (text[i] == '\\') {
+                    ++i;
+                }
+            }
+            break;
+        }
+        case '/':
+            if (text.compare(i, 2, "//") == 0) {
+                i = text.find_first_of("\r\n", i);
+            } else if (text.compare(i, 2, "/*") == 0) {
+                i = text.find("*/", i + 2);
+                if (i != std::string::npos) {
+                    ++i;
+                }
+            }
+            if (i == std::string::npos) {
+                return i;
+            }
+            break;
+        }
+    }
+    return std::string::npos;
+}
+
 } /* namespace */
 
 extern "C" json5_bridge_result json5_bridge_normalize(const char *input,
@@ -175,6 +225,14 @@ extern "C" json5_bridge_result json5_bridge_normalize(const char *input,
     std::string text;
     if (input != nullptr && length > 0) {
         text.assign(input, length);
+    }
+
+    const size_t too_deep = find_too_deep(text);
+    if (too_deep != std::string::npos) {
+        result.error_message = copy_string("too many nested values");
+        locate_offset(text, too_deep, &result.error_line,
+                      &result.error_column);
+        return result;
     }
 
     // The shim owns the stream. On a syntax error, the read position
