@@ -371,17 +371,15 @@ struct MkxpCore: GameCore {
     }
 
     private static func rgssVersionFromMkxpJson(_ root: URL) -> RGSSVersion? {
-        (mkxpJson(root)?["rgssVersion"] as? Int).flatMap(RGSSVersion.init(rawValue:))
+        (ManagedMkxpConfig.loadBaseDict(from: root)?["rgssVersion"] as? Int)
+            .flatMap(RGSSVersion.init(rawValue:))
     }
 
     private static func customScriptPath(_ root: URL) -> String? {
-        guard let script = mkxpJson(root)?["customScript"] as? String, !script.isEmpty else { return nil }
+        guard let script = ManagedMkxpConfig.loadBaseDict(from: root)?["customScript"] as? String,
+            !script.isEmpty
+        else { return nil }
         return script
-    }
-
-    private static func mkxpJson(_ root: URL) -> [String: Any]? {
-        guard let data = try? Data(contentsOf: root.appendingPathComponent("mkxp.json")) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
     /// The RGSS version and the raw `Scripts=` path of the `[Game]`

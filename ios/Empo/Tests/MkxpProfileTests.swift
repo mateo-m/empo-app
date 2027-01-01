@@ -58,4 +58,14 @@ final class MkxpProfileTests: XCTestCase {
             .write(to: root.appendingPathComponent("Custom.ini"), atomically: true, encoding: .utf8)
         XCTAssertEqual(MkxpRuntimeProbe.rgssVersion(in: root), 3)
     }
+
+    func testTheRGSSVersionComesFromAnMkxpJsonWithComments() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mkxp-rgss-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try "{\n  // VX Ace\n  \"rgssVersion\": 3,\n}\n"
+            .write(to: root.appendingPathComponent("mkxp.json"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(MkxpRuntimeProbe.rgssVersion(in: root), 3)
+    }
 }

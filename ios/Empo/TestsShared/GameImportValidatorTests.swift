@@ -256,6 +256,22 @@ final class GameImportValidatorTests: XCTestCase {
             try FileManager.default.contentsOfDirectory(atPath: game.path).sorted(), ["data", "index.html"])
     }
 
+    /// The engine reads `mkxp.json` as JSON5, so the import reads it the
+    /// same way. This game has no INI file, and only `customScript` names
+    /// its scripts.
+    func testAGameWhoseMkxpJsonHasCommentsIsAccepted() throws {
+        let picked = scratch.appendingPathComponent("Commented Config", isDirectory: true)
+        try FileManager.default.createDirectory(at: picked, withIntermediateDirectories: true)
+        try Data("rgss_main { }\n".utf8).write(to: picked.appendingPathComponent("main.rb"))
+        try Data("{\n  // The first script\n  \"customScript\": \"main.rb\",\n}\n".utf8)
+            .write(to: picked.appendingPathComponent("mkxp.json"))
+
+        let choices = try GameImportValidator.importRootChoices(for: picked).choices
+
+        XCTAssertEqual(choices.map(\.relativePath), [""])
+        XCTAssertNoThrow(try GameImportValidator.validate(picked))
+    }
+
     private func makeFolders(_ count: Int, in url: URL) throws {
         for index in 0..<count {
             try FileManager.default.createDirectory(
