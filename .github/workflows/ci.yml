@@ -510,6 +510,17 @@ jobs:
         if: always() && env.SIM_UDID != ''
         run: xcrun simctl shutdown "$SIM_UDID"
 
+      # iOS adds wallpaper pictures to a Simulator at each run and keeps
+      # them all. An erase at each run makes iOS write its own
+      # files again, 1 to 2.5 GB, so only a big Simulator gets one.
+      - name: Erase the Simulator when it is over 6 GB
+        if: always() && env.SIM_UDID != ''
+        run: |
+          SIZE="$(xcrun simctl list devices -j |
+            jq -r --arg udid "$SIM_UDID" '.devices[][] | select(.udid == $udid) | .dataPathSize')"
+          echo "The Simulator has $((SIZE / 1000000)) MB"
+          [ "$SIZE" -le 6000000000 ] || xcrun simctl erase "$SIM_UDID"
+
   # The release builds the Mac app with the same script. The script
   # starts the signed app and opens each core in Empo Player, so a pull
   # request that stops Mac games from starting fails here.
