@@ -401,6 +401,7 @@ final class RTPImportTests: XCTestCase {
             .folder("\u{FD}\u{80}\u{80}\\CharSet"), .file("Hero.png", "hero"),
             .folder("\u{FD}\u{80}\u{80}\\ChipSet"), .file("Basis.png", "basis"),
             .folder("\u{FD}\u{80}\u{80}\\.."), .file("out.png", "out"),
+            .folder("\u{FD}\u{80}\u{80}\u{FD}\u{80}\u{80}\\CharSet"), .file("two.png", "two variables"),
             .folder("\u{FD}\u{80}\u{80}\\System2"), .file("System.png", "system"),
             .file("..\\..\\out.png", "out"), .file("\u{FF}\u{80}\u{80}", "language string"),
         ])

@@ -101,11 +101,10 @@ struct NsisArchive {
         var reader = InnoByteReader(header, at: position)
         var text = Data()
         while case let byte = try reader.u8(), byte != 0 {
-            let (isVariable, isSpecial) = (byte == 253, byte >= 252)
-            if isVariable, text.isEmpty {
+            if byte == 253, reader.position == position + 1 {
                 // Two bytes give the number of the variable, such as $INSTDIR.
                 try reader.skip(2)
-            } else if isSpecial || text.count == maximumPathLength {
+            } else if byte >= 252 || text.count == maximumPathLength {
                 return nil
             } else {
                 text.append(byte)
