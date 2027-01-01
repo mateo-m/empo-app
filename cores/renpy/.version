@@ -1,0 +1,10 @@
+# The Ren'Py releases from https://www.renpy.org/dl/<version>/ that
+# cores/renpy/fetch.sh downloads, one for each Ren'Py core of
+# cores/cores.sh. checksums.txt in the same folder gives the sha256 of
+# each file. scripts/update-pins.sh does not change these pins.
+RENPY7_VERSION=7.8.7
+RENPY7_RENIOS_SHA256=faaabec4ec65efa8803a5a7222f6e40183c5fe8354c1ee4eeb78e978826cee86
+RENPY7_SDK_SHA256=51d5936c61d1d57626fa79f8b4839b0f4cc41c5e27f0632ae8e3fa6cbb0c5853
+RENPY8_VERSION=8.6.2
+RENPY8_RENIOS_SHA256=e3213e86476bc33cc6766f9ff36e2679272ad210dac3e5cd80e409ef6c2cfe5c
+RENPY8_SDK_SHA256=a740bb9c3268ebf9d78ea5f121c63ea6bcdfd7bd4ff6e5b139b8a8dbc56b6e97
