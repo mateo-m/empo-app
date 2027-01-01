@@ -44,6 +44,19 @@ final class ManagedMkxpConfigTests: XCTestCase {
         XCTAssertNil(payload["defScreenH"])
     }
 
+    func testAUTF16ConfigIsReadButDoesNotNameTheSaveFolder() throws {
+        let gameDir = try XCTUnwrap(tempRoot)
+        let text = #"{ /* a */ "rgssVersion": 3, "dataPathApp": "Other" }"#
+        // `.utf16` writes a byte order mark.
+        try XCTUnwrap(text.data(using: .utf16))
+            .write(to: ManagedMkxpConfig.devConfigURL(in: gameDir))
+
+        XCTAssertEqual(ManagedMkxpConfig.loadGameConfig(from: gameDir)?["rgssVersion"] as? Int, 3)
+        let dataPath = ManagedMkxpConfig.readDataPath(
+            stateDirectory: gameDir.appendingPathComponent("EmpoState"), gameDirectory: gameDir)
+        XCTAssertFalse(dataPath.isDeclared)
+    }
+
     /// The library reads each game's file on a thread with a 512 KB
     /// stack. A file that overflows it closes the app at each start.
     func testADeepConfigIsRefusedOnASmallStack() throws {

@@ -232,7 +232,17 @@ public enum ManagedMkxpConfig {
         return parseJSONWithComments(raw) == nil
     }
 
-    public static func loadBaseDict(from gameDirectory: URL) -> [String: Any]? {
+    /// Windows Notepad saves "Unicode" text as UTF-16, and the engine
+    /// reads it. `loadBaseDict` stays with UTF-8 because it names the
+    /// save folder. To read more files there would move the saves of
+    /// installed games.
+    public static func loadGameConfig(from gameDirectory: URL) -> [String: Any]? {
+        if let config = loadBaseDict(from: gameDirectory) { return config }
+        return (try? String(contentsOf: devConfigURL(in: gameDirectory), encoding: .utf16))
+            .flatMap(parseJSONWithComments)
+    }
+
+    static func loadBaseDict(from gameDirectory: URL) -> [String: Any]? {
         let devURL = devConfigURL(in: gameDirectory)
         guard FileManager.default.fileExists(atPath: devURL.path),
             let raw = try? String(contentsOf: devURL, encoding: .utf8),
