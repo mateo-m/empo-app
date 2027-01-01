@@ -99,37 +99,36 @@ public final class BackupStateStore {
     ]
 
     private static func openFile(at url: URL) throws -> (SQLiteDatabase, BackupStateOpen) {
-        let existed = FileManager.default.fileExists(atPath: url.path)
         let database = try SQLiteDatabase(url: url)
-        let version = try database.userVersion
-        let tables = try database.tableNames()
-
-        if !existed || tables.isEmpty {
-            try createSchema(in: database)
-            return (database, .created)
-        }
-        if version == schemaVersion {
+        if try database.userVersion == schemaVersion, try !database.tableNames().isEmpty {
             return (database, .opened)
         }
-        if (5..<schemaVersion).contains(version) {
-            try database.transaction {
-                // Another open of this file can finish the move while
-                // this one waits for the write lock.
-                let version = try database.userVersion
+        // Another open of this file can finish the same work while this
+        // one waits for the write lock, so the version is read again
+        // under the lock.
+        let outcome: BackupStateOpen = try database.transaction {
+            let version = try database.userVersion
+            let tables = try database.tableNames()
+            if tables.isEmpty {
+                try createSchema(in: database)
+                return .created
+            }
+            if (5...schemaVersion).contains(version) {
                 if version < 6 { try migrateFrom5(database) }
                 if version < 7 { try migrateFrom6(database) }
                 if version < 8 { try migrateFrom7(database) }
                 try database.setUserVersion(schemaVersion)
+                return .opened
             }
-            return (database, .opened)
+            // The cache is never truth, per 6.3, so any other version
+            // rebuilds.
+            for table in tables where !table.hasPrefix("sqlite_") {
+                try database.execute("DROP TABLE IF EXISTS \"\(table)\"")
+            }
+            try createSchema(in: database)
+            return .rebuilt(.schemaVersion(found: version))
         }
-        // The cache is never truth, per 6.3, so any other version
-        // rebuilds.
-        for table in tables where !table.hasPrefix("sqlite_") {
-            try database.execute("DROP TABLE IF EXISTS \"\(table)\"")
-        }
-        try createSchema(in: database)
-        return (database, .rebuilt(.schemaVersion(found: version)))
+        return (database, outcome)
     }
 
     private static func migrateFrom5(_ database: SQLiteDatabase) throws {

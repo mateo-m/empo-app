@@ -385,6 +385,27 @@ final class BackupStateStoreTests: XCTestCase {
         XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
     }
 
+    func testARebuildKeepsTheRecordsOfAnotherOpenThatRebuiltFirst() throws {
+        let first = try BackupStateStore(url: databaseURL)
+        try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        try first.database.setUserVersion(4)
+        first.close()
+        // Unlike `lockTheDatabase`, this lock lets the open read.
+        nonisolated(unsafe) let other = try SQLiteDatabase(url: databaseURL)
+        defer { other.close() }
+        try other.execute("BEGIN IMMEDIATE")
+        try other.setUserVersion(BackupStateStore.schemaVersion)
+        // The open below has to read the old version and then meet the
+        // lock, and nothing reports that it waits.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { try? other.execute("COMMIT") }
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
     func testAnOpenThatFailsForAnotherReasonDeletesNothing() throws {
         // SQLite cannot open a folder, and that says nothing about a
         // corrupt file.
