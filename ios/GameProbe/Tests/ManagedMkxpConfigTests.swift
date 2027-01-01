@@ -50,7 +50,6 @@ final class ManagedMkxpConfigTests: XCTestCase {
         let root = try XCTUnwrap(tempRoot)
         let depths = [256, 257, 480, 512, 513, 20_000]
         for comment in ["", "// A comment\n"] {
-            var accepted: [Int] = []
             let done = expectation(description: "read")
             let thread = Thread {
                 for depth in depths {
@@ -58,14 +57,14 @@ final class ManagedMkxpConfigTests: XCTestCase {
                         comment + String(repeating: #"{"a":"#, count: depth) + "1"
                         + String(repeating: "}", count: depth)
                     try? Data(raw.utf8).write(to: root.appendingPathComponent("mkxp.json"))
-                    if ManagedMkxpConfig.loadBaseDict(from: root) != nil { accepted.append(depth) }
+                    XCTAssertEqual(
+                        ManagedMkxpConfig.loadBaseDict(from: root) != nil, depth == 256, "\(depth)")
                 }
                 done.fulfill()
             }
             thread.stackSize = 512 * 1024
             thread.start()
             wait(for: [done], timeout: 60)
-            XCTAssertEqual(accepted, [256])
         }
     }
 
