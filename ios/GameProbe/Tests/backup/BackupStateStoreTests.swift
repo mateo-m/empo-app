@@ -392,12 +392,16 @@ final class BackupStateStoreTests: XCTestCase {
         first.close()
         // Unlike `lockTheDatabase`, this lock lets the open read.
         nonisolated(unsafe) let other = try SQLiteDatabase(url: databaseURL)
-        defer { other.close() }
         try other.execute("BEGIN IMMEDIATE")
         try other.setUserVersion(BackupStateStore.schemaVersion)
         // The open below has to read the old version and then meet the
         // lock, and nothing reports that it waits.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { try? other.execute("COMMIT") }
+        let commit = DispatchWorkItem { try? other.execute("COMMIT") }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3, execute: commit)
+        defer {
+            commit.wait()
+            other.close()
+        }
 
         let store = try BackupStateStore(url: databaseURL)
         defer { store.close() }
