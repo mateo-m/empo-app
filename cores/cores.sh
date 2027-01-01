@@ -10,5 +10,5 @@
 # The callers read the variables that this file sets.
 # shellcheck disable=SC2034
 
-EMPO_ALL_CORES="MkxpCore Psdk25Core Psdk30Core Psdk32Core Psdk33Core MvmzCore"
+EMPO_ALL_CORES="MkxpCore Psdk25Core Psdk30Core Psdk32Core Psdk33Core MvmzCore EasyRpgCore"
 EMPO_CORES="${EMPO_CORES:-$EMPO_ALL_CORES}"

@@ -17,12 +17,7 @@ struct MvmzCore: GameCore {
 
     // MV and MZ read B as nothing, and Shift as dash (Input.keyMapper in
     // rpg_core.js and rmmz_core.js).
-    func defaultKeys(forGameAt root: URL) -> [GameKey] {
-        GameKey.standard.map {
-            $0.scancode == Int32(GAMECORE_SCANCODE_B)
-                ? GameKey(label: "Shift", scancode: Int32(GAMECORE_SCANCODE_LSHIFT)) : $0
-        }
-    }
+    func defaultKeys(forGameAt root: URL) -> [GameKey] { GameKey.standardWithShift }
 
     func isGameRoot(_ url: URL, fileManager: FileManager) -> Bool {
         MvmzGame.isGameRoot(url, fileManager: fileManager)

@@ -100,6 +100,20 @@ final class GameCoresTests: XCTestCase {
         XCTAssertNil(GameCores.core(forGameAt: data))
     }
 
+    func testA2000Or2003FolderAsksForTheEasyRpgCore() throws {
+        let game = try makeDirectory("easyrpg")
+        for name in ["RPG_RT.ldb", "RPG_RT.lmt"] {
+            try Data().write(to: game.appendingPathComponent(name))
+        }
+
+        let core = try XCTUnwrap(GameCores.core(forGameAt: game))
+        XCTAssertEqual(core.framework, "EasyRpgCore")
+        XCTAssertNil(core.title(at: game))
+        XCTAssertTrue(core.usesFolderName)
+        XCTAssertEqual(
+            core.defaultKeys(forGameAt: game).map(\.label), ["Enter", "Escape", "Z", "Shift"])
+    }
+
     func testAnRGSSFolderAsksForTheRPGMakerCore() throws {
         let game = try makeDirectory("rgss")
         try Data().write(to: game.appendingPathComponent("Game.rgss3a"))
@@ -118,6 +132,10 @@ final class GameCoresTests: XCTestCase {
         XCTAssertTrue(use("Game/Data/Scripts.rvdata2").contains(.extract))
         XCTAssertTrue(use("Game/Game.yarb").contains(.extract))
         XCTAssertTrue(use("Game/data/System.json").contains(.extract))
+        XCTAssertTrue(use("Game/RPG_RT.LDB").contains(.extract))
+        XCTAssertTrue(use("Game/Title/Castle.png").contains(.extract))
+        XCTAssertTrue(use("Game/Title/Castle.BMP").contains(.extract))
+        XCTAssertEqual(Set(use("Game/Title/Castle.jpg")), [.skip])
         XCTAssertTrue(use("Game/Graphics/Titles/Title.png").contains(.extract))
         XCTAssertEqual(Set(use("Game/Audio/BGM/Theme.ogg")), [.skip])
     }

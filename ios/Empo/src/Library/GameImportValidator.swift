@@ -25,8 +25,8 @@ enum GameImportValidator {
             case .notAGame:
                 return String(
                     localized:
-                        "Empo found no game here. Pick the folder that contains Game.exe or Game.rb, then import again.",
-                    comment: "Game.exe and Game.rb are file names. Keep them as they are."
+                        "Empo found no game here. Pick the folder that contains Game.exe, Game.rb or RPG_RT.ldb, then import again.",
+                    comment: "Game.exe, Game.rb and RPG_RT.ldb are file names. Keep them as they are."
                 )
             case .unsupportedRuntime(let detail):
                 return detail
@@ -388,9 +388,10 @@ enum GameImportValidator {
     /// The title becomes the container folder name, and the importer
     /// matches an installed game by that folder
     /// (`ImportNameResolution.resolve`), so a title that changes
-    /// between two Empo versions installs the same game twice. PSDK
-    /// support arrived with this naming, so no PSDK game can carry the
-    /// older name. An RPG Maker game can, so its core keeps
+    /// between two Empo versions installs the same game twice. The
+    /// cores for PSDK and for RPG Maker 2000 and 2003 arrived with this
+    /// naming, so none of their games can carry the older name. A game
+    /// of another RPG Maker core can, so those cores keep
     /// `usesFolderName` off.
     private static func nameLoneRootAfterSource(
         _ choices: [ImportRootChoice],

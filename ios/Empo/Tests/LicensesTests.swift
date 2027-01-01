@@ -16,6 +16,7 @@ final class LicensesTests: XCTestCase {
                 switch core.framework {
                 case "MkxpCore": "mkxp-z-apple-mobile"
                 case "MvmzCore": "mvmz-apple-mobile"
+                case "EasyRpgCore": "easyrpg-apple-mobile"
                 default: "psdk-apple-mobile"
                 }
             XCTAssertTrue(names.contains(engine), "\(core.framework).framework shows no \(engine) notice")

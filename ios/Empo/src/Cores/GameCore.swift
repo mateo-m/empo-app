@@ -51,8 +51,8 @@ protocol GameCore {
 
     func title(at root: URL) -> String?
     func titlePicture(at root: URL) -> URL?
-    /// True when a game of this core has no title of its own, so the
-    /// library shows the name of its folder.
+    /// True when a game of this core can have no title of its own. The
+    /// library then shows the name of its folder.
     var usesFolderName: Bool { get }
 
     /// Runs on the unpacked game folder before the import moves it into
@@ -104,7 +104,7 @@ extension GameCore {
     func titlePicture(at root: URL) -> URL? { nil }
     var usesFolderName: Bool { false }
 
-    /// The smooth scaling setting of the PSDK and MV/MZ cores.
+    /// The smooth scaling setting of every core but mkxp.
     func smoothScaling(_ settings: GameSettings) -> CoreSetting {
         CoreSetting(
             GAMECORE_SETTING_SMOOTH_SCALING, settings.smoothScaling ?? GameConfigDefaults.engineSmoothScaling)
@@ -163,7 +163,7 @@ extension GameCore {
 
 enum GameCores {
     /// The first core that accepts a folder runs it.
-    static let all: [any GameCore] = PsdkCore.all + [MvmzCore(), MkxpCore()]
+    static let all: [any GameCore] = PsdkCore.all + [MvmzCore(), EasyRpgCore(), MkxpCore()]
 
     static var inThisBuild: [any GameCore] { all.filter(\.isInThisBuild) }
 
@@ -215,6 +215,12 @@ struct GameKey: Equatable {
         GameKey(label: "Z", scancode: Int32(GAMECORE_SCANCODE_Z)),
         GameKey(label: "B", scancode: Int32(GAMECORE_SCANCODE_B)),
     ]
+
+    /// For a core that reads Shift, but not B, as a key of its own.
+    static let standardWithShift = standard.map {
+        $0.scancode == Int32(GAMECORE_SCANCODE_B)
+            ? GameKey(label: "Shift", scancode: Int32(GAMECORE_SCANCODE_LSHIFT)) : $0
+    }
 
     /// The keys of the core that runs the game in `root`.
     static func keys(forGameAt root: URL) -> [GameKey] {

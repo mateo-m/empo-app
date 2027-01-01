@@ -19,6 +19,7 @@ struct PlayerLaunch: Codable {
     let caBundlePath: String?
     let iconPath: String?
     let supportsCheats: Bool
+    let canKillSession: Bool
     let live: PlayerLiveSettings
 
     static let argument = "--launch"

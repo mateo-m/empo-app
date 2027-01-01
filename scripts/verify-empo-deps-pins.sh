@@ -4,7 +4,8 @@
 
 # Verify ios dependency pins resolve to published releases: ANGLE in
 # empo-deps, the mkxp-z core in mkxp-z-apple-mobile, the PSDK core in
-# psdk-apple-mobile, the MV/MZ core in mvmz-apple-mobile.
+# psdk-apple-mobile, the MV/MZ core in mvmz-apple-mobile, the EasyRPG core in
+# easyrpg-apple-mobile.
 #
 # Usage:
 #   scripts/verify-empo-deps-pins.sh
@@ -23,6 +24,7 @@ ANGLE_VERSION_FILE="$REPO_ROOT/ios/Dependencies/ANGLE/.version"
 MKXP_VERSION_FILE="$REPO_ROOT/cores/mkxp/.version"
 PSDK_VERSION_FILE="$REPO_ROOT/cores/psdk/.version"
 MVMZ_VERSION_FILE="$REPO_ROOT/cores/mvmz/.version"
+EASYRPG_VERSION_FILE="$REPO_ROOT/cores/easyrpg/.version"
 
 die() {
     printf 'verify-empo-deps-pins: %s\n' "$1" >&2
@@ -118,5 +120,6 @@ verify_pin_file "ANGLE" "$ANGLE_VERSION_FILE" ANGLE_VERSION ANGLE_SHA256 ANGLE_A
 verify_pin_file "mkxp-z core" "$MKXP_VERSION_FILE" MKXP_CORE_VERSION MKXP_CORE_SHA256 MKXP_CORE_ASSET mateo-m/mkxp-z-apple-mobile
 verify_pin_file "PSDK core" "$PSDK_VERSION_FILE" PSDK_CORE_VERSION PSDK_CORE_SHA256 PSDK_CORE_ASSET mateo-m/psdk-apple-mobile
 verify_pin_file "MV/MZ core" "$MVMZ_VERSION_FILE" MVMZ_CORE_VERSION MVMZ_CORE_SHA256 MVMZ_CORE_ASSET mateo-m/mvmz-apple-mobile
+verify_pin_file "EasyRPG core" "$EASYRPG_VERSION_FILE" EASYRPG_CORE_VERSION EASYRPG_CORE_SHA256 EASYRPG_CORE_ASSET mateo-m/easyrpg-apple-mobile
 
 printf 'verify-empo-deps-pins: all checks passed\n'

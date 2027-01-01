@@ -236,6 +236,7 @@ for core in $PRESENT_CORES; do
     case "$core" in
         MkxpCore) min=25000000 ;;
         Psdk*Core) min=15000000 ;;
+        EasyRpgCore) min=10000000 ;;
         # A web view host with no engine inside.
         MvmzCore) min=50000 ;;
         *) fail "$core has no size floor in this script" ;;

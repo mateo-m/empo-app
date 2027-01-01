@@ -27100,61 +27100,61 @@
         }
       }
     },
-    "Empo found no game here. Pick the folder that contains Game.exe or Game.rb, then import again." : {
-      "comment" : "Game.exe and Game.rb are file names. Keep them as they are.",
+    "Empo found no game here. Pick the folder that contains Game.exe, Game.rb or RPG_RT.ldb, then import again." : {
+      "comment" : "Game.exe, Game.rb and RPG_RT.ldb are file names. Keep them as they are.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo hat hier kein Spiel gefunden. Wähl den Ordner mit Game.exe oder Game.rb und importiere dann noch mal."
+            "value" : "Empo hat hier kein Spiel gefunden. Wähl den Ordner mit Game.exe, Game.rb oder RPG_RT.ldb und importiere dann noch mal."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo no encontró ningún juego aquí. Elige la carpeta que contiene Game.exe o Game.rb y vuelve a importar."
+            "value" : "Empo no encontró ningún juego aquí. Elige la carpeta que contiene Game.exe, Game.rb o RPG_RT.ldb y vuelve a importar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo n'a trouvé aucun jeu ici. Choisis le dossier qui contient Game.exe ou Game.rb, puis importe de nouveau."
+            "value" : "Empo n'a trouvé aucun jeu ici. Choisis le dossier qui contient Game.exe, Game.rb ou RPG_RT.ldb, puis importe de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo non ha trovato nessun gioco qui. Scegli la cartella che contiene Game.exe o Game.rb, poi importa di nuovo."
+            "value" : "Empo non ha trovato nessun gioco qui. Scegli la cartella che contiene Game.exe, Game.rb o RPG_RT.ldb, poi importa di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここにゲームが見つかりません。Game.exeかGame.rbがあるフォルダを選んで、もう一度インポートしてください。"
+            "value" : "ここにゲームが見つかりません。Game.exe、Game.rb、RPG_RT.ldbのどれかがあるフォルダを選んで、もう一度インポートしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo가 여기에서 게임을 찾지 못했어요. Game.exe나 Game.rb가 있는 폴더를 고른 뒤 다시 가져와 주세요."
+            "value" : "Empo가 여기에서 게임을 찾지 못했어요. Game.exe, Game.rb, RPG_RT.ldb 중 하나가 있는 폴더를 고른 뒤 다시 가져와 주세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Empo não achou nenhum jogo aqui. Escolha a pasta que tem o Game.exe ou o Game.rb e importe de novo."
+            "value" : "O Empo não achou nenhum jogo aqui. Escolha a pasta que tem o Game.exe, o Game.rb ou o RPG_RT.ldb e importe de novo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo не нашёл здесь игру. Выберите папку, где лежит Game.exe или Game.rb, и импортируйте снова."
+            "value" : "Empo не нашёл здесь игру. Выберите папку, где лежит Game.exe, Game.rb или RPG_RT.ldb, и импортируйте снова."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo 在这里没找到游戏。请选择包含 Game.exe 或 Game.rb 的文件夹，然后重新导入。"
+            "value" : "Empo 在这里没找到游戏。请选择包含 Game.exe、Game.rb 或 RPG_RT.ldb 的文件夹，然后重新导入。"
           }
         }
       }
@@ -50099,6 +50099,64 @@
         }
       }
     },
+    "RPG Maker 2000 and 2003 core" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kern für RPG Maker 2000 und 2003"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Núcleo de RPG Maker 2000 y 2003"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cœur RPG Maker 2000 et 2003"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core RPG Maker 2000 e 2003"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000・2003コア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 및 2003 코어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Núcleo RPG Maker 2000 e 2003"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ядро RPG Maker 2000 и 2003"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 和 2003 核心"
+          }
+        }
+      }
+    },
     "RPG Maker files" : {
       "localizations" : {
         "de" : {
@@ -52708,6 +52766,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "运行 2019 年 12 月到 2021 年 3 月左右发布的 PSDK 游戏"
+          }
+        }
+      }
+    },
+    "Runs RPG Maker 2000 and 2003 games" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Führt Spiele aus RPG Maker 2000 und 2003 aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta juegos de RPG Maker 2000 y 2003"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance les jeux RPG Maker 2000 et 2003"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia i giochi RPG Maker 2000 e 2003"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000・2003のゲームを動かします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 및 2003 게임을 실행해요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roda jogos de RPG Maker 2000 e 2003"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запускает игры RPG Maker 2000 и 2003"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行 RPG Maker 2000 和 2003 游戏"
           }
         }
       }

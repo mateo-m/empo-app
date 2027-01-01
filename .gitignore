@@ -54,6 +54,11 @@ ios/Dependencies/psdk-core.*
 ios/Dependencies/mvmz-core/
 ios/Dependencies/mvmz-core.*
 
+# The EasyRPG core release, fetched by cores/easyrpg/fetch.sh.
+# Version-pinned via cores/easyrpg/.version (tracked).
+ios/Dependencies/easyrpg-core/
+ios/Dependencies/easyrpg-core.*
+
 # MetalANGLE.xcframework - unreferenced by the build, kept untracked
 # in case anything ever needs it. Currently not in the working tree.
 ios/Dependencies/Frameworks/

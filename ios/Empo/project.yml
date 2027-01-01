@@ -165,6 +165,17 @@ targets:
             *" Psdk"*) "${PROJECT_DIR}/../../cores/psdk/build-framework-ios.sh" --sdk "${PLATFORM_NAME}" ;;
           esac
 
+      - &wrapEasyRpg
+        name: Wrap the EasyRPG core
+        # The script has its own stamp, which also sees a new release
+        # in cores/easyrpg/.version.
+        basedOnDependencyAnalysis: false
+        script: |
+          . "${PROJECT_DIR}/../../cores/cores.sh"
+          case " ${EMPO_CORES} " in
+            *" EasyRpgCore "*) "${PROJECT_DIR}/../../cores/easyrpg/build-framework-ios.sh" --sdk "${PLATFORM_NAME}" ;;
+          esac
+
       - name: Assemble Assets.bundle
         # Force every build. The script copies whatever is in the
         # source directories, so a static outputFiles list would drift
@@ -210,8 +221,10 @@ targets:
         # library of the Ruby of their name. MvmzCore wraps the
         # mvmz-apple-mobile library, which shows RPG Maker MV and MZ
         # games in a web view. The MvmzCore target below builds it with
-        # the app. The app opens one of them with dlopen when the user
-        # picks a game (EngineSessionCoordinator.openCore).
+        # the app. EasyRpgCore wraps the easyrpg-apple-mobile library,
+        # which is EasyRPG Player. The app opens one of them with
+        # dlopen when the user picks a game
+        # (EngineSessionCoordinator.openCore).
         #
         # Force every build: content follows the fetched deps version,
         # not any file Xcode tracks.
@@ -285,6 +298,7 @@ targets:
       # per-Ruby binding objects, every Ruby, SDL and the Ruby stdlib.
       # Psdk25Core, Psdk30Core, Psdk32Core and Psdk33Core each hold
       # LiteRGSS2, LiteCGSS, SFML and the Ruby of their name.
+      # EasyRpgCore holds EasyRPG Player and the free RTP.
       #
       # cores/mkxp/build-framework-ios.sh links MkxpCore from the
       # mkxp-z-apple-mobile release, and cores/mkxp/check-framework.sh
@@ -497,6 +511,7 @@ targets:
       - *generateGitInfo
       - *wrapMkxp
       - *wrapPsdk
+      - *wrapEasyRpg
       - &buildSDL
         name: Build SDL
         basedOnDependencyAnalysis: false
