@@ -57,18 +57,15 @@ public final class BackupStateStore {
     ///
     /// A file this build cannot serve never blocks a run. The open
     /// deletes it and makes an empty store instead, and the outcome
-    /// says so.
+    /// says so. When something else stops the open, such as a lock that
+    /// another connection holds, it throws and deletes nothing.
     public init(url: URL?) throws {
         if let url {
             do {
                 let (database, outcome) = try Self.openFile(at: url)
                 self.database = database
                 self.openOutcome = outcome
-            } catch let error as SQLiteError where error.code == SQLITE_FULL {
-                // The disk has no room to move an older schema. The
-                // file is still whole, and the next open tries again.
-                throw error
-            } catch {
+            } catch let error as SQLiteError where Self.unusableFileCodes.contains(error.code) {
                 Self.removeDatabaseFiles(at: url)
                 let database = try SQLiteDatabase(url: url)
                 try Self.createSchema(in: database)
@@ -94,6 +91,12 @@ public final class BackupStateStore {
     }
 
     // MARK: - Open and migrate
+
+    /// The codes that blame what the file holds. Any other one, such as
+    /// a lock or a full disk, leaves the file whole for the next open.
+    private static let unusableFileCodes = [
+        SQLITE_CORRUPT, SQLITE_NOTADB, SQLITE_ERROR, SQLITE_CONSTRAINT,
+    ]
 
     private static func openFile(at url: URL) throws -> (SQLiteDatabase, BackupStateOpen) {
         let existed = FileManager.default.fileExists(atPath: url.path)

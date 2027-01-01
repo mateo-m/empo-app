@@ -329,6 +329,42 @@ final class BackupStateStoreTests: XCTestCase {
         XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
     }
 
+    func testAnOpenDuringAnotherConnectionsLockKeepsTheRecords() throws {
+        let first = try BackupStateStore(url: databaseURL)
+        try first.markDirty(gameKey: "abc", targetIds: [targetId], at: now)
+        first.close()
+        let lockIsHeld = expectation(description: "the lock is held")
+        let url = databaseURL
+        DispatchQueue.global().async {
+            guard let other = try? SQLiteDatabase(url: url) else { return }
+            try? other.execute("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE")
+            _ = try? other.query("SELECT * FROM dirty_game")
+            lockIsHeld.fulfill()
+            // The open below has to meet the lock, and nothing reports
+            // that it waits.
+            Thread.sleep(forTimeInterval: 0.3)
+            other.close()
+        }
+        wait(for: [lockIsHeld], timeout: 5)
+
+        let store = try BackupStateStore(url: databaseURL)
+        defer { store.close() }
+
+        XCTAssertEqual(store.openOutcome, .opened)
+        XCTAssertEqual(try store.dirtyGames().map(\.gameKey), ["abc"])
+    }
+
+    func testAnOpenThatFailsForAnotherReasonDeletesNothing() throws {
+        // SQLite cannot open a folder, and that says nothing about a
+        // corrupt file.
+        let kept = databaseURL.appendingPathComponent("kept")
+        try FileManager.default.createDirectory(at: databaseURL, withIntermediateDirectories: true)
+        try Data().write(to: kept)
+
+        XCTAssertThrowsError(try BackupStateStore(url: databaseURL))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: kept.path))
+    }
+
     func testAnEmptyFileRebuildsAndStaysUsable() throws {
         try Data().write(to: databaseURL)
 
