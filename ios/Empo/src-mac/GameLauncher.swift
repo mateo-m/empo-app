@@ -24,8 +24,8 @@ final class GameLauncher {
         let logURL: URL?
     }
 
-    /// The library window shows it in a dialog, then sets it to nil.
-    var lastFailure: Failure?
+    /// The library window shows each one in a dialog, then removes it.
+    var failures: [Failure] = []
 
     private struct Session {
         let gameID: String
@@ -58,6 +58,8 @@ final class GameLauncher {
     /// Games in the wait before their session starts. A delete or an
     /// import in that wait would change the folder that the start reads.
     private var startingGameIDs: Set<String> = []
+
+    private var asksToQuit = false
 
     private init() {
         NotificationCenter.default.addObserver(forName: .bindingsDidChange, object: nil, queue: .main) { _ in
@@ -281,14 +283,17 @@ final class GameLauncher {
             couldNotStart
             ? String(localized: "\"\(session.gameTitle)\" couldn't start")
             : String(localized: "\"\(session.gameTitle)\" quit unexpectedly")
-        lastFailure = Failure(title: title, logURL: session.logger.logURL)
+        failures.append(Failure(title: title, logURL: session.logger.logURL))
     }
 
     /// Asks before quit closes the open games, unless the user turned
     /// that off in Settings.
     func confirmQuit() -> NSApplication.TerminateReply {
+        guard !asksToQuit else { return .terminateCancel }
         if !sessions.isEmpty, !AppSettings.shared.quitClosesGamesWithoutAsking {
             var quits = false
+            asksToQuit = true
+            defer { asksToQuit = false }
             EmpoDialog(
                 "Quit \(AppInfo.name)?", emblem: "power",
                 message: Text(
