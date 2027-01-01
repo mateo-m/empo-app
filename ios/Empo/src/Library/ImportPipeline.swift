@@ -504,9 +504,8 @@ final class ImportPipeline {
         // runs detached and can take seconds on a large game).
         // Planning against it would race the running rm -rf: the
         // update path could finalize a replacement that the
-        // pending removeItem then unlinks. Treat those names as
-        // in-flight instead - the user retries once the delete
-        // lands.
+        // pending removeItem then unlinks. Refuse those names
+        // instead - the user retries once the delete lands.
         let deleting = GameLibrary.shared.deletionsInFlight.withLock { $0 }
         let installed = GameContainer.discover().filter { !deleting.contains($0.id) }
         let installedByName = Dictionary(
@@ -514,7 +513,7 @@ final class ImportPipeline {
             uniquingKeysWith: { first, _ in first }
         )
 
-        var inFlightNames: [String] = Array(deleting)
+        var inFlightNames: [String] = []
         if let library {
             inFlightNames.append(contentsOf: library.pendingImports.keys)
             for entry in library.games where entry.isImporting {
@@ -525,6 +524,7 @@ final class ImportPipeline {
         let context = ImportNameResolution.Context(
             installedFolderNames: installed.map(\.folderName),
             inFlightNames: inFlightNames,
+            deletingNames: Array(deleting),
             openGameNames: openGameNames
         )
 
@@ -566,6 +566,18 @@ final class ImportPipeline {
                     message: String(
                         localized:
                             "This game is already being imported. Wait for the current import to finish, then try again."
+                    )
+                )
+
+            case .refusedDeleting:
+                NSLog(
+                    "[ImportPipeline] Refusing import of %@: a game with that name is being deleted",
+                    selection.displayName)
+                presentError(
+                    name: selection.displayName,
+                    message: String(
+                        localized:
+                            "Empo is still deleting this game. Wait for it to leave your library, then import it again."
                     )
                 )
 

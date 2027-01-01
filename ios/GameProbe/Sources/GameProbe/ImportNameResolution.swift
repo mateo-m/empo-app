@@ -21,6 +21,8 @@ public enum ImportNameResolution {
         public let installedNamesByKey: [String: String]
         /// Lowercased names of imports currently in flight.
         public let inFlightKeys: Set<String>
+        /// Lowercased folder names of games whose deletion still runs.
+        public let deletingKeys: Set<String>
         /// Lowercased folder names of the currently open
         /// (playing/paused) games. Compared case-insensitively like
         /// every other name in this policy - the strings all come
@@ -32,6 +34,7 @@ public enum ImportNameResolution {
         public init(
             installedFolderNames: [String],
             inFlightNames: [String],
+            deletingNames: [String],
             openGameNames: [String]
         ) {
             self.installedNamesByKey = Dictionary(
@@ -39,6 +42,7 @@ public enum ImportNameResolution {
                 uniquingKeysWith: { first, _ in first }
             )
             self.inFlightKeys = Set(inFlightNames.map { $0.lowercased() })
+            self.deletingKeys = Set(deletingNames.map { $0.lowercased() })
             self.openGameKeys = Set(openGameNames.map { $0.lowercased() })
         }
     }
@@ -47,6 +51,7 @@ public enum ImportNameResolution {
         case fresh(folderName: String)
         case update(installedFolderName: String)
         case refusedInFlight
+        case refusedDeleting
         case refusedDuplicateInBatch
         case refusedOpenGame
     }
@@ -65,6 +70,10 @@ public enum ImportNameResolution {
 
         if context.inFlightKeys.contains(key) {
             return .refusedInFlight
+        }
+
+        if context.deletingKeys.contains(key) {
+            return .refusedDeleting
         }
 
         // The open-game guard applies to fresh installs too: a
