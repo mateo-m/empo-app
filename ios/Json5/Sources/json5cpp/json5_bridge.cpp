@@ -165,10 +165,10 @@ void locate_offset(const std::string &text, size_t offset,
     *column = static_cast<long>(static_cast<long long>(limit) - last_newline);
 }
 
-// json5pp calls itself for each nested value and has no limit, so a
-// deep file overflows the stack. JSONSerialization reads the output
-// of this shim and has the same limit.
-constexpr int max_depth = 512;
+// json5pp and JSONSerialization, which reads the output of this shim,
+// call themselves for each nested value. On a 512 KB thread stack,
+// JSONSerialization overflows at about 480 nested objects.
+constexpr int max_depth = 256;
 
 // Find the bracket that nests deeper than `max_depth`. Return npos
 // when there is none. Brackets in strings and comments do not count.

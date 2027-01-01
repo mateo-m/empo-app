@@ -44,6 +44,31 @@ final class ManagedMkxpConfigTests: XCTestCase {
         XCTAssertNil(payload["defScreenH"])
     }
 
+    /// The library reads each game's file on a thread with a 512 KB
+    /// stack. A file that overflows it closes the app at each start.
+    func testADeepConfigIsRefusedOnASmallStack() throws {
+        let root = try XCTUnwrap(tempRoot)
+        let depths = [256, 257, 480, 512, 513, 20_000]
+        for comment in ["", "// A comment\n"] {
+            var accepted: [Int] = []
+            let done = expectation(description: "read")
+            let thread = Thread {
+                for depth in depths {
+                    let raw =
+                        comment + String(repeating: #"{"a":"#, count: depth) + "1"
+                        + String(repeating: "}", count: depth)
+                    try? Data(raw.utf8).write(to: root.appendingPathComponent("mkxp.json"))
+                    if ManagedMkxpConfig.loadBaseDict(from: root) != nil { accepted.append(depth) }
+                }
+                done.fulfill()
+            }
+            thread.stackSize = 512 * 1024
+            thread.start()
+            wait(for: [done], timeout: 60)
+            XCTAssertEqual(accepted, [256])
+        }
+    }
+
     func testOverlayStringPassesTheSoundFontToAPlainGame() throws {
         let gameDir = tempRoot.appendingPathComponent("Game", isDirectory: true)
         let stateDir = tempRoot.appendingPathComponent("EmpoState", isDirectory: true)

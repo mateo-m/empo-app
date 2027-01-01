@@ -25,8 +25,8 @@ public struct Json5SyntaxError: Error, Equatable, Sendable {
 ///
 /// The engine parses `mkxp.json` and `patches.json` with json5pp's
 /// `parse5`. This wrapper runs the same parser over the same bytes,
-/// so the launcher accepts exactly the input language the engine
-/// accepts.
+/// so the launcher accepts the input language the engine accepts.
+/// Only the launcher refuses more than 256 levels of nesting.
 ///
 /// Number fidelity notes:
 /// - json5pp stores a plain decimal integer as a C `int` when it

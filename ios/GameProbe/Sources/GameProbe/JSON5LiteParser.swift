@@ -17,8 +17,7 @@ public enum JSON5LiteParser {
     }
 
     public static func parseObject(_ raw: String) -> [String: Any]? {
-        let strict = normalizeToStrictJSON(raw)
-        return (try? JSONSerialization.jsonObject(with: Data(strict.utf8))) as? [String: Any]
+        try? parseObjectReportingSyntaxError(raw)
     }
 
     public static func parseObjectReportingSyntaxError(_ raw: String) throws -> [String: Any]? {

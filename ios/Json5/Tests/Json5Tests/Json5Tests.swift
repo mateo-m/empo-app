@@ -164,10 +164,10 @@ final class Json5Tests: XCTestCase {
         func nested(_ depth: Int) -> String {
             String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
         }
-        XCTAssertNoThrow(try Json5.normalizeToStrictJSON(nested(512)))
-        let error = try syntaxError("\n" + nested(513))
+        XCTAssertNoThrow(try Json5.normalizeToStrictJSON(nested(256)))
+        let error = try syntaxError("\n" + nested(257))
         XCTAssertEqual(error.line, 2)
-        XCTAssertEqual(error.column, 513)
+        XCTAssertEqual(error.column, 257)
         XCTAssertThrowsError(try Json5.normalizeToStrictJSON(nested(100_000)))
         // The closing brackets here are text, so they close nothing.
         XCTAssertThrowsError(
