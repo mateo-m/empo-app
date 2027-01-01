@@ -217,6 +217,23 @@ final class BackupSheetTests: XCTestCase {
         XCTAssertTrue(locks.canDeleteLeftovers)
     }
 
+    func testAHoldStopsOnlyBackUpNowAndSaysWhy() {
+        let lines: [(BackupSheetHold, String)] = [
+            (.noLocation, BackupSheetLockRules.noLocationLine),
+            (.modeNotChosen, BackupSheetLockRules.modeNotChosenLine),
+        ]
+        for (hold, line) in lines {
+            let locks = BackupSheetLockRules.locks(runInFlight: false, openGameName: nil, hold: hold)
+            XCTAssertEqual(locks, BackupSheetLocks(canBackUpNow: false, footer: line))
+        }
+    }
+
+    func testARunInFlightCanPauseWhateverHoldsTheNextOne() {
+        let locks = BackupSheetLockRules.locks(runInFlight: true, openGameName: nil, hold: .noLocation)
+        XCTAssertTrue(locks.backUpNowIsPause)
+        XCTAssertTrue(locks.canBackUpNow)
+    }
+
     // MARK: - 5. A mode change, per 3.9
 
     func testAModeChangeMakesTheGameDirtyAndADowngradeTouchesNoRemote() {

@@ -22,8 +22,10 @@ final class BackupSheetModel {
     var locks: BackupSheetLocks {
         BackupSheetLockRules.locks(
             runInFlight: BackupRunMonitor.shared.runningGameKeys.contains(gameKey),
-            openGameName: EngineSessionCoordinator.shared.openGameName)
+            openGameName: EngineSessionCoordinator.shared.openGameName,
+            hold: hold)
     }
+    private var hold: BackupSheetHold?
     private(set) var mode: BackupMode?
     /// What each mode would upload for this game, per 5.14.
     private(set) var fullBytes: Int64 = 0
@@ -61,6 +63,24 @@ final class BackupSheetModel {
     func load() async {
         refresh()
         await readTheFiles()
+        let read = readsOfTheFiles
+        let hold = await readTheHold()
+        // A later read started meanwhile and saw a newer mode.
+        guard read == readsOfTheFiles else { return }
+        self.hold = hold
+    }
+
+    private func readTheHold() async -> BackupSheetHold? {
+        let open = BackupTargets.writable().filter { !$0.isPlaceholder }
+        if open.allSatisfy({ $0.provider == .iCloudDrive }) {
+            guard !open.isEmpty, await ICloudDriveGate.shared.availability().isReady else {
+                return .noLocation
+            }
+        }
+        let resolution = try? await GameBackupSets.resolveMode(
+            for: container, targets: BackupTargets.thresholds())
+        guard case .ask = resolution else { return nil }
+        return .modeNotChosen
     }
 
     /// What a run, a lock, or a target changes. It opens the state
