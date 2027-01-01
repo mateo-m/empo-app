@@ -32,6 +32,8 @@ Both parsers preserve `//` sequences **inside** quoted strings (for example URLs
   Both parsers reject `fullscreen : true` (unquoted key with a space before the colon).
 - The literals `infinity` and `NaN` parse on both sides, but the app approximates their
   values. Do not use them in config files.
+- Both parsers skip extra commas after a member of an object (`"vsync": false,,`), because some
+  games write them. They reject extra commas in an array.
 
 ## Session flags outside mkxp.json
 

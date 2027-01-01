@@ -1411,7 +1411,11 @@ private:
       } else if (ch != ',') {
         throw syntax_error(ch, context);
       } else if (has_flag(flags::trailing_comma)) {
-        ch = skip_spaces();
+        // The VSync option of Pokemon Anil 4 adds one more comma to the
+        // game's mkxp.json each time the player turns VSync off.
+        do {
+          ch = skip_spaces();
+        } while (ch == ',');
         if (ch == '}') {
           break;
         }
