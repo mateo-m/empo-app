@@ -12,9 +12,23 @@ struct DeleteGameDialogs: ViewModifier {
     func body(content: Content) -> some View {
         content
             .empoDialog(item: $game) { game in
-                EmpoDialog("Delete this game?", emblem: "trash", message: message(for: game)) {
-                    Button("Cancel", role: .cancel) {}
-                    Button("Delete", role: .destructive) { onDelete(game) }
+                if game.isImporting {
+                    // For an update, the installed game stays, so the text
+                    // must not promise to remove files.
+                    EmpoDialog(
+                        "Stop import?", emblem: "stop.circle",
+                        message: Text(
+                            "This stops importing \"\(game.title)\". If you were updating a game you already have, that copy stays as it is."
+                        )
+                    ) {
+                        Button("Keep importing", role: .cancel) {}
+                        Button("Stop import", role: .destructive) { onDelete(game) }
+                    }
+                } else {
+                    EmpoDialog("Delete this game?", emblem: "trash", message: message(for: game)) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Delete", role: .destructive) { onDelete(game) }
+                    }
                 }
             }
             .empoDialog(
@@ -39,13 +53,6 @@ struct DeleteGameDialogs: ViewModifier {
     }
 
     private func message(for game: GameEntry) -> Text {
-        if game.isImporting {
-            // For an update, the installed game stays, so the text must
-            // not promise to remove files.
-            return Text(
-                "This stops importing \"\(game.title)\". If you were updating a game you already have, that copy stays as it is."
-            )
-        }
         #if os(macOS)
         return Text(
             "This deletes \"\(game.title)\" from this Mac. Empo moves the saves it recognizes to Rescued Saves. Saves it doesn't recognize are deleted with the game. You can't undo this."
