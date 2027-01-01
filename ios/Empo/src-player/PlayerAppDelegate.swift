@@ -271,6 +271,14 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             name: NSWindow.didDeminiaturizeNotification,
             object: window)
         center.addObserver(
+            self, selector: #selector(windowWillEnterFullScreen(_:)),
+            name: NSWindow.willEnterFullScreenNotification,
+            object: window)
+        center.addObserver(
+            self, selector: #selector(windowWillExitFullScreen(_:)),
+            name: NSWindow.willExitFullScreenNotification,
+            object: window)
+        center.addObserver(
             self, selector: #selector(windowDidExitFullScreen(_:)),
             name: NSWindow.didExitFullScreenNotification,
             object: window)
@@ -439,6 +447,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         guard !gameEnded else { return }
         let wasPaused = isPaused
         dialogs.pauseReasons = reasons
+        controllers.pressesGameKeys = !isPaused
         guard isPaused != wasPaused else { return }
         let paused = isPaused
         if paused {
@@ -492,6 +501,23 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
     @objc private func windowDidDeminiaturize(_ notification: Notification) {
         setPauseReasons(dialogs.pauseReasons.subtracting([.minimized]))
+    }
+
+    // The core does not draw during the full-screen animation, so its last
+    // frame fills the new size. That frame has the black bars on the way out,
+    // and the window has none, so the bars are cut off.
+    @objc private func windowWillEnterFullScreen(_ notification: Notification) {
+        setGameGravity(.resizeAspect)
+    }
+    @objc private func windowWillExitFullScreen(_ notification: Notification) {
+        setGameGravity(.resizeAspectFill)
+    }
+
+    private func setGameGravity(_ gravity: CALayerContentsGravity) {
+        guard launch.fixedAspectRatio else { return }
+        for case let layer as CAMetalLayer in window.contentView?.subviews.map(\.layer) ?? [] {
+            layer.contentsGravity = gravity
+        }
     }
 
     // macOS 27: when the pointer is over the title bar as a window leaves

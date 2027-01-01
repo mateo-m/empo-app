@@ -21,6 +21,7 @@ import os
 final class ControllerInputManagerTests: XCTestCase {
     private var manager: ControllerInputManager!
     private var actions: [(String, Bool)] = []
+    private var keyEvents: [(Int32, Bool)] = []
     private var refusedActions: Set<String> = []
     private var pressedElements: [String] = []
     private var logLines: [String] = []
@@ -28,10 +29,12 @@ final class ControllerInputManagerTests: XCTestCase {
 
     override func setUp() async throws {
         actions = []
+        keyEvents = []
         pressedElements = []
         logLines = []
         pads = []
-        manager = ControllerInputManager()
+        manager = ControllerInputManager(
+            keys: HeldKeys { [unowned self] in keyEvents.append(($0, $1)) })
         refusedActions = []
         manager.actionHandler = { [unowned self] name, pressed in
             actions.append((name, pressed))
@@ -77,6 +80,25 @@ final class ControllerInputManagerTests: XCTestCase {
         try await waitUntil { self.actions.count == 3 }
         XCTAssertEqual(actions.last?.0, "up")
         XCTAssertEqual(pressedElements, ["a", "dpup"])
+    }
+
+    func testAKeyDoesNotReachAPausedGameButAnActionWorks() async throws {
+        let pad = GCController.withExtendedGamepad()
+        let profile = try XCTUnwrap(pad.extendedGamepad)
+        manager.updateResolvedMap(["a": .key(40), "b": .action("pause")])
+        try await connect(pad)
+
+        manager.pressesGameKeys = false
+        profile.buttonA.setValue(1)
+        profile.buttonB.setValue(1)
+        try await waitUntil { self.actions.count == 1 }
+        XCTAssertTrue(keyEvents.isEmpty)
+
+        profile.buttonA.setValue(0)
+        manager.pressesGameKeys = true
+        profile.buttonA.setValue(1)
+        try await waitUntil { self.keyEvents.count == 1 }
+        XCTAssertEqual(keyEvents.first?.0, 40)
     }
 
     // MARK: - Extended profile
