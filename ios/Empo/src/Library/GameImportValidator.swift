@@ -25,8 +25,7 @@ enum GameImportValidator {
             case .notAGame:
                 return String(
                     localized:
-                        "Empo found no game here. Pick the folder that contains Game.exe or Game.rb, then import again.",
-                    comment: "Game.exe and Game.rb are file names. Keep them as they are."
+                        "Empo found no game here. Pick the folder that contains the game's files, then import again."
                 )
             case .unsupportedRuntime(let detail):
                 return detail
@@ -231,6 +230,11 @@ enum GameImportValidator {
                     switch core.archiveEntryUse(entry) {
                     case .skip: continue
                     case .extract: return true
+                    case .makeEmptyFile:
+                        let file = scratchDir.appendingPathComponent(Self.normalizedRelativePath(path))
+                        try? fm.createDirectory(
+                            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        fm.createFile(atPath: file.path, contents: nil)
                     case .markRoot:
                         markedRoots[Self.normalizedRelativePath(entry.parentPath)] = (
                             core, entry.lowercaseName

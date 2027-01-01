@@ -38,7 +38,8 @@ import Foundation
 ///
 /// Engine directories (`Data/`, `Graphics/`, ...) are never
 /// entered: `Data/Scripts.rxdata` and friends are Marshal too,
-/// but they are game assets, not saves.
+/// but they are game assets, not saves. Nor are the folders of a
+/// Ren'Py game, which can hold a script named `save.rpyc`.
 public enum PortableGameSaves {
 
     private static let saveFolderNames: Set<String> = [
@@ -68,6 +69,9 @@ public enum PortableGameSaves {
         "data", "graphics", "audio", "fonts", "system", "movies",
     ]
 
+    /// The folders of a Ren'Py release besides `saves`.
+    private static let renpyFolderNames: Set<String> = ["game", "renpy", "lib"]
+
     /// Names (not paths) of the portable-save entries at `gameRoot`,
     /// sorted for determinism. Empty when the root is missing.
     public static func entryNames(
@@ -77,6 +81,9 @@ public enum PortableGameSaves {
         guard let entries = try? fm.contentsOfDirectory(atPath: gameRoot.path) else {
             return []
         }
+        let engineFolders =
+            RenpyGame.isGameRoot(gameRoot, fileManager: fm)
+            ? engineFolderNames.union(renpyFolderNames) : engineFolderNames
         return entries.filter { name in
             let url = gameRoot.appendingPathComponent(name)
             var isDirectory: ObjCBool = false
@@ -85,7 +92,7 @@ public enum PortableGameSaves {
             }
             if isDirectory.boolValue {
                 let lowered = name.lowercased()
-                if engineFolderNames.contains(lowered) { return false }
+                if engineFolders.contains(lowered) { return false }
                 if saveFolderNames.contains(lowered) { return true }
                 return containsSaveShapedFile(url, fm: fm)
             }

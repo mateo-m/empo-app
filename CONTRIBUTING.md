@@ -17,7 +17,7 @@ Issues, ideas, and PRs are welcome.
 
 ## Build
 
-Each core comes from the release of its own repo: [mkxp-z-apple-mobile](https://github.com/mateo-m/mkxp-z-apple-mobile), [psdk-apple-mobile](https://github.com/mateo-m/psdk-apple-mobile), and [mvmz-apple-mobile](https://github.com/mateo-m/mvmz-apple-mobile). The Xcode build downloads the release that `cores/<core>/.version` pins, and wraps it in a framework. After you clone:
+The Ruby cores and the MV and MZ core come from the releases of their own repos: [mkxp-z-apple-mobile](https://github.com/mateo-m/mkxp-z-apple-mobile), [psdk-apple-mobile](https://github.com/mateo-m/psdk-apple-mobile), and [mvmz-apple-mobile](https://github.com/mateo-m/mvmz-apple-mobile). The Ren'Py cores come from the Ren'Py releases on [renpy.org](https://www.renpy.org/). The Xcode build downloads the release that `cores/<core>/.version` pins, and wraps it in a framework. After you clone:
 
 ```sh
 brew install bun xcodegen gh

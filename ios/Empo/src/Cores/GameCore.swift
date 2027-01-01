@@ -163,7 +163,7 @@ extension GameCore {
 
 enum GameCores {
     /// The first core that accepts a folder runs it.
-    static let all: [any GameCore] = PsdkCore.all + [MvmzCore(), MkxpCore()]
+    static let all: [any GameCore] = PsdkCore.all + RenpyCore.all + [MvmzCore(), MkxpCore()]
 
     static var inThisBuild: [any GameCore] { all.filter(\.isInThisBuild) }
 
@@ -249,6 +249,12 @@ struct ArchiveEntry {
             .allSatisfy { $0.lowercased() == $1 }
     }
 
+    /// True when `folder` is one of the parent folders, at any depth,
+    /// compared without case.
+    func isUnder(_ folder: String) -> Bool {
+        parentComponents.contains { $0.lowercased() == folder }
+    }
+
     var isPicture: Bool {
         Self.pictureExtensions.contains((lowercaseName as NSString).pathExtension)
     }
@@ -257,6 +263,9 @@ struct ArchiveEntry {
 enum ArchiveEntryUse {
     case skip
     case extract
+    /// The core needs only the name of the entry, so the probe makes an
+    /// empty file and does not extract it.
+    case makeEmptyFile
     /// The entry is too large to extract for a probe, and its folder is a
     /// game root of this core.
     case markRoot

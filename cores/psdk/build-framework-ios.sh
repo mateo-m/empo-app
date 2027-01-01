@@ -24,7 +24,7 @@ CORE="$DEPS/psdk-core"
 . "$ROOT/cores/framework-common.sh"
 # shellcheck source=cores/cores.sh
 . "$ROOT/cores/cores.sh"
-read -ra RUBIES <<<"$(psdk_rubies)"
+read -ra RUBIES <<<"$(core_versions Psdk)"
 
 run_locked "$CORE.frameworks.lock" "$0" "$@"
 parse_sdk "$@"

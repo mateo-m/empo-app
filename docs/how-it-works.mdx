@@ -11,7 +11,8 @@ the window and the user interface. The engine owns the game.
 Each engine is a game core. `MkxpCore` is a C++ fork of mkxp-z that runs RPG Maker XP, VX and
 VX Ace games in Ruby 1.8, 1.9, or 3.1. The four PSDK cores are LiteRGSS2 and LiteCGSS, each with
 one Ruby: 2.5, 3.0, 3.2, or 3.3. The version in the game's `Game.yarb` picks the core. `MvmzCore`
-runs RPG Maker MV and MZ games in a web view. Read
+runs RPG Maker MV and MZ games in a web view. `Renpy7Core` is Ren'Py 7 with Python 2, and
+`Renpy8Core` is Ren'Py 8 with Python 3. Read
 [`cores.md`](https://github.com/mateo-m/empo-app/blob/main/ios/Empo/docs/cores.md) for the rules
 that keep the cores apart.
 
@@ -46,7 +47,8 @@ The app creates SDL, the GL context, OpenAL, and the Ruby interpreter one time, 
 them for the lifetime of the process. iOS does not let an app relaunch itself between games, and
 `ruby_init()` runs one time for each process.
 
-This is why Empo plays one Ruby game for each session. An MV or MZ game runs in a web view,
+This is why Empo plays one Ruby game for each session. Ren'Py keeps one Python interpreter in the
+same way, so a Ren'Py game has the same limit. An MV or MZ game runs in a web view,
 and the core removes the web view with all of its state, so any game can come after it. Read [`multi-session.md`](https://github.com/mateo-m/empo-app/blob/main/ios/Empo/docs/multi-session.md) for the
 quit paths and the state that stays behind.
 

@@ -14,14 +14,16 @@ DEFAULT_IOS_MIN_OS=17.0
 DEFAULT_MACOS_MIN_OS=14.0
 ARCH=arm64
 
-# Prints the Ruby of each PSDK core that cores/cores.sh lists, such as
-# 25 for Psdk25Core. Source cores/cores.sh first.
-psdk_rubies() {
+# Prints the version in the name of each core of one engine that
+# cores/cores.sh lists, such as 25 for Psdk25Core. Source cores/cores.sh
+# first.
+# Usage: core_versions Psdk
+core_versions() {
     for core in $EMPO_ALL_CORES; do
         case "$core" in
-            Psdk*Core)
-                ruby="${core#Psdk}"
-                printf '%s ' "${ruby%Core}"
+            "$1"*Core)
+                version="${core#"$1"}"
+                printf '%s ' "${version%Core}"
                 ;;
         esac
     done

@@ -300,6 +300,8 @@ void gamecore_setSetting(const char *key, const char *value);
 #define GAMECORE_SETTING_SMOOTH_SCALING "smoothScaling"
 // "1" or "0". The PSDK core.
 #define GAMECORE_SETTING_FIXED_ASPECT_RATIO "fixedAspectRatio"
+// The folder of the private key that signs the saves. The Ren'Py cores.
+#define GAMECORE_SETTING_SIGNING_KEY_FOLDER "signingKeyFolder"
 // The mkxp core reads the keys below.
 //
 // A JSON object of mkxp.json keys, which the engine merges over the

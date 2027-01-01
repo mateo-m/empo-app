@@ -62,7 +62,7 @@ category `Import`). View the intervals in Instruments or with `log stream --sign
      candidate root and returns `ImportRootChoice` values (relativePath, title, subtitle, preview
      artwork). It also returns an `ArchiveExtractor.Inventory` (entry count + uncompressed byte
      totals) that later drives byte-accurate extraction progress. The probe rejects invalid
-     sources (not an RPG Maker or PSDK game, unsupported RGSS version, corrupt archive) here, before any
+     sources (not a game of any core, unsupported RGSS version, corrupt archive) here, before any
      card exists.
    - When more than one valid root exists, the stepped root-picker sheet appears
      (`ImportRootPickerSheet`): step one, **Add Games**, lists roots not in the library

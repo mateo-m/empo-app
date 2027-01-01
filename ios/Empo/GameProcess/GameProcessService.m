@@ -13,6 +13,7 @@
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -159,9 +160,13 @@ static void onSaveEvent(GameCoreSaveEvent event, const char *detail, void *userd
     [host() saveEvent:event detail:text(detail)];
 }
 
+// The core calls back on its own thread, and the main thread reads this.
+static atomic_bool gCorePaused;
+
 // The core waits in this callback until the app resumes it, so the
 // snapshot it copies is the paused frame.
 static void onPaused(void *userdata) {
+    gCorePaused = true;
     EmpoSetGameRate(0);
     int width = 0;
     int height = 0;
@@ -176,6 +181,7 @@ static void onPaused(void *userdata) {
 }
 
 static void onResumed(void *userdata) {
+    gCorePaused = false;
     [host() resumed];
 }
 
@@ -203,6 +209,11 @@ static BOOL gSceneHasSize;
 // The core runs at most once in a process. A second runApp would start
 // a second game on top of the first.
 static enum { CoreRunNotAsked, CoreRunWaiting, CoreRunStarted } gRun;
+// The app returns to the foreground before this process does. Until this
+// process is there too, iOS throws away what it draws, also the pictures
+// that Ren'Py 7 loads again on a resume.
+static BOOL gInBackground;
+static BOOL gResumeWaiting;
 
 // A core may hold the main thread until the game ends, so it runs from
 // a run loop callout and not from a block on the main queue
@@ -251,6 +262,22 @@ void EmpoGameProcessSceneHasSize(void) {
                   gSceneActive = YES;
                   runCoreWhenReady();
                 }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(NSNotification *note) {
+                                                  gInBackground = YES;
+                                                }];
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(NSNotification *note) {
+                                                  gInBackground = NO;
+                                                  if (gResumeWaiting) {
+                                                      gResumeWaiting = NO;
+                                                      gamecore_requestResume();
+                                                  }
+                                                }];
     [NSNotificationCenter.defaultCenter addObserverForName:GCKeyboardDidConnectNotification
                                                     object:nil
                                                      queue:NSOperationQueue.mainQueue
@@ -264,8 +291,11 @@ void EmpoGameProcessSceneHasSize(void) {
 }
 
 - (void)openCore:(NSString *)framework reply:(void (^)(NSString *_Nullable))reply {
-    NSURL *binary = [[EmpoAppFrameworksURL() URLByAppendingPathComponent:[framework stringByAppendingString:@".framework"]]
-        URLByAppendingPathComponent:framework];
+    NSURL *bundle = [EmpoAppFrameworksURL() URLByAppendingPathComponent:[framework stringByAppendingString:@".framework"]];
+    NSURL *binary = [bundle URLByAppendingPathComponent:framework];
+    if ([[[NSBundle bundleWithURL:bundle] objectForInfoDictionaryKey:@"EmpoCoreMakesMipmaps"] boolValue]) {
+        EmpoKeepMipmaps();
+    }
     dispatch_async(dispatch_get_main_queue(), ^{
         const char *error = EmpoCoreOpen(binary.fileSystemRepresentation);
         if (error != NULL) {
@@ -295,6 +325,30 @@ void EmpoGameProcessSceneHasSize(void) {
       }
       gRun = CoreRunWaiting;
       runCoreWhenReady();
+    });
+}
+
+- (void)requestResume {
+    EmpoGameProcessOnMain(^{
+      if (gInBackground) {
+          gResumeWaiting = YES;
+      } else {
+          gamecore_requestResume();
+      }
+    });
+}
+
+- (void)requestPause {
+    EmpoGameProcessOnMain(^{
+      if (gResumeWaiting) {
+          // The core did not get the resume, so the pause before it still
+          // holds. A core that is paused by now does not report it again.
+          // One that still saves reports it after the save.
+          gResumeWaiting = NO;
+          if (gCorePaused) onPaused(NULL);
+      } else {
+          gamecore_requestPause();
+      }
     });
 }
 
