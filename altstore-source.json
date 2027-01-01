@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.14.5",
+          "buildVersion": "1014",
+          "date": "2027-01-01",
+          "localizedDescription": "Fixed\n• Start Pokemon Anil after its VSync option is turned off\n• Accept games whose mkxp.json has comments\n• Read an mkxp.json with extra commas so Pokemon Anil starts after VSync is turned off",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.14.5/Empo-ios.ipa",
+          "size": 102940069,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.14.4",
           "buildVersion": "1010",
           "date": "2026-12-31",
