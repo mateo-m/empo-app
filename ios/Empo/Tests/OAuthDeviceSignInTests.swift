@@ -73,11 +73,8 @@ final class OAuthDeviceSignInTests: XCTestCase {
     func testTheChoiceOfTheUserCountsWhileARequestIsOpen() async throws {
         let server = FakeServer(answers: [(200, code("first"))], hangsAfterwards: true)
         let signIn = signIn(at: server)
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
-        let window = UIWindow(windowScene: scene)
-        let screen = UIViewController()
-        window.rootViewController = screen
-        window.isHidden = false
+        let window = try makeWindow()
+        let screen = try XCTUnwrap(window.rootViewController)
 
         let run = Task { try await signIn.run(presenting: screen) }
         await server.waitForRequests(2)
@@ -89,6 +86,27 @@ final class OAuthDeviceSignInTests: XCTestCase {
         }
         XCTAssertNil(screen.presentedViewController)
         XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
+    }
+
+    func testAYesOnTheOtherDeviceCountsOnceTheSheetCloses() async throws {
+        let server = FakeServer(answers: [(200, code("first"))])
+        let signIn = signIn(at: server)
+        let window = try makeWindow()
+        let screen = try XCTUnwrap(window.rootViewController)
+
+        let run = Task { try await signIn.run(presenting: screen) }
+        let sheetIsOpen = expectation(
+            for: NSPredicate { _, _ in
+                MainActor.assumeIsolated {
+                    screen.presentedViewController?.presentedViewController?.isBeingPresented == false
+                }
+            }, evaluatedWith: nil)
+        await fulfillment(of: [sheetIsOpen], timeout: 10)
+        await server.add((200, #"{"access_token": "access"}"#))
+        guard case .signedIn = try await run.value else {
+            return XCTFail("the sign-in lost the tokens")
+        }
+        XCTAssertNil(screen.presentedViewController)
     }
 
     func testARefreshUsesTheClientThatGotTheTokens() async throws {
@@ -127,6 +145,14 @@ final class OAuthDeviceSignInTests: XCTestCase {
         }
     }
 
+    private func makeWindow() throws -> UIWindow {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        return window
+    }
+
     private func code(_ deviceCode: String, lifetime: Double = 60) -> String {
         """
         {"device_code": "\(deviceCode)", "user_code": "GQVQ-JKEC", "interval": 0, "expires_in": \(lifetime),
@@ -155,6 +181,10 @@ private actor FakeServer {
     init(answers: [(status: Int, body: String)?], hangsAfterwards: Bool = false) {
         self.answers = answers
         self.hangsAfterwards = hangsAfterwards
+    }
+
+    func add(_ answer: (status: Int, body: String)) {
+        answers.append(answer)
     }
 
     func waitForRequests(_ count: Int) async {

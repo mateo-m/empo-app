@@ -69,6 +69,8 @@ final class OAuthDeviceSignIn {
         let polling = Task { try await waitForAnswer() }
         self.polling = polling
         let result = await polling.result
+        // The dismissal below also calls `close(with:)`.
+        let wasClosed = polling.isCancelled
         // The caller can show another screen, which needs this one gone.
         if host.presentingViewController != nil {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -76,7 +78,7 @@ final class OAuthDeviceSignIn {
             }
         }
         // A request that the user cut off fails as if it were offline.
-        return polling.isCancelled ? closedWith : try result.get()
+        return wasClosed ? closedWith : try result.get()
     }
 
     /// The first answer counts, because the sheet closes after each one.
