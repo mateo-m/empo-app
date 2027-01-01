@@ -110,6 +110,14 @@ final class JSON5LiteParserTests: XCTestCase {
         XCTAssertEqual(obj?["windowTitle"] as? String, "My Game")
     }
 
+    /// The text is a string literal because `String(data:encoding:)`
+    /// drops the mark on current systems.
+    func testParseObjectSkipsAByteOrderMark() {
+        let obj = JSON5LiteParser.parseObject("\u{FEFF}{\"a\": 1, /* b */ \"c\": 2}")
+        XCTAssertEqual(obj?["a"] as? Int, 1)
+        XCTAssertEqual(obj?["c"] as? Int, 2)
+    }
+
     func testParseObjectStillNilOnGarbage() {
         XCTAssertNil(JSON5LiteParser.parseObject("not json at all {"))
         XCTAssertNil(JSON5LiteParser.parseObject("[1, 2]"))

@@ -16,8 +16,13 @@ public enum JSON5LiteParser {
         (try? Json5.normalizeToStrictJSON(raw)) ?? raw
     }
 
+    /// Some Windows editors start a file with a byte order mark.
+    /// json5pp refuses it, and older iOS versions keep it in the text
+    /// that `String(data:encoding:)` returns.
     public static func parseObject(_ raw: String) -> [String: Any]? {
-        try? parseObjectReportingSyntaxError(raw)
+        let scalars = raw.unicodeScalars
+        let text = scalars.first == "\u{FEFF}" ? String(scalars.dropFirst()) : raw
+        return try? parseObjectReportingSyntaxError(text)
     }
 
     public static func parseObjectReportingSyntaxError(_ raw: String) throws -> [String: Any]? {
