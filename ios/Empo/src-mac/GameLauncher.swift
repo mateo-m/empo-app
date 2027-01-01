@@ -65,8 +65,9 @@ final class GameLauncher {
         }
     }
 
-    private static let playerURL = Bundle.main.bundleURL
-        .appendingPathComponent("Contents/Helpers/Empo Player.app/Contents/MacOS/Empo Player")
+    private static let playerAppURL = Bundle.main.bundleURL
+        .appendingPathComponent("Contents/Helpers/Empo Player.app")
+    private static let playerURL = playerAppURL.appendingPathComponent("Contents/MacOS/Empo Player")
 
     /// scripts/package-mac.sh starts the built app with it.
     static let checkCoresArgument = "--check-cores"
@@ -109,7 +110,8 @@ final class GameLauncher {
 
     func play(_ game: GameEntry) async throws {
         if let session = sessions[game.id] {
-            NSRunningApplication(processIdentifier: session.process.processIdentifier)?.activate()
+            NSRunningApplication(processIdentifier: session.process.processIdentifier)?
+                .activate(from: .current)
             return
         }
         guard startingGameIDs.insert(game.id).inserted else { return }
@@ -155,6 +157,10 @@ final class GameLauncher {
         _ = fcntl(liveChanges.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let (exited, exit) = AsyncStream<Void>.makeStream()
         process.terminationHandler = { _ in exit.finish() }
+        // Without this, Empo stays in front when a controller starts the game.
+        if let player = Bundle(url: Self.playerAppURL)?.bundleIdentifier {
+            NSApp.yieldActivation(toApplicationWithBundleIdentifier: player)
+        }
         try process.run()
         logger.beginSession(for: game, container: start.container)
         logger.note("\(game.title) starts on \(start.core.framework) \(start.core.version) in Empo Player")

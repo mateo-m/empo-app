@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
-import AppKit
+import SwiftUI
 
 if let index = CommandLine.arguments.firstIndex(of: PlayerLaunch.checkCoreArgument),
     index + 1 < CommandLine.arguments.count
@@ -20,9 +20,9 @@ let launch: PlayerLaunch
 do {
     guard let decoded = try PlayerLaunch.fromProcessArguments() else {
         NSApp.activate()
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Open games from Empo.")
-        alert.runModal()
+        MainActor.assumeIsolated {
+            EmpoDialog("Open games from Empo", emblem: "gamecontroller") { Button("Got it") {} }.runModal()
+        }
         exit(0)
     }
     launch = decoded

@@ -708,6 +708,24 @@ targets:
       - path: src-player
         excludes:
           - EmpoPlayer.entitlements
+      - path: src/Design
+        includes:
+          - Button.swift
+          - ControllerFocus/*
+          - Dialog.swift
+          - Glass.swift
+          - IconButton.swift
+          - IntrinsicSheet.swift
+          - Sheet.swift
+          - Theme.swift
+        excludes:
+          - ControllerFocus/ControllerFocusInput.swift
+          - ControllerFocus/ControllerFocusUIKit.swift
+      - path: src-mac/ControllerFocusAppKit.swift
+      - path: src-mac/DialogWindow.swift
+      - path: src-mac/Haptics.swift
+      - path: src-mac/PlatformColor.swift
+      - path: src-mac/SDLControllerFocusInput.swift
       - path: src/Player/ControllerInputManager.swift
       - path: src/Player/InputManager.swift
       - path: src/Player/OverlayVisibilityController.swift

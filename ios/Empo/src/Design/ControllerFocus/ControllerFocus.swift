@@ -397,6 +397,12 @@ final class ControllerFocus {
         isYielded = true
     }
 
+    /// For a sheet that a button of the controller opens, so the first
+    /// press in the sheet already acts.
+    func activate() {
+        isActive = true
+    }
+
     func deactivate() {
         isActive = false
         isYielded = false

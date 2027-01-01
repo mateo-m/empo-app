@@ -340,7 +340,8 @@ SwiftLint refuses `.alert`, `.confirmationDialog` and `NSAlert`. Build a dialog 
 - A dialog opens and closes with the system transition and nothing more. The user sees it
   often.
 - A destructive answer fires a medium impact. No dialog plays the success haptic.
-- Over a running game, a dialog uses the translucent material.
+- Over a running game, a dialog uses the translucent material. On the Mac it is a window
+  of its own, with the same surface as elsewhere.
 
 ### Controller
 
@@ -372,6 +373,8 @@ On the Mac, the engine and the rules are the same. These points differ:
 - A mouse click, a scroll or a key press hides the ring.
 - A controller cannot use the menu bar. Each command of the library that a player needs is also
   in the sheet that Menu opens, or in the Y menu of a game.
+- The window of a game has the same commands in the More menu, which View opens. The game
+  gets no controller input while that menu or a dialog is open.
 - Each sheet is a window of its own, and only the key window takes the controller.
 - The title bar cuts off a ring that is outside a toolbar control. Add
   `.controllerFocusRingInside()` there.

@@ -3,6 +3,7 @@
 
 import AppKit
 import GameProbe
+import SwiftUI
 import os
 
 /// Runs one game: starts its core, and owns its window and menus. Empo
@@ -18,12 +19,15 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     private var aspectRatio: CGFloat?
     private enum PauseReason { case user, minimized, hidden }
     private var pauseReasons: Set<PauseReason> = []
-    private var isPaused: Bool { !pauseReasons.isEmpty }
-    private let actions: PlayerActionRegistry
+    var isPaused: Bool { !pauseReasons.isEmpty }
+    let actions: PlayerActionRegistry
+    private let dialogs = PlayerDialogs()
+    private lazy var dialogsHost = NSHostingView(
+        rootView: PlayerDialogsHost(player: self, gameTitle: launch.title, dialogs: dialogs))
+    private let controllerFocusInput = SDLControllerFocusInput(focus: .shared)
     private var gameEnded = false
     private var reportedError = false
-    private var errorAlertsOnScreen = 0
-    private var isAskingToQuit = false
+    private var quits = false
     private var adoptedGame = false
     private var endSources: [any DispatchSourceProtocol] = []
 
@@ -55,8 +59,10 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             NSApp.applicationIconImage = icon
         }
         endWithEmpo()
+        window.contentView?.addSubview(dialogsHost)
         prepareGame()
         actions.pauseMenu = { [weak self] in self?.togglePause(nil) }
+        actions.moreMenu = { [weak self] in self?.showMenu() }
         actions.runtime.bind(
             fastForwardMultiplier: launch.live.fastForwardMultiplier, cheatsAvailable: launch.supportsCheats)
         NSApp.mainMenu = PlayerMenu.make(
@@ -74,6 +80,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         UITestVirtualController.connectIfRequested()
         #endif
         controllers.start()
+        controllerFocusInput.start()
         runGame()
         readLiveChanges()
         NSApp.activate()
@@ -247,6 +254,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
             pausedOverlay.autoresizingMask = [.width, .height]
             pausedOverlay.isHidden = !isPaused
             content.addSubview(pausedOverlay)
+            content.addSubview(dialogsHost)
         }
         let close = window.standardWindowButton(.closeButton)
         close?.target = self
@@ -322,7 +330,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         gameEnded = true
         if gamecore_didEngineExitCleanly() == 0, !reportedError {
             showError(nil)
-        } else if errorAlertsOnScreen == 0 {
+        } else if !dialogs.hasError {
             NSApp.terminate(nil)
         }
     }
@@ -330,17 +338,7 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     private func showError(_ message: String?) {
         send(.error(message))
         reportedError = true
-        errorAlertsOnScreen += 1
-        let alert = makeAlert()
-        alert.alertStyle = .critical
-        alert.messageText = String(localized: "The game stopped")
-        alert.informativeText = message ?? String(localized: "Something went wrong while it was running.")
-        alert.addButton(withTitle: String(localized: "Got it"))
-        alert.beginSheetModal(for: windowForSheet()) { [self] _ in
-            errorAlertsOnScreen -= 1
-            gamecore_signalErrorDismissed()
-            if gameEnded, errorAlertsOnScreen == 0 { NSApp.terminate(nil) }
-        }
+        show(.error(message))
     }
 
     private func showInfo(_ message: String) {
@@ -349,28 +347,62 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     }
 
     private func presentInfo(_ message: String) {
-        let alert = makeAlert()
-        alert.messageText = launch.title
-        alert.informativeText = message
-        alert.addButton(withTitle: String(localized: "Continue"))
-        alert.beginSheetModal(for: windowForSheet()) { _ in gamecore_signalInfoDismissed() }
+        show(.info(message))
     }
 
-    // On macOS 14, a sheet alert shows the bundle icon and ignores
-    // applicationIconImage, and Empo Player has no bundle icon. macOS 26
-    // shows no icon in a sheet unless the alert sets one.
-    private func makeAlert() -> NSAlert {
-        let alert = NSAlert()
-        if #unavailable(macOS 26) { alert.icon = NSApp.applicationIconImage }
-        return alert
-    }
+    // MARK: - Dialogs and the More menu
 
     /// A core that fails before it shows its game leaves this app's
-    /// window hidden, and a sheet on a hidden window does not show.
-    private func windowForSheet() -> NSWindow {
+    /// window hidden, and a sheet on a hidden window does not show. macOS
+    /// also leaves Empo in front of an app that has no window yet.
+    private func show(_ kind: PlayerDialog.Kind) {
         if window.isMiniaturized { window.deminiaturize(nil) }
-        if !window.isVisible { window.makeKeyAndOrderFront(nil) }
-        return window
+        if !window.isVisible {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        }
+        dialogs.showsMenu = false
+        dialogs.queue.append(PlayerDialog(kind: kind))
+    }
+
+    func dialogClosed() {
+        switch dialogs.queue.removeFirst().kind {
+        case .error:
+            gamecore_signalErrorDismissed()
+            if gameEnded, !dialogs.hasError { NSApp.terminate(nil) }
+        case .info: gamecore_signalInfoDismissed()
+        case .quit: NSApp.reply(toApplicationShouldTerminate: quits)
+        }
+    }
+
+    func quitConfirmed() {
+        quits = true
+    }
+
+    private func showMenu() {
+        guard dialogs.queue.isEmpty else { return }
+        ControllerFocus.shared.activate()
+        dialogs.showsMenu = true
+    }
+
+    /// The controller drives the sheet over the game, and not the game.
+    func gameIsCovered(_ isCovered: Bool) {
+        controllers.suppressInjection = isCovered
+    }
+
+    var isFullScreen: Bool { window.styleMask.contains(.fullScreen) }
+
+    /// AppKit ignores the call while a sheet is on the window, and the More
+    /// menu runs its items a moment before its sheet is gone.
+    func toggleFullScreen() {
+        Task {
+            if window.attachedSheet != nil {
+                let ends = NotificationCenter.default.notifications(
+                    named: NSWindow.didEndSheetNotification, object: window)
+                for await _ in ends { break }
+            }
+            window.toggleFullScreen(nil)
+        }
     }
 
     // MARK: - Pause and fast forward
@@ -410,12 +442,11 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
         actions.handle(EmpoActionCatalog.toggleCheats, pressed: true)
     }
 
-    /// Only Pause works while the game is paused, as in the menu. A
+    /// Only Pause and the More menu work while the game is paused. A
     /// release always goes through, so a held button cannot stick.
     private func handleAction(_ action: String, pressed: Bool) -> Bool {
-        guard !gameEnded, !(pressed && isPaused && action != EmpoActionCatalog.pauseMenu) else {
-            return false
-        }
+        let worksPaused = [EmpoActionCatalog.pauseMenu, EmpoActionCatalog.moreMenu].contains(action)
+        guard !gameEnded, !(pressed && isPaused && !worksPaused) else { return false }
         return actions.handle(action, pressed: pressed)
     }
 
@@ -463,7 +494,9 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
     // MARK: - Quit
 
     @objc func closeGame(_ sender: Any?) {
-        NSApp.terminate(nil)
+        // The quit question blocks what calls it until the answer: the main
+        // queue, or the timer that reads the controller.
+        RunLoop.main.perform { NSApp.terminate(nil) }
     }
 
     @objc func showAboutEmpo(_ sender: Any?) {
@@ -477,19 +510,8 @@ final class PlayerAppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValida
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if gameEnded { return .terminateNow }
-        guard !isAskingToQuit else { return .terminateCancel }
-        isAskingToQuit = true
-        let alert = makeAlert()
-        alert.messageText = String(
-            localized: "Quit \"\(launch.title)\"?",
-            comment: "Alert title. The placeholder is the game's name.")
-        alert.informativeText = String(localized: "Progress you haven't saved will be lost.")
-        alert.addButton(withTitle: String(localized: "Quit"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.beginSheetModal(for: windowForSheet()) { [self] response in
-            isAskingToQuit = false
-            NSApp.reply(toApplicationShouldTerminate: response == .alertFirstButtonReturn)
-        }
+        guard !dialogs.queue.contains(where: { $0.kind == .quit }) else { return .terminateCancel }
+        show(.quit)
         return .terminateLater
     }
 

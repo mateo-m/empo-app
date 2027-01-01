@@ -54,7 +54,6 @@ final class SDLControllerFocusInput {
     private func appBecameActive() {
         // A button that is down now was pressed in the other app. This tick
         // notes it while the app still takes no input.
-        SDLControllers.shared.pumpEvents()
         tick()
         isAppActive = true
         updateTimer()
@@ -107,6 +106,9 @@ final class SDLControllerFocusInput {
     }
 
     private func tick() {
+        // SDL's state of a pad is newer than its events. A press that closes
+        // a menu here must not reach the game as an event after that.
+        SDLControllers.shared.pumpEvents()
         let window = NSApp.keyWindow
         if focus.window !== window {
             focus.window = window
