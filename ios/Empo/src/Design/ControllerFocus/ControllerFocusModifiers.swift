@@ -125,6 +125,12 @@ extension View {
     func controllerFocusRingInside() -> some View {
         environment(\.controllerFocusRingOutset, 0)
     }
+
+    /// For a line of text between other lines, which a wider ring would
+    /// cover.
+    func controllerFocusRingTight() -> some View {
+        environment(\.controllerFocusRingOutset, ControllerFocusRing.lineWidth)
+    }
 }
 
 private struct ControllerFocusMoreModifier: ViewModifier {
