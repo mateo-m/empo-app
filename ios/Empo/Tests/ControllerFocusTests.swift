@@ -456,6 +456,17 @@ final class ControllerFocusTests: XCTestCase {
         wait(for: [revealed], timeout: 5)
     }
 
+    func testAPressDoesNothingUnderAWebSignIn() {
+        addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        focus.handle(.activate)
+        focus.webSignIns += 1
+        focus.handle(.activate)
+        XCTAssertEqual(activated, [])
+        focus.webSignIns -= 1
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["first"])
+    }
+
     // MARK: - Input
 
     func testAHeldDirectionTakesOverWhenTheOtherArmOfADiagonalLetsGo() throws {

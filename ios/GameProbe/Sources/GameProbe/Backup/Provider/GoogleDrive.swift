@@ -51,6 +51,7 @@ public enum GoogleDrive {
 
     public static let authorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
     public static let tokenEndpoint = "https://oauth2.googleapis.com/token"
+    public static let deviceCodeEndpoint = "https://oauth2.googleapis.com/device/code"
 
     /// Metadata calls: list, create, update, and delete.
     public static let filesEndpoint = "https://www.googleapis.com/drive/v3/files"

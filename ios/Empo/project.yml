@@ -50,6 +50,12 @@ settings:
     # plus the id without its `.apps.googleusercontent.com` tail.
     # Info.plist cannot compute it, so it is set beside the id.
     GOOGLE_DRIVE_REDIRECT_SCHEME: com.googleusercontent.apps.658190564191-849rvfnvehedkh4u9mk3n8tsibeq1ers
+    # The "TVs and Limited Input devices" client of the same Google
+    # Cloud project. People who use a controller sign in with it on
+    # their phone. Google gives this client a secret, which stays out of
+    # the repo. With an empty id or secret they get the browser sign-in.
+    GOOGLE_DRIVE_DEVICE_CLIENT_ID: ""
+    GOOGLE_DRIVE_DEVICE_CLIENT_SECRET: ""
     # The release job sets it from the SENTRY_DSN secret, and a local
     # build from Signing.xcconfig. An empty DSN turns the reports off.
     SENTRY_DSN: ""

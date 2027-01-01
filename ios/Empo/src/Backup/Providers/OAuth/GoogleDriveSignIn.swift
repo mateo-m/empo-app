@@ -52,6 +52,19 @@ enum GoogleDriveSignIn {
             // asks for offline access, and only on a consent the user
             // gave this time. Without both, every overnight run would
             // ask the user to sign in again.
-            additionalParameters: ["access_type": "offline", "prompt": "consent"])
+            additionalParameters: ["access_type": "offline", "prompt": "consent"],
+            deviceClient: deviceClient)
+    }
+
+    /// The "TVs and Limited Input devices" client, which Google asks for
+    /// here. A build without one signs in through the browser only.
+    private static var deviceClient: OAuthDeviceClient? {
+        guard let endpoint = URL(string: GoogleDrive.deviceCodeEndpoint),
+            let id = Bundle.main.object(forInfoDictionaryKey: "EmpoGoogleDriveDeviceClientId") as? String,
+            let secret = Bundle.main.object(forInfoDictionaryKey: "EmpoGoogleDriveDeviceClientSecret")
+                as? String,
+            !id.isEmpty, !secret.isEmpty
+        else { return nil }
+        return OAuthDeviceClient(codeEndpoint: endpoint, id: id, secret: secret)
     }
 }

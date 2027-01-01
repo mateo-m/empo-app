@@ -17,6 +17,18 @@ struct OAuthService: Sendable {
     /// The parameters the service needs beyond the standard set, such
     /// as the one that asks for a refresh token.
     let additionalParameters: [String: String]
+    /// Set where the service can also sign in on another device.
+    var deviceClient: OAuthDeviceClient?
+}
+
+/// The client of a sign-in that the user approves on another device. It
+/// is not the client of the browser sign-in.
+struct OAuthDeviceClient: Sendable {
+    let codeEndpoint: URL
+    let id: String
+    /// The service asks for it, but each copy of Empo holds it, so it
+    /// protects nothing.
+    let secret: String
 }
 
 /// A service that can name the account it signed in to.
@@ -164,6 +176,8 @@ final class OAuthSignIn {
                 earlier.cancel { continuation.resume() }
             }
         }
+        ControllerFocus.shared.webSignIns += 1
+        defer { ControllerFocus.shared.webSignIns -= 1 }
         var mine: OIDExternalUserAgentSession?
         let state = try await withCheckedThrowingContinuation {
             (continuation: CheckedContinuation<OIDAuthState?, Error>) in

@@ -18,6 +18,7 @@ actor OAuthTokenStore {
         let kind: BackupProviderKind
         let tokenEndpoint: URL
         let clientId: String
+        var deviceClient: OAuthDeviceClient?
     }
 
     let targetId: String
@@ -125,8 +126,21 @@ actor OAuthTokenStore {
             guard let refreshToken = current.refreshToken else {
                 throw BackupProviderError.authExpired
             }
-            let fresh = try await Self.exchange(refreshToken: refreshToken, service: service)
+            var fields = [
+                "grant_type": "refresh_token",
+                "refresh_token": refreshToken,
+                "client_id": service.clientId,
+            ]
+            if let id = current.deviceClientId {
+                guard let client = service.deviceClient, client.id == id else {
+                    throw BackupProviderError.authExpired
+                }
+                fields["client_id"] = id
+                fields["client_secret"] = client.secret
+            }
+            let fresh = try await Self.exchange(fields, service: service)
             var pair = fresh
+            pair.deviceClientId = current.deviceClientId
             // Dropbox answers a refresh without repeating the refresh
             // token. Losing it here would cost the next sign-in.
             pair.refreshToken = fresh.refreshToken ?? refreshToken
@@ -137,41 +151,36 @@ actor OAuthTokenStore {
     // MARK: - The refresh call
 
     private static func exchange(
-        refreshToken: String, service: Service
+        _ fields: [String: String], service: Service
     ) async throws(BackupProviderError) -> OAuthTokens {
-        var request = URLRequest(url: service.tokenEndpoint)
-        request.httpMethod = "POST"
-        request.setValue(
-            "application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(
-            form([
-                "grant_type": "refresh_token",
-                "refresh_token": refreshToken,
-                "client_id": service.clientId,
-            ]).utf8)
-
-        let answer = try await BackupAPISession.shared.send(request)
+        let answer = try await BackupAPISession.shared.send(
+            OAuthForm.request(to: service.tokenEndpoint, fields: fields))
         guard answer.status == 200 else {
             throw OAuthRefresh.error(
                 kind: service.kind, status: answer.status, body: answer.body,
                 retryAfterHeader: answer.retryAfterHeader)
         }
         // A captive portal answers 200 with its own page and no token.
-        guard let root = try? JSONSerialization.jsonObject(with: answer.body) as? [String: Any],
-            let access = root["access_token"] as? String
-        else {
-            throw BackupProviderError.offline
-        }
-        let lifetime = (root["expires_in"] as? NSNumber)?.doubleValue
-        return OAuthTokens(
-            accessToken: access,
-            refreshToken: root["refresh_token"] as? String,
-            expiresAt: lifetime.map { Date().addingTimeInterval($0) })
+        guard let tokens = OAuthTokens(answer: answer.body) else { throw BackupProviderError.offline }
+        return tokens
+    }
+}
+
+/// The body of a request to an OAuth endpoint.
+enum OAuthForm {
+
+    static func request(to endpoint: URL, fields: [String: String]) -> URLRequest {
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.setValue(
+            "application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(encode(fields).utf8)
+        return request
     }
 
     /// Percent-encodes one form body. A token can carry a character
     /// that a raw join would break.
-    private static func form(_ fields: [String: String]) -> String {
+    private static func encode(_ fields: [String: String]) -> String {
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-._~")
         return
