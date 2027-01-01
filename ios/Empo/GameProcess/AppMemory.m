@@ -169,11 +169,15 @@ static void imageAdded(const struct mach_header *header, intptr_t slide) {
 
 typedef id (*NewTexture)(id, SEL, MTLTextureDescriptor *) NS_RETURNS_RETAINED;
 static NewTexture realNewTexture;
+static bool gCoreMakesMipmaps;
+
+void EmpoKeepMipmaps(void) { gCoreMakesMipmaps = true; }
 
 static id blockTexture(id device, SEL selector, MTLTextureDescriptor *descriptor) NS_RETURNS_RETAINED {
     MTLPixelFormat format = descriptor.pixelFormat;
     bool plain = descriptor.textureType == MTLTextureType2D && descriptor.sampleCount == 1 && descriptor.arrayLength == 1 &&
-                 (format == MTLPixelFormatRGBA8Unorm || format == MTLPixelFormatBGRA8Unorm);
+                 (format == MTLPixelFormatRGBA8Unorm || format == MTLPixelFormatBGRA8Unorm) &&
+                 !(gCoreMakesMipmaps && descriptor.mipmapLevelCount > 1);
     if (!plain) return realNewTexture(device, selector, descriptor);
     NSUInteger alignment = [device minimumLinearTextureAlignmentForPixelFormat:format];
     NSUInteger bytesPerRow = (descriptor.width * 4 + alignment - 1) / alignment * alignment;
@@ -193,9 +197,10 @@ static id blockTexture(id device, SEL selector, MTLTextureDescriptor *descriptor
     }
     MTLTextureDescriptor *linear = [descriptor copy];
     linear.storageMode = MTLStorageModeShared;
-    // A linear texture has 1 level. ANGLE asks for the full mip chain of
-    // every texture, but reads the level count back from the texture and
-    // skips the levels it does not have.
+    // A linear texture has 1 level. ANGLE, in the Ruby cores, asks for the
+    // full mip chain of every texture, but reads the level count back from
+    // the texture and skips the levels it does not have. MetalANGLE, in the
+    // Ren'Py cores, draws them over the first level (EmpoKeepMipmaps).
     linear.mipmapLevelCount = 1;
     linear.resourceOptions = MTLResourceStorageModeShared;
     id texture = [buffer newTextureWithDescriptor:linear offset:0 bytesPerRow:bytesPerRow];

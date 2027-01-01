@@ -27100,61 +27100,60 @@
         }
       }
     },
-    "Empo found no game here. Pick the folder that contains Game.exe or Game.rb, then import again." : {
-      "comment" : "Game.exe and Game.rb are file names. Keep them as they are.",
+    "Empo found no game here. Pick the folder that contains the game's files, then import again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo hat hier kein Spiel gefunden. Wähl den Ordner mit Game.exe oder Game.rb und importiere dann noch mal."
+            "value" : "Empo hat hier kein Spiel gefunden. Wähl den Ordner mit den Dateien des Spiels und importiere dann noch mal."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo no encontró ningún juego aquí. Elige la carpeta que contiene Game.exe o Game.rb y vuelve a importar."
+            "value" : "Empo no encontró ningún juego aquí. Elige la carpeta que contiene los archivos del juego y vuelve a importar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo n'a trouvé aucun jeu ici. Choisis le dossier qui contient Game.exe ou Game.rb, puis importe de nouveau."
+            "value" : "Empo n'a trouvé aucun jeu ici. Choisis le dossier qui contient les fichiers du jeu, puis importe de nouveau."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo non ha trovato nessun gioco qui. Scegli la cartella che contiene Game.exe o Game.rb, poi importa di nuovo."
+            "value" : "Empo non ha trovato nessun gioco qui. Scegli la cartella che contiene i file del gioco, poi importa di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここにゲームが見つかりません。Game.exeかGame.rbがあるフォルダを選んで、もう一度インポートしてください。"
+            "value" : "ここにゲームが見つかりません。ゲームのファイルがあるフォルダを選んで、もう一度インポートしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo가 여기에서 게임을 찾지 못했어요. Game.exe나 Game.rb가 있는 폴더를 고른 뒤 다시 가져와 주세요."
+            "value" : "Empo가 여기에서 게임을 찾지 못했어요. 게임 파일이 있는 폴더를 고른 뒤 다시 가져와 주세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Empo não achou nenhum jogo aqui. Escolha a pasta que tem o Game.exe ou o Game.rb e importe de novo."
+            "value" : "O Empo não achou nenhum jogo aqui. Escolha a pasta que tem os arquivos do jogo e importe de novo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo не нашёл здесь игру. Выберите папку, где лежит Game.exe или Game.rb, и импортируйте снова."
+            "value" : "Empo не нашёл здесь игру. Выберите папку, где лежат файлы игры, и импортируйте снова."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empo 在这里没找到游戏。请选择包含 Game.exe 或 Game.rb 的文件夹，然后重新导入。"
+            "value" : "Empo 在这里没找到游戏。请选择包含游戏文件的文件夹，然后重新导入。"
           }
         }
       }
@@ -50737,6 +50736,65 @@
         }
       }
     },
+    "Ren'Py %@ core" : {
+      "comment" : "Game cores screen. The placeholder is the version of Ren'Py, 7 or 8.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py-%@-Kern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Núcleo de Ren'Py %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cœur Ren'Py %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Core Ren'Py %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py %@コア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py %@ 코어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Núcleo Ren'Py %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ядро Ren'Py %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py %@ 核心"
+          }
+        }
+      }
+    },
     "Rename" : {
       "localizations" : {
         "de" : {
@@ -52708,6 +52766,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "运行 2019 年 12 月到 2021 年 3 月左右发布的 PSDK 游戏"
+          }
+        }
+      }
+    },
+    "Runs games made with Ren'Py 7 or older" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Führt Spiele aus Ren'Py 7 oder älter aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta juegos hechos con Ren'Py 7 o anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance les jeux créés avec Ren'Py 7 ou une version antérieure"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia i giochi creati con Ren'Py 7 o versioni precedenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py 7以前で作られたゲームを動かします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py 7 이하로 만든 게임을 실행해요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roda jogos feitos com Ren'Py 7 ou anterior"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запускает игры, созданные в Ren'Py 7 и более ранних версиях"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行用 Ren'Py 7 或更早版本制作的游戏"
+          }
+        }
+      }
+    },
+    "Runs games made with Ren'Py 8" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Führt Spiele aus Ren'Py 8 aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta juegos hechos con Ren'Py 8"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance les jeux créés avec Ren'Py 8"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvia i giochi creati con Ren'Py 8"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py 8で作られたゲームを動かします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py 8로 만든 게임을 실행해요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roda jogos feitos com Ren'Py 8"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запускает игры, созданные в Ren'Py 8"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行用 Ren'Py 8 制作的游戏"
           }
         }
       }

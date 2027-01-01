@@ -8,3 +8,8 @@
 // (EmpoGameProcessMemory* keys). Call it before the core opens. Returns
 // nil, or why the process keeps its own memory.
 NSString *_Nullable EmpoUseAppMemory(xpc_object_t _Nonnull memory);
+
+// Call it before the core opens, for a core that draws with mipmaps. A
+// texture in the app's memory has 1 level, so a texture with more levels
+// then stays in the memory of this process.
+void EmpoKeepMipmaps(void);

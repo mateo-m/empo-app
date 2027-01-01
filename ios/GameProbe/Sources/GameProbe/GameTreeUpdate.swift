@@ -152,6 +152,20 @@ public enum GameTreeUpdate {
         try? fm.removeItem(at: source)
     }
 
+    /// Moves the saves in the folder `source` into the folder `target`,
+    /// with the rules of `mergeProtected`.
+    public static func mergeSaves(
+        from source: URL, into target: URL, fm: FileManager = .default
+    ) throws {
+        var targetIsDir: ObjCBool = false
+        guard fm.fileExists(atPath: target.path, isDirectory: &targetIsDir) else {
+            try fm.moveItem(at: source, to: target)
+            return
+        }
+        try mergeProtected(
+            entry: source, entryIsDir: true, target: target, targetIsDir: targetIsDir.boolValue, fm: fm)
+    }
+
     /// Collision handling for a protected (portable-save) entry,
     /// with the same rules as `LegacyDataDrain`: same-named
     /// directories merge per file, the newer file wins the
