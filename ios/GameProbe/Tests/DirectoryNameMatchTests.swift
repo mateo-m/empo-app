@@ -75,6 +75,24 @@ final class DirectoryNameMatchTests: XCTestCase {
         XCTAssertEqual(DirectoryNameMatch.preferringExisting(title, among: [folder]), folder)
     }
 
+    // Latin-1 reads 0x85 in these GBK bytes as a line break, where the
+    // old title ended.
+    func testLatin1ReadingOfAChineseTitleEndsAtALineBreak() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        let folder = GameFolderName.sanitize("¤É\u{82}·")
+        XCTAssertEqual(DirectoryNameMatch.preferringExisting("ど偡匼腜悼", among: [folder]), folder)
+    }
+
+    // GB 18030 reads these Big5 bytes, and GBK has the same two bytes.
+    func testLatin1ReadingOfABig5TitleIsReused() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(DirectoryNameMatch.preferringExisting("︗沮遏", among: ["¦ì¾Ú¶ô"]), "¦ì¾Ú¶ô")
+    }
+
     func testJapaneseNamesHaveNoMojibakeRendering() {
         XCTAssertNil(DirectoryNameMatch.legacyMojibakeRendering(of: "ポケットモンスター"))
         XCTAssertNil(DirectoryNameMatch.legacyMojibakeRendering(of: "ﾓﾝｽﾀｰ"))

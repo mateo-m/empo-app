@@ -61,13 +61,17 @@ public enum DirectoryNameMatch {
     }
 
     /// The folder name that the decode chain of v0.15 and before gave
-    /// a title that the decoder reads as GB 18030 today. The bytes are
-    /// GBK, the code page of a Chinese Game.ini: GB 18030 gives a name
-    /// outside it four bytes a letter, which no such file has.
+    /// a title that the decoder reads as GB 18030 today. The bytes must
+    /// be GBK, the code page of a Chinese Game.ini: GB 18030 gives a
+    /// name outside it four bytes a letter, which no such file has. The
+    /// INI reader split lines on the next line character that Latin-1
+    /// reads in 0x85, so the old title ended there.
     private static func preGB18030Rendering(of name: String) -> String? {
-        guard let bytes = gbk.flatMap({ name.data(using: $0) }),
+        guard let bytes = Data.gb18030.flatMap({ name.data(using: $0) }),
+            gbk.flatMap({ String(data: bytes, encoding: $0) }) != nil,
             bytes.decodeAsLooseText() == name,
-            let old = bytes.decodeAsLooseTextBeforeGB18030(),
+            let old = bytes.decodeAsLooseTextBeforeGB18030()?
+                .components(separatedBy: .newlines).first,
             case let folder = GameFolderName.sanitize(old), folder != name
         else { return nil }
         return folder
