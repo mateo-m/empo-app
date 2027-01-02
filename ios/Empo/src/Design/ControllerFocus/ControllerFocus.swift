@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
 import SwiftUI
-import UIKit
 
 struct ControllerFocusTargetID: Hashable {
     private let raw = UUID()
@@ -14,6 +13,8 @@ struct ControllerFocusScopeID: Hashable {
 
 enum ControllerFocusDirection {
     case up, down, left, right
+
+    fileprivate var isSideways: Bool { self == .left || self == .right }
 }
 
 /// Which target of a page takes its first focus. Reading order decides
@@ -37,7 +38,8 @@ enum ControllerCommand: Equatable {
     case back
     /// The Y button.
     case more
-    /// A button that only the controller keyboard uses.
+    /// A button that types on the controller keyboard. Elsewhere, it runs
+    /// a shortcut of the screen.
     case type(ControllerKeyboardShortcut)
 }
 
@@ -50,33 +52,62 @@ final class ControllerFocusTarget {
     /// The target's frame comes from this view when a command needs it.
     /// Its superviews are the scroll views and the navigation controller
     /// around the target.
-    weak var anchor: UIView?
+    weak var anchor: PlatformView?
+    #if os(iOS)
     /// Set on a button that UIKit draws in a navigation bar. The bar is
     /// the anchor, and the item knows the button's frame.
     weak var barButton: UIBarButtonItem?
+    #endif
     var activate: () -> Void = {}
     var more: (() -> Void)?
     /// What right (1) and left (-1) do on a control that holds a value,
     /// in place of a move.
     var adjust: ((Int) -> Void)?
-    var priority = ControllerFocusPriority.normal
+    var assignedPriority = ControllerFocusPriority.normal
     /// The Back icon of a sheet that is past its first step. B presses it.
     var isBack = false
 
-    /// In window coordinates. Nil while the anchor is out of a window or
-    /// has no size.
+    var priority: ControllerFocusPriority {
+        #if os(macOS)
+        if assignedPriority == .normal, let anchor, ControllerFocusPlatform.isInToolbar(anchor) {
+            return .last
+        }
+        #endif
+        return assignedPriority
+    }
+
+    /// In coordinates that all targets of a scope share, with y down. Nil
+    /// while the anchor is out of a window or has no size.
     var frame: CGRect? {
         guard let anchor, let window = anchor.window else { return nil }
+        #if os(iOS)
         if let barButton { return barButton.frame(in: window) }
+        #endif
         guard !anchor.bounds.isEmpty else { return nil }
-        return anchor.convert(anchor.bounds, to: nil)
+        return ControllerFocusPlatform.frame(of: anchor, in: window)
+    }
+}
+
+/// What the Menu and shoulder buttons do on a screen.
+struct ControllerFocusShortcuts {
+    var menu: (() -> Void)?
+    var previous: (() -> Void)?
+    var next: (() -> Void)?
+
+    fileprivate func action(of button: ControllerKeyboardShortcut) -> (() -> Void)? {
+        switch button {
+        case .done: menu
+        case .caretLeft: previous
+        case .caretRight: next
+        case .shift, .symbols, .delete, .space: nil
+        }
     }
 }
 
 /// A view that fills a scope. It tells which screen the scope is on.
 @MainActor
 final class ControllerFocusScopeRoot {
-    weak var view: UIView?
+    weak var view: PlatformView?
 }
 
 /// The root content, a sheet, or a dialog. Only the top scope is
@@ -106,10 +137,11 @@ private final class ControllerFocusPlace {
     }
 }
 
-/// Focus for people who use Empo with a controller alone. iOS has no
-/// controller focus engine, so Empo keeps its own: the targets on
+/// Focus for people who use Empo with a controller alone. iOS and macOS
+/// have no controller focus engine, so Empo keeps its own: the targets on
 /// screen, the scopes, and the focused target. The focus ring shows
-/// while `isActive`, from the first controller input to the next touch.
+/// while `isActive`, from the first controller input to the next touch,
+/// click or key.
 @MainActor
 @Observable
 final class ControllerFocus {
@@ -123,17 +155,21 @@ final class ControllerFocus {
     var symbolNames: [PadButton: String] = [:]
     /// True while a game has the controller of a user who was navigating.
     @ObservationIgnored private var isYielded = false
-    /// How many web sign-ins are open. The prompt and the page take only
-    /// touches, and iOS still reports the app as active under them.
-    @ObservationIgnored var webSignIns = 0
+    /// How many things hold the focus still. A web sign-in does, because
+    /// its prompt and page take only touches and iOS still reports the app
+    /// as active under them. So does the setup of a controller, which
+    /// reads each press itself.
+    @ObservationIgnored var pauses = 0
 
-    @ObservationIgnored weak var window: UIWindow?
+    /// The window that takes the input. On the Mac, this is the key window.
+    @ObservationIgnored weak var window: PlatformWindow?
     @ObservationIgnored private var targets: [ControllerFocusTargetID: Registration] = [:]
     @ObservationIgnored private var scopes: [ControllerFocusScopeID: ControllerFocusScope] = [:]
     /// What the keyboard buttons do in each scope that shows the controller
     /// keyboard. The content of a sheet appears before its scope opens.
     @ObservationIgnored private var keyboards:
         [ControllerFocusScopeID: (ControllerKeyboardShortcut) -> Void] = [:]
+    @ObservationIgnored private var shortcuts: [ControllerFocusScopeID: ControllerFocusShortcuts] = [:]
     @ObservationIgnored private var nextOrder = 0
     @ObservationIgnored private var pendingMove: PendingMove?
     /// The scrolls that bring the focused target into view.
@@ -144,8 +180,10 @@ final class ControllerFocus {
     /// The targets of a sheet step that the user went back from, until the
     /// step before it is in place again.
     @ObservationIgnored private var leavingStep: Set<ControllerFocusTargetID> = []
+    #if os(iOS)
     @ObservationIgnored private var barButtons: [ControllerFocusTarget] = []
     @ObservationIgnored private let barRing = ControllerFocusBarRing()
+    #endif
 
     private struct Registration {
         let target: ControllerFocusTarget
@@ -163,7 +201,15 @@ final class ControllerFocus {
     /// the controller to the sheet for that time.
     private(set) var hasScopeOverRoot = false
 
-    private var topScope: ControllerFocusScope? { scopes.values.max { $0.order < $1.order } }
+    private var topScope: ControllerFocusScope? {
+        #if os(macOS)
+        // Each sheet is a window of its own, and other windows can be open.
+        let scopes = scopes.values.filter { $0.root.view?.window === window }
+        #else
+        let scopes = scopes.values
+        #endif
+        return scopes.max { $0.order < $1.order }
+    }
 
     private var keyboard: ((ControllerKeyboardShortcut) -> Void)? {
         topScope.flatMap { keyboards[$0.id] }
@@ -189,6 +235,7 @@ final class ControllerFocus {
 
     func closeScope(_ id: ControllerFocusScopeID) {
         keyboards[id] = nil
+        shortcuts[id] = nil
         guard scopes.removeValue(forKey: id) != nil else { return }
         leavingStep = []
         pendingMove = nil
@@ -205,6 +252,10 @@ final class ControllerFocus {
         keyboards[scope] = keyboard
     }
 
+    func setShortcuts(_ shortcuts: ControllerFocusShortcuts, in scope: ControllerFocusScopeID) {
+        self.shortcuts[scope] = shortcuts
+    }
+
     func symbolName(of button: PadButton) -> String {
         symbolNames[button] ?? button.symbolName
     }
@@ -212,7 +263,7 @@ final class ControllerFocus {
     /// Closes the sheet that covers the screen of `scope`.
     func closeSheet(over scope: ControllerFocusScopeID?) {
         guard let scope, let root = scopes[scope]?.root.view else { return }
-        ControllerFocusUIKit.closeSheet(over: root)
+        ControllerFocusPlatform.closeSheet(over: root)
     }
 
     func register(_ target: ControllerFocusTarget, in scope: ControllerFocusScopeID) {
@@ -223,9 +274,10 @@ final class ControllerFocus {
         targets[target.id] = nil
     }
 
+    #if os(iOS)
     private func registerBarButtons() {
         guard let scope = topScope?.id else { return }
-        let front = ControllerFocusUIKit.barButtons(in: window)
+        let front = ControllerFocusPlatform.barButtons(in: window)
         let items = front?.all ?? []
         barButtons.removeAll { target in
             guard !items.contains(where: { $0 === target.barButton }) else { return false }
@@ -236,11 +288,18 @@ final class ControllerFocus {
             let target = ControllerFocusTarget()
             target.anchor = front?.bar
             target.barButton = item
-            target.priority = .last
-            target.activate = { [weak item] in item.map(ControllerFocusUIKit.press) }
+            target.assignedPriority = .last
+            target.activate = { [weak item] in item.map(ControllerFocusPlatform.press) }
             barButtons.append(target)
         }
         for target in barButtons { register(target, in: scope) }
+    }
+    #endif
+
+    private func updateBarRing(around target: ControllerFocusTarget?) {
+        #if os(iOS)
+        barRing.update(around: target)
+        #endif
     }
 
     // MARK: - Input
@@ -250,11 +309,15 @@ final class ControllerFocus {
     func handle(_ command: ControllerCommand) {
         pendingMove = nil
         guard !isCovered else {
-            if command == .back { ControllerFocusUIKit.dismissShareSheet(in: window) }
+            #if os(iOS)
+            if command == .back { ControllerFocusPlatform.dismissShareSheet(in: window) }
+            #endif
             return
         }
+        #if os(iOS)
         registerBarButtons()
-        defer { barRing.update(around: focusedTarget) }
+        #endif
+        defer { updateBarRing(around: focusedTarget) }
         if command == .back {
             isActive = true
             back()
@@ -262,14 +325,21 @@ final class ControllerFocus {
         }
         if let keyboard, let shortcut = command.shortcut {
             isActive = true
-            if !ControllerFocusUIKit.isOpening(in: window) { keyboard(shortcut) }
+            if !ControllerFocusPlatform.isOpening(in: window) { keyboard(shortcut) }
+            return
+        }
+        if case .type(let button) = command, isActive || button == .done, let topScope,
+            let run = shortcuts[topScope.id]?.action(of: button)
+        {
+            isActive = true
+            run()
             return
         }
         guard isActive, let current = focusedTarget else {
             isActive = true
             resolveFocus()
             if let focusedTarget {
-                revealScrolls = ControllerFocusUIKit.reveal(focusedTarget)
+                revealScrolls = ControllerFocusPlatform.reveal(focusedTarget)
             } else if case .move(let direction) = command {
                 scrollText(direction)
             }
@@ -280,7 +350,7 @@ final class ControllerFocus {
         case .move(.left) where current.adjust != nil: current.adjust?(-1)
         case .move(.right) where current.adjust != nil: current.adjust?(1)
         case .move(let direction): move(direction, from: current)
-        case .activate where ControllerFocusUIKit.isOpening(in: window): break
+        case .activate where ControllerFocusPlatform.isOpening(in: window): break
         case .activate where current.isBack: pressBack(current)
         case .activate: current.activate()
         case .more: current.more?()
@@ -297,7 +367,9 @@ final class ControllerFocus {
             isActive = true
         }
         guard isActive, !isCovered else { return }
+        #if os(iOS)
         registerBarButtons()
+        #endif
         if let pendingMove, let current = focusedTarget {
             if moveFocus(pendingMove.direction, from: current) || pendingMove.scroll.isDone {
                 self.pendingMove = nil
@@ -308,13 +380,13 @@ final class ControllerFocus {
             // page, so the target can still be cut off at the end.
             if !revealScrolls.isEmpty, revealScrolls.allSatisfy(\.isDone) {
                 revealScrolls = []
-                _ = ControllerFocusUIKit.reveal(current)
+                _ = ControllerFocusPlatform.reveal(current)
             }
             remember(current)
         } else {
             resolveFocus()
         }
-        barRing.update(around: focusedTarget)
+        updateBarRing(around: focusedTarget)
     }
 
     /// Hides the ring while a game has the controller. The next tick shows
@@ -329,16 +401,16 @@ final class ControllerFocus {
         isActive = false
         isYielded = false
         pendingMove = nil
-        barRing.update(around: nil)
+        updateBarRing(around: nil)
     }
 
     /// True while a screen that is not the top scope is in front: a
     /// system alert, a share sheet, or a sheet on its way in or out. The
     /// controller must not act on what is under it.
     private var isCovered: Bool {
-        guard webSignIns == 0 else { return true }
+        guard pauses == 0 else { return true }
         guard let window, let topScope else { return false }
-        return !ControllerFocusUIKit.isInFront(topScope.root.view, in: window)
+        return !ControllerFocusPlatform.isInFront(topScope.root.view, in: window)
     }
 
     // MARK: - Focus
@@ -362,13 +434,13 @@ final class ControllerFocus {
     }
 
     private func page(of target: ControllerFocusTarget) -> AnyObject? {
-        target.anchor.flatMap(ControllerFocusUIKit.frontPage(of:))
+        target.anchor.flatMap(ControllerFocusPlatform.frontPage(of:))
     }
 
     private func focus(_ target: ControllerFocusTarget) {
         focusedID = target.id
         remember(target)
-        if isActive { revealScrolls = ControllerFocusUIKit.reveal(target) }
+        if isActive { revealScrolls = ControllerFocusPlatform.reveal(target) }
     }
 
     /// The later steps of a sheet share its page, and only the first one
@@ -390,11 +462,12 @@ final class ControllerFocus {
 
     private func move(_ direction: ControllerFocusDirection, from current: ControllerFocusTarget) {
         guard !moveFocus(direction, from: current) else { return }
-        guard let scrollView = ControllerFocusUIKit.scrollView(around: current, thatMoves: direction) else {
+        guard let scrollView = ControllerFocusPlatform.scrollView(around: current, thatMoves: direction)
+        else {
             scrollText(direction)
             return
         }
-        let scroll = ControllerFocusUIKit.step(scrollView, direction)
+        let scroll = ControllerFocusPlatform.step(scrollView, direction)
         pendingMove = PendingMove(direction: direction, scroll: scroll)
     }
 
@@ -404,9 +477,9 @@ final class ControllerFocus {
         guard let root = topScope?.root.view else { return }
         let anchors = reachable.compactMap(\.target.anchor)
         guard
-            let text = ControllerFocusUIKit.scrollView(on: root, without: anchors, thatMoves: direction)
+            let text = ControllerFocusPlatform.scrollView(on: root, without: anchors, thatMoves: direction)
         else { return }
-        _ = ControllerFocusUIKit.step(text, direction)
+        _ = ControllerFocusPlatform.step(text, direction)
     }
 
     /// The focus leaves a scroll view only once it is at its end, so a
@@ -415,10 +488,11 @@ final class ControllerFocus {
     private func moveFocus(_ direction: ControllerFocusDirection, from current: ControllerFocusTarget) -> Bool
     {
         guard let origin = current.frame else { return false }
-        let scrollView = ControllerFocusUIKit.scrollView(around: current, thatMoves: direction)
+        let scrollView = ControllerFocusPlatform.scrollView(around: current, thatMoves: direction)
         let candidates = reachable.filter { candidate in
             candidate.target !== current
                 && scrollView.map { candidate.target.anchor?.isDescendant(of: $0) == true } ?? true
+                && !isInOtherRow(candidate, current: current, origin: origin, direction: direction)
         }
         let frames = candidates.map { (id: $0.target.id, frame: $0.frame) }
         let next =
@@ -427,8 +501,31 @@ final class ControllerFocus {
             ?? (keyboard == nil
                 ? nil : Self.wrappedTarget(from: origin, direction: direction, candidates: frames))
         guard let next, let target = targets[next]?.target else { return false }
-        focus(target)
+        let list = list(of: current)
+        let rows = candidates.filter { list != nil && self.list(of: $0.target) === list }
+            .map { (id: $0.target.id, frame: $0.frame) }
+        let skipped = target.frame.flatMap {
+            Self.rowTarget(from: origin, to: $0, direction: direction, candidates: rows)
+        }
+        focus(skipped.flatMap { targets[$0]?.target } ?? target)
         return true
+    }
+
+    private func list(of target: ControllerFocusTarget) -> PlatformView? {
+        target.anchor.flatMap { ControllerFocusPlatform.scrollViews(around: $0).first }
+    }
+
+    /// Left and right stay in the row of a list. A close button or a toolbar
+    /// sits over the content, so they do not go there from another row.
+    private func isInOtherRow(
+        _ candidate: (target: ControllerFocusTarget, frame: CGRect), current: ControllerFocusTarget,
+        origin: CGRect, direction: ControllerFocusDirection
+    ) -> Bool {
+        guard direction.isSideways,
+            candidate.frame.maxY <= origin.minY || candidate.frame.minY >= origin.maxY
+        else { return false }
+        if candidate.target.priority == .last, current.priority != .last { return true }
+        return list(of: current).map { $0 === list(of: candidate.target) } ?? false
     }
 
     /// Gives the page in front its focus. A close button takes it only
@@ -466,7 +563,7 @@ final class ControllerFocus {
                 $0.frame.distance(to: place.frame) < $1.frame.distance(to: place.frame)
             }?.target
         }
-        let visible = safe.filter { ControllerFocusUIKit.isOnScreen($0.target) }
+        let visible = safe.filter { ControllerFocusPlatform.isOnScreen($0.target) }
         let pools = [
             candidates.filter { $0.target.priority == .first },
             visible.filter { $0.target.priority == .normal },
@@ -485,12 +582,14 @@ final class ControllerFocus {
             pressBack(backIcon)
             return
         }
-        if ControllerFocusUIKit.popNavigation(around: focusedTarget, in: window) { return }
-        if let leading = ControllerFocusUIKit.barButtons(in: window)?.leading {
-            ControllerFocusUIKit.press(leading)
+        #if os(iOS)
+        if ControllerFocusPlatform.popNavigation(around: focusedTarget, in: window) { return }
+        if let leading = ControllerFocusPlatform.barButtons(in: window)?.leading {
+            ControllerFocusPlatform.press(leading)
             return
         }
-        guard let dismiss = topScope?.dismiss, ControllerFocusUIKit.topPresentationCanDismiss(in: window)
+        #endif
+        guard let dismiss = topScope?.dismiss, ControllerFocusPlatform.topPresentationCanDismiss(in: window)
         else { return }
         dismiss()
     }
@@ -514,7 +613,8 @@ final class ControllerFocus {
     /// so a move never lands on a neighbor in the same row or on a card
     /// around the origin. Among those, the one with the least distance
     /// along the move wins, with three times the gap across the move
-    /// added, so a target in line beats a nearer one off to the side.
+    /// added, so a target in line beats a nearer one off to the side. Left
+    /// and right stay in the row while it has a target on that side.
     static func nextTarget(
         from origin: CGRect,
         direction: ControllerFocusDirection,
@@ -522,16 +622,39 @@ final class ControllerFocus {
     ) -> ControllerFocusTargetID? {
         let from = AxisRect(origin, direction)
         return candidates.compactMap {
-            candidate -> (id: ControllerFocusTargetID, score: CGFloat, frame: CGRect)? in
+            candidate -> (id: ControllerFocusTargetID, score: CGFloat, frame: CGRect, leavesRow: Bool)? in
             let to = AxisRect(candidate.frame, direction)
             guard to.alongMin >= from.alongMid, to.alongMax > from.alongMax else { return nil }
             let along = max(0, to.alongMin - from.alongMax)
             let across = max(0, max(from.crossMin, to.crossMin) - min(from.crossMax, to.crossMax))
             let offset = abs(from.crossMid - to.crossMid)
-            return (candidate.id, along + 3 * across + offset / 20, candidate.frame)
+            return (
+                candidate.id, along + 3 * across + offset / 20, candidate.frame,
+                direction.isSideways && across > 0
+            )
         }
-        .min { $0.score != $1.score ? $0.score < $1.score : readsBefore($0.frame, $1.frame) }?
+        .min {
+            if $0.leavesRow != $1.leavesRow { return $1.leavesRow }
+            return $0.score != $1.score ? $0.score < $1.score : readsBefore($0.frame, $1.frame)
+        }?
         .id
+    }
+
+    /// The nearest row that an up or down move to `destination` would skip.
+    /// The only control of a row can sit at its far end, where a target of a
+    /// later row that is more in line wins.
+    static func rowTarget(
+        from origin: CGRect, to destination: CGRect, direction: ControllerFocusDirection,
+        candidates: [(id: ControllerFocusTargetID, frame: CGRect)]
+    ) -> ControllerFocusTargetID? {
+        guard !direction.isSideways else { return nil }
+        let from = AxisRect(origin, direction)
+        let end = AxisRect(destination, direction).alongMin
+        func offset(_ rect: AxisRect) -> CGFloat { abs(rect.crossMid - from.crossMid) }
+        return candidates.map { (id: $0.id, rect: AxisRect($0.frame, direction)) }
+            .filter { $0.rect.alongMin >= from.alongMax && $0.rect.alongMax <= end }
+            .min { ($0.rect.alongMin, offset($0.rect)) < ($1.rect.alongMin, offset($1.rect)) }?
+            .id
     }
 
     /// A row can hold buttons of its own. Right or left goes from the row
@@ -542,7 +665,7 @@ final class ControllerFocus {
         direction: ControllerFocusDirection,
         candidates: [(id: ControllerFocusTargetID, frame: CGRect)]
     ) -> ControllerFocusTargetID? {
-        guard direction == .left || direction == .right else { return nil }
+        guard direction.isSideways else { return nil }
         func middle(_ frame: CGRect) -> CGFloat { AxisRect(frame, direction).alongMid }
         let ahead = candidates.filter { middle($0.frame) > middle(origin) }
         let inside = ahead.filter { origin.contains($0.frame) }
@@ -558,7 +681,7 @@ final class ControllerFocus {
         direction: ControllerFocusDirection,
         candidates: [(id: ControllerFocusTargetID, frame: CGRect)]
     ) -> ControllerFocusTargetID? {
-        guard direction == .left || direction == .right else { return nil }
+        guard direction.isSideways else { return nil }
         return candidates.filter { $0.frame.minY < origin.midY && $0.frame.maxY > origin.midY }
             .min { AxisRect($0.frame, direction).alongMin < AxisRect($1.frame, direction).alongMin }?
             .id
@@ -568,7 +691,7 @@ final class ControllerFocus {
     private static func readsBefore(_ a: CGRect, _ b: CGRect) -> Bool {
         let rowTolerance: CGFloat = 8
         if abs(a.minY - b.minY) > rowTolerance { return a.minY < b.minY }
-        return UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft
+        return PlatformApplication.shared.userInterfaceLayoutDirection == .rightToLeft
             ? a.maxX > b.maxX : a.minX < b.minX
     }
 }

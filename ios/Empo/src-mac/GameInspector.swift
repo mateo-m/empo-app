@@ -26,6 +26,21 @@ struct GameInspector: View {
     }
 }
 
+struct GameInfoSheet: View {
+    let model: LibraryWindowModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        GameInspector(model: model)
+            .frame(width: 440, height: 560)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+    }
+}
+
 private struct GameStatusView: View {
     let game: GameEntry
 
@@ -106,25 +121,23 @@ private struct GameInfoForm: View {
                     )
                     .elevatedShadow()
 
-                    Menu("Change Game Artwork") {
-                        Button("Choose Image…") { isChoosingArtwork = true }
-                        if hasCustomArtwork {
-                            Button("Use Original Artwork", action: removeArtwork)
-                        }
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.link)
-                    .fixedSize()
+                    // swiftlint:disable:next controller_focus_control
+                    Menu("Change Game Artwork") { artworkItems }
+                        .menuStyle(.button)
+                        .buttonStyle(.link)
+                        .fixedSize()
+                        .controllerFocusMenu(String(localized: "Change Game Artwork")) { artworkItems }
 
                     TextField("Title", text: $customTitle, prompt: Text(originalTitle))
                         .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.center)
                         .onSubmit(saveTitle)
                         .accessibilityLabel("Edit game title")
+                        .controllerKeyboard("Title", text: $customTitle, onDismiss: saveTitle)
 
                     HStack {
                         Button("Play") { model.play(game) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.empoProminent)
                         Button("Game Settings…") { openWindow(id: GameSettingsWindow.id, value: game.id) }
                     }
                 }
@@ -199,6 +212,13 @@ private struct GameInfoForm: View {
         .task {
             guard settings.debugLogs, let core = GameCores.core(forGameAt: container.gameURL) else { return }
             runtimeRows = await core.infoRows(for: container)
+        }
+    }
+
+    @ViewBuilder private var artworkItems: some View {
+        Button("Choose Image…") { isChoosingArtwork = true }
+        if hasCustomArtwork {
+            Button("Use Original Artwork", action: removeArtwork)
         }
     }
 

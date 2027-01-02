@@ -11,7 +11,7 @@ struct GameCoresView: View {
     }
 
     var body: some View {
-        List {
+        Form {
             Section {
                 if cores.isEmpty {
                     Text("This build has no game core.")
@@ -35,6 +35,7 @@ struct GameCoresView: View {
                                     .textSelection(.enabled)
                             }
                             .padding(.vertical, Spacing.xxs)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
@@ -44,6 +45,7 @@ struct GameCoresView: View {
                 )
             }
         }
+        .formStyle(.grouped)
         #if os(iOS)
         .navigationTitle("Game cores")
         .navigationBarTitleDisplayMode(.inline)

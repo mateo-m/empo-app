@@ -17,6 +17,8 @@ final class SDLControllers {
     var isAppActive: () -> Bool = { NSApp.isActive }
 
     private var listeners: [UUID: (SDL_Event) -> Void] = [:]
+    /// SDL reads the pads only when the app pumps its events. It has no
+    /// callback for new input.
     private var pump: Timer?
     /// The mapping line that SDL has now for each controller GUID.
     private var appliedMappings: [String: String] = [:]
@@ -42,13 +44,7 @@ final class SDLControllers {
             // events that came while no one listened are old.
             SDL_PumpEvents()
             SDL_FlushEvents(SDL_EVENT_FIRST.rawValue, SDL_EVENT_LAST.rawValue)
-            // SDL reads the pads only when the app pumps its events. It
-            // has no callback for new input.
-            let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { _ in
-                MainActor.assumeIsolated { SDLControllers.shared.pumpEvents() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            pump = timer
+            setPumpInterval()
         }
         let id = UUID()
         listeners[id] = handler
@@ -63,13 +59,29 @@ final class SDLControllers {
         }
     }
 
-    private func pumpEvents() {
+    /// With no controller, the pump only finds the next one that connects.
+    /// In the background, it only keeps the state of the pads fresh for the
+    /// moment when the app becomes active.
+    private func setPumpInterval() {
+        let interval = !SDL_HasJoystick() ? 0.5 : isAppActive() ? 1.0 / 120 : 1.0 / 20
+        guard pump?.timeInterval != interval else { return }
+        pump?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { _ in
+            MainActor.assumeIsolated { SDLControllers.shared.pumpEvents() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        pump = timer
+    }
+
+    func pumpEvents() {
         var event = SDL_Event()
         while SDL_PollEvent(&event) {
             for listener in listeners.values {
                 listener(event)
             }
         }
+        // A listener can have removed the last one.
+        if pump != nil { setPumpInterval() }
     }
 
     /// SDL reloads the open pads of a mapping each time it gets that

@@ -4,6 +4,27 @@
 import SwiftUI
 import UIKit
 
+typealias PlatformApplication = UIApplication
+typealias PlatformView = UIView
+typealias PlatformWindow = UIWindow
+
+/// The view that places a target or a scope on screen.
+struct ControllerFocusAnchor: UIViewRepresentable {
+    let attach: (UIView) -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        attach(view)
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        attach(view)
+    }
+}
+
 /// An animated scroll of the engine, and where it ends.
 struct ControllerFocusScroll {
     weak var scrollView: UIScrollView?
@@ -49,7 +70,7 @@ final class ControllerFocusBarRing: UIView {
 /// and navigation stacks are UIKit views and controllers, and a target's
 /// anchor view sits inside them.
 @MainActor
-enum ControllerFocusUIKit {
+enum ControllerFocusPlatform {
     /// The room kept between a revealed target and the edge of its
     /// scroll view, past the focus ring.
     private static let revealMargin = Spacing.xl + ControllerFocusRing.outset
@@ -57,6 +78,10 @@ enum ControllerFocusUIKit {
     /// How much of the visible height one scroll step moves, so the rows
     /// that were at the edge stay in view.
     private static let stepFraction: CGFloat = 0.6
+
+    static func frame(of view: UIView, in window: UIWindow) -> CGRect {
+        view.convert(view.bounds, to: window)
+    }
 
     /// Returns the scrolls it started.
     static func reveal(_ target: ControllerFocusTarget) -> [ControllerFocusScroll] {
@@ -270,6 +295,12 @@ enum ControllerFocusUIKit {
         share.presentingViewController?.dismiss(animated: true)
     }
 
+    /// A touch can have left the iOS keyboard open.
+    static func closeSystemKeyboard() {
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     /// An active search field is a presented controller too, but the
     /// screen it searches stays in front.
     private static func topPresented(in window: UIWindow?) -> UIViewController? {
@@ -282,7 +313,8 @@ enum ControllerFocusUIKit {
         return top
     }
 
-    private static func scrollViews(around view: UIView) -> [UIScrollView] {
+    /// The innermost first.
+    static func scrollViews(around view: UIView) -> [UIScrollView] {
         sequence(first: view.superview) { $0?.superview }
             .compactMap { $0 as? UIScrollView }
             .filter(\.isScrollEnabled)

@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct LibraryWindow: View {
     @State private var model = LibraryWindowModel()
     @State private var isDropTargeted = false
+    @State private var showsControllerMenu = false
+    @State private var showsControllerSearch = false
     @Environment(\.appSettings) private var settings
     @Environment(\.openURL) private var openURL
 
@@ -39,12 +41,20 @@ struct LibraryWindow: View {
                 if case .success(let urls) = result { model.importGames(urls) }
             }
             .modifier(LibraryAlerts(model: model))
-            .sheet(item: importPromptBinding) { prompt in
+            .empoSheet(item: importPromptBinding) { prompt in
                 ImportChoiceSheet(
                     prompt: prompt,
                     onCancel: model.importPipeline.cancelChoice,
                     onConfirm: model.importPipeline.confirmChoice(_:approvedUpdateIDs:))
             }
+            .empoSheet(isPresented: $model.showsInfoSheet, onDismiss: model.infoSheetClosed) {
+                GameInfoSheet(model: model)
+            }
+            .controllerFocusShortcuts(ControllerFocusShortcuts(menu: { showsControllerMenu = true }))
+            .controllerMenuSheet(String(localized: "Menu"), isPresented: $showsControllerMenu) {
+                ControllerMenuItems { showsControllerSearch = true }
+            }
+            .controllerKeyboard("Search games", isPresented: $showsControllerSearch, text: $model.search)
             .focusedSceneValue(\.libraryWindow, model)
             .tint(.brand)
             .onChange(of: settings.librarySortOption, initial: true) { model.refreshSizesIfNeeded() }
@@ -81,16 +91,24 @@ struct LibraryWindow: View {
         ToolbarItem(placement: .navigation) {
             Button("Import Games…", systemImage: "plus") { model.showsImporter = true }
                 .help("Import a game folder or archive")
+                .toolbarControllerFocus()
         }
         ToolbarItemGroup {
+            // swiftlint:disable:next controller_focus_control
             Picker("View", selection: $settings.libraryDisplayMode) {
                 Label("Grid", systemImage: "square.grid.2x2").tag(LibraryDisplayMode.grid)
                 Label("List", systemImage: "list.bullet").tag(LibraryDisplayMode.list)
             }
             .pickerStyle(.segmented)
+            .controllerFocusable {
+                settings.libraryDisplayMode = settings.libraryDisplayMode == .grid ? .list : .grid
+            }
             .help("Show games as a grid or a list")
+            .toolbarControllerFocus()
 
+            // swiftlint:disable:next controller_focus_control
             Menu("Sort By", systemImage: "arrow.up.arrow.down") {
+                // swiftlint:disable:next controller_focus_control
                 Picker("Sort By", selection: $settings.librarySortOption) {
                     ForEach(LibrarySortOption.groups) { group in
                         Section {
@@ -105,6 +123,24 @@ struct LibraryWindow: View {
                 .pickerStyle(.inline)
             }
             .help("Sort games")
+            .controllerFocusMenu(String(localized: "Sort By")) {
+                ForEach(LibrarySortOption.groups.flatMap(\.options), id: \.self) { option in
+                    ControllerMenuOption(isSelected: settings.librarySortOption == option) {
+                        settings.librarySortOption = option
+                    } label: {
+                        Text(option.label)
+                    }
+                }
+            }
+            .toolbarControllerFocus()
+        }
+        if ControllerFocus.shared.isActive {
+            ToolbarItem {
+                Button("Menu", systemImage: ControllerFocus.shared.symbolName(of: .menu)) {
+                    showsControllerMenu = true
+                }
+                .toolbarControllerFocus()
+            }
         }
         if case .available(let latestVersion, let releaseURL) = MacUpdates.shared.status {
             ToolbarItem(placement: .primaryAction) {
@@ -112,6 +148,7 @@ struct LibraryWindow: View {
                     openURL(releaseURL)
                 }
                 .labelStyle(.titleAndIcon)
+                .toolbarControllerFocus()
             }
         }
     }
@@ -121,6 +158,29 @@ struct LibraryWindow: View {
             get: { model.importPipeline.activePrompt },
             set: { if $0 == nil { model.importPipeline.dismissPrompt() } }
         )
+    }
+}
+
+extension View {
+    /// The games take the first focus, and the toolbar would clip a ring
+    /// around its controls.
+    fileprivate func toolbarControllerFocus() -> some View {
+        controllerFocusPriority(.last).controllerFocusRingInside()
+    }
+}
+
+/// The items of the menu bar that no control in a window has, because a
+/// controller cannot reach the menu bar.
+private struct ControllerMenuItems: View {
+    let onSearch: () -> Void
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("Search games", action: onSearch)
+        Button("Settings…") { openSettings() }
+        if UpdateChecker.isSideloadBuild { CheckForUpdatesButton() }
+        HelpMenuItems()
+        Button("Quit \(AppInfo.name)") { NSApp.terminate(nil) }
     }
 }
 
@@ -142,7 +202,7 @@ private struct EmptyLibraryView: View {
             Text("Import a game folder or archive, or drag one into this window.")
         } actions: {
             Button("Import Games…", action: onImport)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.empoProminent)
         }
     }
 }
@@ -171,7 +231,7 @@ private struct LibraryAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
+            .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
             .modifier(
                 DeleteGameDialogs(
                     game: $model.gameToDelete,

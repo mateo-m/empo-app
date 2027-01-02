@@ -38,6 +38,12 @@ struct LibraryTable: View {
                     }
                 }
                 .opacity(game.isDeleting ? Alpha.disabled : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .controllerFocusable(onFocus: { model.selection = game.id }, action: { model.play(game) })
+                .controllerFocusMoreMenu(game.title) { GameContextMenu(game: game, model: model) }
+                .controllerFocusRingInside()
+                // The focused row is selected, which fills it with the brand color.
+                .controllerFocusRingColor(.white)
             }
             .width(min: 200, ideal: 320)
 
@@ -74,6 +80,7 @@ struct LibraryTable: View {
                 TableRow(game)
             }
         }
+        // swiftlint:disable:next controller_focus_control
         .contextMenu(forSelectionType: GameEntry.ID.self) { ids in
             if let id = ids.first, let game = model.games.first(where: { $0.id == id }) {
                 GameContextMenu(game: game, model: model)
@@ -134,7 +141,13 @@ struct GameContextMenu: View {
         Divider()
         Button("Get Info") {
             model.selection = game.id
-            model.showsInspector = true
+            // The controller focus would select other games on its way to
+            // the inspector.
+            if ControllerFocus.shared.isActive {
+                model.showsInfoSheet = true
+            } else {
+                model.showsInspector = true
+            }
         }
         Button("Game Settings…") { openWindow(id: GameSettingsWindow.id, value: game.id) }
             .disabled(!isReady)

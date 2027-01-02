@@ -5,17 +5,54 @@ import AppKit
 import SwiftUI
 
 struct MacSettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralSettings()
-                .tabItem { Label("General", systemImage: "gearshape") }
-            ControllerButtonsForm(game: nil).frame(height: 560)
-                .tabItem { Label("Controller", systemImage: "gamecontroller") }
-            AdvancedSettings()
-                .tabItem { Label("Advanced", systemImage: "wrench.and.screwdriver") }
+    private enum Tab: Int {
+        case general, controller, advanced
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .general: "General"
+            case .controller: "Controller"
+            case .advanced: "Advanced"
+            }
         }
+    }
+
+    @State private var tab = Tab.general
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if ControllerFocus.shared.isActive {
+                HStack(spacing: Spacing.lg) {
+                    Image(systemName: ControllerFocus.shared.symbolName(of: .leftShoulder))
+                    Text(tab.title).fontWeight(.semibold)
+                    Image(systemName: ControllerFocus.shared.symbolName(of: .rightShoulder))
+                }
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .padding(.top, Spacing.lg)
+                .accessibilityHidden(true)
+            }
+            TabView(selection: $tab) {
+                GeneralSettings()
+                    .tabItem { Label(Tab.general.title, systemImage: "gearshape") }
+                    .tag(Tab.general)
+                ControllerButtonsForm(game: nil).frame(height: 560)
+                    .tabItem { Label(Tab.controller.title, systemImage: "gamecontroller") }
+                    .tag(Tab.controller)
+                AdvancedSettings()
+                    .tabItem { Label(Tab.advanced.title, systemImage: "wrench.and.screwdriver") }
+                    .tag(Tab.advanced)
+            }
+        }
+        .controllerFocusShortcuts(
+            ControllerFocusShortcuts(previous: { select(offset: -1) }, next: { select(offset: 1) })
+        )
         .frame(width: 540)
         .tint(.brand)
+    }
+
+    private func select(offset: Int) {
+        tab = Tab(rawValue: tab.rawValue + offset) ?? tab
     }
 }
 
@@ -71,10 +108,16 @@ private struct AdvancedSettings: View {
                     description: "Saves a log for each play session."
                 )
                 if settings.debugLogs {
+                    // swiftlint:disable:next controller_focus_control
                     Stepper(value: $settings.maxLogFiles, in: 5...100, step: 5) {
                         Text("Keep last \(settings.maxLogFiles) logs per game")
                         Text("\(AppInfo.name) deletes older logs each time you start a game.")
                     }
+                    .controllerFocusAdjustable(
+                        Binding(
+                            get: { Double(settings.maxLogFiles) },
+                            set: { settings.maxLogFiles = Int($0) }
+                        ), in: 5...100, step: 5)
                 }
             } footer: {
                 Text("Use these if a game misbehaves or you want to report a bug.")

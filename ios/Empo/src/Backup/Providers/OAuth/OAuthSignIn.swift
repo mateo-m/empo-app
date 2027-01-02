@@ -176,8 +176,8 @@ final class OAuthSignIn {
                 earlier.cancel { continuation.resume() }
             }
         }
-        ControllerFocus.shared.webSignIns += 1
-        defer { ControllerFocus.shared.webSignIns -= 1 }
+        ControllerFocus.shared.pauses += 1
+        defer { ControllerFocus.shared.pauses -= 1 }
         var mine: OIDExternalUserAgentSession?
         let state = try await withCheckedThrowingContinuation {
             (continuation: CheckedContinuation<OIDAuthState?, Error>) in

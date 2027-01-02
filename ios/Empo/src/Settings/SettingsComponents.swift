@@ -14,7 +14,7 @@ struct SettingsToggle: View {
             Text(title)
             Text(description)
         }
-        .toggleStyle(.checkbox)
+        .toggleStyle(.empoCheckbox)
         #else
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Toggle(title, isOn: $isOn)

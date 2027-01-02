@@ -83,6 +83,26 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(next, row.id)
     }
 
+    func testRightStaysInTheRowWhileItHasATargetThere() {
+        let button = CGRect(x: 0, y: 0, width: 40, height: 40)
+        let farInRow = (id: ControllerFocusTargetID(), frame: CGRect(x: 300, y: 0, width: 40, height: 40))
+        let nearBelow = (id: ControllerFocusTargetID(), frame: CGRect(x: 50, y: 50, width: 40, height: 40))
+        let next = ControllerFocus.nextTarget(
+            from: button, direction: .right, candidates: [nearBelow, farInRow])
+        XCTAssertEqual(next, farInRow.id)
+    }
+
+    func testRightFromARowDoesNotGoToTheCloseButtonOverIt() {
+        let close = addTarget("close", CGRect(x: 350, y: 0, width: 50, height: 50), in: root)
+        close.assignedPriority = .last
+        let row = addTarget("row", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        focus.handle(.activate)
+        focus.handle(.move(.right))
+        XCTAssertEqual(focus.focusedID, row.id)
+        focus.handle(.move(.up))
+        XCTAssertEqual(focus.focusedID, close.id)
+    }
+
     func testAMoveNeverLandsOnACardAroundTheOrigin() {
         let card = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let stopButton = CGRect(x: 20, y: 20, width: 40, height: 40)
@@ -98,6 +118,16 @@ final class ControllerFocusTests: XCTestCase {
         )
 
         XCTAssertNil(ControllerFocus.nextTarget(from: gear, direction: .down, candidates: [importButton]))
+    }
+
+    func testOfTwoSkippedControlsSideBySideTheOneInLineGetsTheFocus() {
+        let origin = CGRect(x: 250, y: 0, width: 100, height: 40)
+        let destination = CGRect(x: 250, y: 200, width: 100, height: 40)
+        let left = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 100, width: 50, height: 40))
+        let right = (id: ControllerFocusTargetID(), frame: CGRect(x: 400, y: 100, width: 50, height: 40))
+        XCTAssertEqual(
+            ControllerFocus.rowTarget(
+                from: origin, to: destination, direction: .down, candidates: [left, right]), right.id)
     }
 
     func testRightEntersAButtonInsideARowAndLeftGoesBackToTheRow() {
@@ -239,6 +269,35 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, near.id)
     }
 
+    func testDownDoesNotSkipARowWhoseControlIsAtItsFarEnd() {
+        let list = UIScrollView(frame: content.bounds)
+        content.addSubview(list)
+        addTarget("toggle", CGRect(x: 0, y: 0, width: 100, height: 40), in: root, on: list)
+        let menu = addTarget("menu", CGRect(x: 250, y: 60, width: 50, height: 40), in: root, on: list)
+        let button = addTarget("button", CGRect(x: 0, y: 180, width: 100, height: 40), in: root, on: list)
+        focus.handle(.activate)
+
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, menu.id)
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, button.id)
+        focus.handle(.move(.up))
+        XCTAssertEqual(focus.focusedID, menu.id)
+    }
+
+    func testRightStaysInTheRowOfAList() {
+        let list = UIScrollView(frame: content.bounds)
+        content.addSubview(list)
+        addTarget("menu", CGRect(x: 250, y: 0, width: 50, height: 40), in: root, on: list)
+        let button = addTarget("button", CGRect(x: 0, y: 60, width: 100, height: 40), in: root, on: list)
+        focus.handle(.activate)
+        focus.handle(.move(.down))
+
+        focus.handle(.move(.right))
+
+        XCTAssertEqual(focus.focusedID, button.id)
+    }
+
     func testYRunsTheMoreActionOfTheFocusedTarget() {
         let card = addTarget("card", CGRect(x: 0, y: 0, width: 100, height: 100), in: root)
         card.more = { [unowned self] in activated.append("card settings") }
@@ -263,10 +322,10 @@ final class ControllerFocusTests: XCTestCase {
     }
 
     func testAPageStartsOnItsSelectedOption() {
-        addTarget("close", CGRect(x: 0, y: 0, width: 50, height: 50), in: root).priority = .last
+        addTarget("close", CGRect(x: 0, y: 0, width: 50, height: 50), in: root).assignedPriority = .last
         addTarget("option", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
         let selected = addTarget("selected", CGRect(x: 0, y: 200, width: 100, height: 50), in: root)
-        selected.priority = .first
+        selected.assignedPriority = .first
 
         focus.handle(.move(.down))
 
@@ -275,7 +334,7 @@ final class ControllerFocusTests: XCTestCase {
 
     func testACloseButtonGivesTheFocusToContentThatComesLater() {
         let close = addTarget("close", CGRect(x: 0, y: 0, width: 50, height: 50), in: root)
-        close.priority = .last
+        close.assignedPriority = .last
         focus.handle(.move(.down))
         XCTAssertEqual(focus.focusedID, close.id)
 
@@ -288,7 +347,7 @@ final class ControllerFocusTests: XCTestCase {
     func testADestructiveAnswerLeavesTheFirstFocusToACancelOutOfView() {
         let scroll = scrollView(height: 100, content: 400)
         let delete = addTarget("delete", CGRect(x: 0, y: 0, width: 200, height: 50), in: root, on: scroll)
-        delete.priority = .destructive
+        delete.assignedPriority = .destructive
         let cancel = addTarget("cancel", CGRect(x: 0, y: 200, width: 200, height: 50), in: root, on: scroll)
 
         focus.handle(.activate)
@@ -333,11 +392,11 @@ final class ControllerFocusTests: XCTestCase {
         let second = page()
         navigation.pushViewController(second, animated: false)
         window.layoutIfNeeded()
-        XCTAssertIdentical(ControllerFocusUIKit.frontPage(of: second.view), second)
+        XCTAssertIdentical(ControllerFocusPlatform.frontPage(of: second.view), second)
 
         navigation.popViewController(animated: true)
 
-        XCTAssertNil(ControllerFocusUIKit.frontPage(of: second.view))
+        XCTAssertNil(ControllerFocusPlatform.frontPage(of: second.view))
     }
 
     func testMovesReachABarButtonAndAPressesIt() {
@@ -376,7 +435,7 @@ final class ControllerFocusTests: XCTestCase {
         let label = UIView()
         cell.contentView.addSubview(label)
 
-        ControllerFocusUIKit.selectRow(around: label)
+        ControllerFocusPlatform.selectRow(around: label)
 
         XCTAssertEqual(list.selected, [1])
     }
@@ -459,10 +518,10 @@ final class ControllerFocusTests: XCTestCase {
     func testAPressDoesNothingUnderAWebSignIn() {
         addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         focus.handle(.activate)
-        focus.webSignIns += 1
+        focus.pauses += 1
         focus.handle(.activate)
         XCTAssertEqual(activated, [])
-        focus.webSignIns -= 1
+        focus.pauses -= 1
         focus.handle(.activate)
         XCTAssertEqual(activated, ["first"])
     }

@@ -57,7 +57,10 @@ struct ControllerButtonsForm: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollsToPressedRow(listener.highlight, with: proxy)
+            // The shoulder buttons switch the tabs of Settings.
+            .scrollsToPressedRow(
+                listener.highlight, with: proxy,
+                except: game == nil ? ["leftshoulder", "rightshoulder"] : [])
         }
         .resetBindingsDialog(
             isPresented: $showResetConfirm, scope: scope, gameTitle: game?.title, refusal: $saveRefusal
@@ -88,12 +91,14 @@ struct ControllerButtonsForm: View {
             isAvailable: { game == nil || registry.isAvailable($0) })
 
         return LabeledContent {
+            // swiftlint:disable:next controller_focus_control
             Menu(BindingsCatalog.displayName(for: target)) {
                 Section("Actions") {
                     ForEach(choices.actions) { choice($0, row: row, current: target) }
                 }
                 Section("Keys") {
                     ForEach(choices.keyGroups) { group in
+                        // swiftlint:disable:next controller_focus_control
                         Menu(group.title) {
                             ForEach(group.choices) { choice($0, row: row, current: target) }
                         }
@@ -101,6 +106,11 @@ struct ControllerButtonsForm: View {
                 }
             }
             .fixedSize()
+            .controllerFocusMenu(row.label) {
+                ForEach(choices.actions + choices.keyGroups.flatMap(\.choices)) {
+                    controllerChoice($0, row: row, current: target)
+                }
+            }
         } label: {
             Text(row.label)
             if let label = provenance?.label { Text(label) }
@@ -110,7 +120,7 @@ struct ControllerButtonsForm: View {
             listener.highlight.background(for: row.id).padding(.horizontal, -10).padding(.vertical, -7)
         )
         .contentShape(.rect)
-        .contextMenu {
+        .empoContextMenu(row.label, isEnabled: provenance == .userOverride) {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)
         }
     }
@@ -125,19 +135,44 @@ struct ControllerButtonsForm: View {
         Toggle(
             isOn: Binding(
                 get: { current == choice.target },
-                set: { _ in
-                    do throws(UserControlsFile.SaveRefusal) {
-                        try BindingsCatalog.save(source: row.source, target: choice.target, scope: scope)
-                    } catch {
-                        saveRefusal = error
-                    }
-                })
+                set: { _ in save(choice, for: row) })
         ) {
             Text(choice.title)
-            let line = if case .key = choice.target { choice.blurb } else { choice.note }
-            if let line { Text(line) }
+            if let line = detail(of: choice) { Text(line) }
         }
         .disabled(!choice.enabled)
+    }
+
+    private func controllerChoice(
+        _ choice: BindingsCatalog.TargetChoice,
+        row: BindingsCatalog.Row,
+        current: BindingMap.Target?
+    ) -> some View {
+        ControllerMenuOption(isSelected: current == choice.target) {
+            save(choice, for: row)
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(choice.title)
+                if let line = detail(of: choice) {
+                    Text(line)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .disabled(!choice.enabled)
+    }
+
+    private func detail(of choice: BindingsCatalog.TargetChoice) -> String? {
+        if case .key = choice.target { choice.blurb } else { choice.note }
+    }
+
+    private func save(_ choice: BindingsCatalog.TargetChoice, for row: BindingsCatalog.Row) {
+        do throws(UserControlsFile.SaveRefusal) {
+            try BindingsCatalog.save(source: row.source, target: choice.target, scope: scope)
+        } catch {
+            saveRefusal = error
+        }
     }
 }
 
@@ -159,7 +194,7 @@ final class ControllerPressListener {
 
     private init() {
         controllers.suppressInjection = true
-        controllers.elementActivityHandler = { [highlight] in highlight.flash($0) }
+        controllers.elementActivityHandler = { [highlight] in highlight.flash(element: $0) }
         controllers.connectionHandler = { [weak self] in
             guard let self else { return }
             optionalElements = controllers.exposedOptionalElements
