@@ -66,7 +66,10 @@ private struct ControllerMenuSheetModifier<Items: View>: ViewModifier {
             chosen = nil
             action?()
         } content: {
-            StandardSheet(title: title, barAction: SheetBarAction("Close") { isOpen = false }) {
+            StandardSheet(
+                title: LocalizedStringResource(verbatim: title),
+                barAction: SheetBarAction("Close") { isOpen = false }
+            ) {
                 SheetCard { items() }
                     // A sheet inherits the font of the control under it.
                     .font(.body)

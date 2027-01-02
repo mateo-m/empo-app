@@ -191,6 +191,14 @@ final class DialogTests: ControllerFocusTestCase {
         XCTAssertEqual(String(localized: dialog.title), "100% Orange %@")
     }
 
+    func testAGameNameInATitleIsNotTranslated() {
+        let german = Locale(identifier: "de")
+        XCTAssertEqual(String(localized: LocalizedStringResource("More", locale: german)), "Mehr")
+        var title = EmpoDialog("More" as String, emblem: "trash") {}.title
+        title.locale = german
+        XCTAssertEqual(String(localized: title), "More")
+    }
+
     func testBGoesBackOneStepAndThenClosesTheSheet() async throws {
         let model = Model()
         try await openSteps(model)
