@@ -76,14 +76,14 @@ final class DataLooseTextTests: XCTestCase {
         XCTAssertEqual(gbk.decodeAsLooseText(), "黑暗灵魂2冷狐版")
     }
 
-    // Shift-JIS reads these GBK bytes as a run of half-width kana.
-    func testGBKTitlesThatAreHalfWidthKanaInShiftJISDecodeAsChinese() throws {
-        guard let gb18030 = Data.gb18030 else {
-            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+    // An even run of half-width kana also pairs as GB 2312 letters:
+    // ｹﾞｰﾑ is 罐把 in GBK.
+    func testHalfWidthKanaTitleStaysJapanese() throws {
+        let title = "ｹﾞｰﾑ"
+        guard let sjis = title.data(using: .shiftJIS) else {
+            try skipOrFail("Shift-JIS encoding is unavailable on this platform")
         }
-        for title in ["中文", "东方", "仙剑奇侠传"] {
-            XCTAssertEqual(title.data(using: gb18030)?.decodeAsLooseText(), title)
-        }
+        XCTAssertEqual(sjis.decodeAsLooseText(), title)
     }
 
     func testWestern1252TitleWithAccentsInARowStaysWestern() throws {
