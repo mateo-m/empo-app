@@ -93,6 +93,20 @@ final class ControllerFocusRingTests: XCTestCase {
         XCTAssertEqual(next(in: scope, at: 5, isInstant: false), middle)
     }
 
+    func testReducedMotionEndsAGlideOnItsWay() throws {
+        let (first, middle) = (try XCTUnwrap(row(0)), try XCTUnwrap(row(1)))
+        let middleID = ControllerFocusTargetID()
+        var glide = ControllerFocusRingGlide()
+
+        _ = glide.outline(on: first, of: ControllerFocusTargetID(), in: scope, at: 0, isInstant: false)
+        _ = glide.outline(on: middle, of: middleID, in: scope, at: 0.01, isInstant: false)
+
+        XCTAssertEqual(
+            glide.outline(on: middle, of: middleID, in: scope, at: 0.05, isInstant: true), middle)
+        XCTAssertEqual(
+            glide.outline(on: middle, of: middleID, in: scope, at: 0.06, isInstant: false), middle)
+    }
+
     // MARK: - Helpers
 
     /// One of the three rows of the card.

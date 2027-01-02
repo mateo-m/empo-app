@@ -92,7 +92,7 @@ struct ControllerFocusRingGlide {
         in scope: ControllerFocusScopeID, at now: TimeInterval, isInstant: Bool
     ) -> ControllerFocusOutline {
         if place?.target != target {
-            if let last, place?.scope == scope, now - last.time < Self.longestGap, !isInstant {
+            if let last, place?.scope == scope, now - last.time < Self.longestGap {
                 launchVelocity = velocity(at: now)
                 distance = last.outline.animatableData - control.animatableData
             } else {
@@ -102,7 +102,7 @@ struct ControllerFocusRingGlide {
             start = now
             place = (target, scope)
         }
-        if now - start > Self.spring.settlingDuration { distance = .zero }
+        if isInstant || now - start > Self.spring.settlingDuration { distance = .zero }
         var outline = control
         if distance != .zero {
             outline.animatableData +=
