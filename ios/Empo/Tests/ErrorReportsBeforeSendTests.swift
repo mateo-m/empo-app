@@ -91,6 +91,31 @@ final class ErrorReportsBeforeSendTests: XCTestCase {
         XCTAssertNotNil(ErrorReports.beforeSend(event))
     }
 
+    private func imageWithTheZeroUUID() -> DebugMeta {
+        let image = DebugMeta()
+        image.type = "macho"
+        image.debugID = "00000000-0000-0000-0000-000000000000"
+        return image
+    }
+
+    // EMPO-APP-9: LiveContainer ran Nami, and Empo sent its crash.
+    // MetricKit gave a frame no name and a UUID of zeros, and the SDK
+    // made an image with no name of it.
+    func testDropsTheCrashOfAnotherAppWithAnImageThatHasTheZeroUUID() {
+        let event = metricKitCrash(
+            binaries: ["libsystem_kernel.dylib", "Nami", "UIKitCore", "LiveContainerShared", "dyld"],
+            binariesWithoutUUID: [nil])
+        event.debugMeta?.append(imageWithTheZeroUUID())
+        XCTAssertNil(ErrorReports.beforeSend(event))
+    }
+
+    func testKeepsACrashOfEmpoWithAnImageThatHasTheZeroUUID() {
+        let event = metricKitCrash(
+            binaries: ["MkxpCore", "Empo", "LiveContainerShared", "dyld"], binariesWithoutUUID: [nil])
+        event.debugMeta?.append(imageWithTheZeroUUID())
+        XCTAssertNotNil(ErrorReports.beforeSend(event))
+    }
+
     func testKeepsACrashWithNoBinaries() {
         XCTAssertNotNil(ErrorReports.beforeSend(metricKitCrash(binaries: [])))
     }

@@ -101,6 +101,7 @@ enum ErrorReports {
     }
 
     private nonisolated static let executables: Set<String> = ["Empo", "GameProcess"]
+    private nonisolated static let noBinaryUUID = "00000000-0000-0000-0000-000000000000"
 
     /// LiveContainer runs other apps inside its own app, so MetricKit
     /// gives Empo their crash reports too. A crash of Empo has one of
@@ -108,12 +109,15 @@ enum ErrorReports {
     /// the name of a binary, and such a report can be Empo's. The SDK
     /// puts a binary that has no UUID in the frames but not in the images.
     /// MetricKit can also leave out both the name and the UUID of a
-    /// frame, in the crash of another app too (EMPO-APP-AG). Such a
-    /// frame does not count.
+    /// frame, in the crash of another app too (EMPO-APP-AG), or give it
+    /// no name and a UUID of zeros, which the SDK puts in the images
+    /// (EMPO-APP-9). A UUID of zeros is of no binary. Such a frame or
+    /// image does not count.
     private nonisolated static func isOtherAppCrash(_ event: Event) -> Bool {
         guard event.exceptions?.first?.mechanism?.type == "MXCrashDiagnostic" else { return false }
         let frames = (event.threads ?? []).flatMap { $0.stacktrace?.frames ?? [] }
-        let binaries = (event.debugMeta ?? []).map(\.codeFile) + frames.compactMap(\.package)
+        let images = (event.debugMeta ?? []).filter { $0.debugID != noBinaryUUID }
+        let binaries = images.map(\.codeFile) + frames.compactMap(\.package)
         return !binaries.isEmpty
             && binaries.allSatisfy { binary in binary.map { !executables.contains($0) } ?? false }
     }
