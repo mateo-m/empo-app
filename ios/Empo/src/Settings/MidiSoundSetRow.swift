@@ -95,6 +95,34 @@ struct MidiSoundSetPicker: View {
         }
     }
 
+    @ViewBuilder private var controllerItems: some View {
+        if let defaultSet {
+            controllerItem(.appSetting, "Default", subtitle: Text(defaultSet.name))
+        }
+        controllerItem(.builtIn, "Built-in", subtitle: MidiSoundSet.builtInName.map { Text($0) })
+        if let imported {
+            controllerItem(
+                .imported, "\(imported.deletingPathExtension().lastPathComponent)",
+                subtitle: Source.imported.name)
+        }
+        Button("Import Sound Set…") { selection.wrappedValue = .importNew }
+    }
+
+    private func controllerItem(
+        _ option: Choice, _ title: LocalizedStringKey, subtitle: Text?
+    ) -> some View {
+        ControllerMenuOption(isSelected: choice == option) {
+            selection.wrappedValue = .choice(option)
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(title)
+                subtitle?
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var currentTitle: LocalizedStringKey {
         switch choice {
         case .appSetting: "Default"
@@ -149,9 +177,9 @@ struct MidiSoundSetPicker: View {
         MidiSoundSetCopies.shared.failures[soundSet.folderURL]
     }
 
-    private func failureBinding(_ matches: @escaping (MidiSoundSetCopies.Failure) -> Bool) -> Binding<Bool> {
+    private var showsFailure: Binding<Bool> {
         Binding {
-            failure.map(matches) ?? false
+            failure != nil
         } set: {
             if !$0 { MidiSoundSetCopies.shared.failures[soundSet.folderURL] = nil }
         }
@@ -180,6 +208,7 @@ struct MidiSoundSetPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             #if os(iOS)
+            // swiftlint:disable:next controller_focus_control
             Menu {
                 menuItems
             } label: {
@@ -190,14 +219,17 @@ struct MidiSoundSetPicker: View {
                     Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                 }
             }
+            .controllerFocusMenu(String(localized: "MIDI sound set")) { controllerItems }
             #else
             LabeledContent("MIDI sound set") {
+                // swiftlint:disable:next controller_focus_control
                 Menu {
                     menuItems
                 } label: {
                     Text(currentTitle)
                 }
                 .fixedSize()
+                .controllerFocusMenu(String(localized: "MIDI sound set")) { controllerItems }
             }
             #endif
             SettingsDescription(description)
@@ -209,7 +241,7 @@ struct MidiSoundSetPicker: View {
             imported = soundSet.current
         }
         #if os(iOS)
-        .sheet(isPresented: $isImporting) {
+        .empoSheet(isPresented: $isImporting) {
             DocumentPickerView(contentTypes: MidiSoundSet.contentTypes, allowsMultipleSelection: false) {
                 urls in
                 importSoundSet(urls[0])
@@ -226,21 +258,25 @@ struct MidiSoundSetPicker: View {
             }
         }
         #endif
-        .alert("Can't use this file", isPresented: failureBinding { $0 == .notASoundSet }) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Pick a SoundFont (.sf2) or a DLS file (.dls).")
+        .empoDialog(isPresented: showsFailure) { failureDialog }
+    }
+
+    private var failureDialog: EmpoDialog<some View> {
+        let title: LocalizedStringResource
+        let message: Text
+        if case .copy(let reason) = failure {
+            title = "Couldn't import the sound set"
+            message = Text(reason)
+        } else {
+            title = "Can't use this file"
+            message = Text("Pick a SoundFont (.sf2) or a DLS file (.dls).")
         }
-        .alert(
-            "Couldn't import the sound set",
-            isPresented: failureBinding {
-                if case .copy = $0 { true } else { false }
-            },
-            presenting: failure
-        ) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { failure in
-            if case .copy(let message) = failure { Text(message) }
+        return EmpoDialog(title, emblem: "exclamationmark.triangle", message: message) {
+            #if os(macOS)
+            Button("OK") {}
+            #else
+            Button("Got it") {}
+            #endif
         }
     }
 

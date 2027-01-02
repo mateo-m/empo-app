@@ -37,7 +37,7 @@ struct ControllerSetupSection: View {
                 self.settingUp = nil
             }
         }
-        .sheet(item: $settingUp) { controller in
+        .empoSheet(item: $settingUp) { controller in
             ControllerSetupSheet(setup: ControllerSetup(controller: controller))
         }
     }
@@ -130,18 +130,24 @@ final class ControllerSetup {
     private(set) var stepIndex = 0
     private(set) var inputs: [String: Input] = [:]
     private(set) var saveFailed = false
+    /// The controller saved or canceled the setup.
+    private(set) var isFinished = false
 
     @ObservationIgnored private var joystick: OpaquePointer?
     @ObservationIgnored private var listener: UUID?
     /// The controls that are pressed now. A step waits until the user
     /// lets go of the control of the step before.
     @ObservationIgnored private var held: Set<String> = []
+    @ObservationIgnored private var hold: (control: String, task: Task<Void, Never>)?
 
     init(controller: ConnectedControllers.Controller) {
         self.controller = controller
     }
 
     var step: BindingsCatalog.Row? { steps.indices.contains(stepIndex) ? steps[stepIndex] : nil }
+
+    /// Whether A and B can answer for the sheet.
+    var hasConfirmAndCancel: Bool { inputs["a"] != nil && inputs["b"] != nil }
 
     func start() {
         guard listener == nil else { return }
@@ -159,24 +165,27 @@ final class ControllerSetup {
             SDLControllers.shared.removeListener(listener)
         }
         listener = nil
+        hold?.task.cancel()
         SDL_CloseJoystick(joystick)
         joystick = nil
     }
 
     func skip() {
         guard let step else { return }
+        hold?.task.cancel()
         inputs[step.id] = nil
         stepIndex += 1
     }
 
     func back() {
         guard stepIndex > 0 else { return }
+        hold?.task.cancel()
         saveFailed = false
         stepIndex -= 1
         if let step { inputs[step.id] = nil }
     }
 
-    func save() -> Bool {
+    func save() {
         let name = controller.name.replacingOccurrences(of: ",", with: " ")
         let fields = steps.compactMap { step in inputs[step.id].map { "\(step.id):\($0.mappingValue)" } }
         do {
@@ -184,11 +193,10 @@ final class ControllerSetup {
                 mapping: ([controller.guid, name] + fields + ["platform:Mac OS X", ""]).joined(separator: ",")
             )
             GameLauncher.shared.sendLiveSettings()
-            return true
+            isFinished = true
         } catch {
             NSLog("[controllers] cannot save the setup: %@", "\(error)")
             saveFailed = true
-            return false
         }
     }
 
@@ -197,11 +205,11 @@ final class ControllerSetup {
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN.rawValue where event.jbutton.which == controller.id:
             press(.button(Int32(event.jbutton.button)))
         case SDL_EVENT_JOYSTICK_BUTTON_UP.rawValue where event.jbutton.which == controller.id:
-            held.remove(Input.button(Int32(event.jbutton.button)).control)
+            release(.button(Int32(event.jbutton.button)))
         case SDL_EVENT_JOYSTICK_HAT_MOTION.rawValue where event.jhat.which == controller.id:
             let hat = Int32(event.jhat.hat)
             for direction: UInt8 in [1, 2, 4, 8] where event.jhat.value & direction == 0 {
-                held.remove(Input.hat(hat, direction: direction).control)
+                release(.hat(hat, direction: direction))
             }
             // A diagonal is two directions at once. It can't tell the
             // step which one the user means.
@@ -220,8 +228,8 @@ final class ControllerSetup {
         _ = SDL_GetJoystickAxisInitialState(joystick, axis, &rest)
         let offset = Int(value) - Int(rest)
         if abs(offset) < Int(Int16.max) / 4 {
-            held.remove(Input.axis(axis, positive: true, rest: rest).control)
-            held.remove(Input.axis(axis, positive: false, rest: rest).control)
+            release(.axis(axis, positive: true, rest: rest))
+            release(.axis(axis, positive: false, rest: rest))
         } else if abs(offset) > Int(Int16.max) / 2 {
             press(.axis(axis, positive: offset > 0, rest: rest))
         }
@@ -230,11 +238,37 @@ final class ControllerSetup {
     private func press(_ input: Input) {
         let wasIdle = held.isEmpty
         held.insert(input.control)
-        guard wasIdle, SDLControllers.shared.isAppActive(), let step,
-            !inputs.values.contains(where: { $0.control == input.control })
-        else { return }
-        inputs[step.id] = input
-        stepIndex += 1
+        guard wasIdle, SDLControllers.shared.isAppActive() else { return }
+        let known = inputs.first { $0.value.control == input.control }?.key
+        guard let step else {
+            if known == "a" { save() } else if known == "b" { isFinished = true }
+            return
+        }
+        switch known {
+        case nil:
+            inputs[step.id] = input
+            stepIndex += 1
+        case "a": wait(forHoldOf: input.control) { [self] in skip() }
+        case "b": wait(forHoldOf: input.control) { [self] in isFinished = true }
+        default: break
+        }
+    }
+
+    private func release(_ input: Input) {
+        held.remove(input.control)
+        if hold?.control == input.control { hold?.task.cancel() }
+    }
+
+    /// During a step a short press is an answer, so the controller has only
+    /// a hold left to skip the step or to cancel.
+    private func wait(forHoldOf control: String, then action: @escaping () -> Void) {
+        hold?.task.cancel()
+        let task = Task {
+            try? await Task.sleep(for: .seconds(0.8))
+            guard !Task.isCancelled, SDLControllers.shared.isAppActive() else { return }
+            action()
+        }
+        hold = (control, task)
     }
 }
 
@@ -257,6 +291,12 @@ struct ControllerSetupSheet: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                    if setup.hasConfirmAndCancel {
+                        Text("If your controller doesn’t have it, hold A to skip. Hold B to cancel.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 110)
             } else {
@@ -265,6 +305,10 @@ struct ControllerSetupSheet: View {
                         .font(.title2.weight(.semibold))
                     Text("Save to use this setup in your games.")
                         .foregroundStyle(.secondary)
+                    if setup.hasConfirmAndCancel {
+                        Text("Press A to save or B to cancel.")
+                            .foregroundStyle(.secondary)
+                    }
                     if setup.saveFailed {
                         Text("Couldn’t save the setup. Try again.")
                             .foregroundStyle(.red)
@@ -286,22 +330,23 @@ struct ControllerSetupSheet: View {
                             comment: "Moves to the next button of the controller setup.")
                     ) { setup.skip() }
                 } else {
-                    Button("Save") {
-                        if setup.save() { dismiss() }
-                    }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(setup.inputs.isEmpty)
+                    Button("Save", action: setup.save)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(setup.inputs.isEmpty)
                 }
             }
         }
         .padding(20)
         .frame(width: 380)
+        .onChange(of: setup.isFinished) { dismiss() }
         .onAppear {
             ControllerPressListener.shared.setupSheetAppeared()
+            ControllerFocus.shared.pauses += 1
             setup.start()
         }
         .onDisappear {
             setup.stop()
+            ControllerFocus.shared.pauses -= 1
             ControllerPressListener.shared.setupSheetDisappeared()
         }
     }

@@ -15,7 +15,7 @@ struct GameContextMenuModifier: ViewModifier {
     /// this game. nil hides the row (e.g. while the library is
     /// already in selection mode, where the entry would be a no-op).
     let onSelect: (() -> Void)?
-    @Binding var gameToDelete: GameEntry?
+    @Binding var gameToDelete: GameDeletion?
     @Binding var gameForSettings: GameEntry?
     @Binding var gameForInfo: GameEntry?
     @Environment(\.pauseManager) private var pauseManager
@@ -23,7 +23,7 @@ struct GameContextMenuModifier: ViewModifier {
     private var isPaused: Bool { pauseManager.pausedGame?.id == game.id }
 
     func body(content: Content) -> some View {
-        content.contextMenu {
+        content.empoContextMenu(game.title) {
             if game.isImporting, let onCancelImport {
                 Button(role: .destructive, action: onCancelImport) {
                     Label("Stop import", systemImage: "xmark.circle")
@@ -62,7 +62,7 @@ struct GameContextMenuModifier: ViewModifier {
                     Divider()
 
                     Button(role: .destructive) {
-                        gameToDelete = game
+                        gameToDelete = GameDeletion(game)
                     } label: {
                         Label("Delete", systemImage: "trash")
                     }
@@ -80,7 +80,7 @@ extension View {
         onPlay: @escaping () -> Void,
         onCancelImport: (() -> Void)? = nil,
         onSelect: (() -> Void)? = nil,
-        gameToDelete: Binding<GameEntry?>,
+        gameToDelete: Binding<GameDeletion?>,
         gameForSettings: Binding<GameEntry?>,
         gameForInfo: Binding<GameEntry?>
     ) -> some View {

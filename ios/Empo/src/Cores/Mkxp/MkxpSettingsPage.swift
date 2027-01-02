@@ -56,16 +56,15 @@ struct MkxpSettingsPage: View {
     private var renderScaleRow: some View {
         MkxpEngineRow(state: state, field: .renderScale) {
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Picker(
+                EmpoPicker(
                     "Render scale",
                     selection: Binding(
                         get: { state.effectiveRenderScale },
                         set: { state.engine.renderScale = $0 }
-                    )
+                    ),
+                    options: Array(RenderScale.allCases)
                 ) {
-                    ForEach(RenderScale.allCases, id: \.self) { scale in
-                        Text(scale.label).tag(scale)
-                    }
+                    Text($0.label)
                 }
                 #if os(iOS)
                 .pickerStyle(.navigationLink)
@@ -90,7 +89,7 @@ struct MkxpSettingsPage: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 }
-                Slider(
+                EmpoSlider(
                     value: Binding(
                         get: { state.effectiveFontScale },
                         set: { state.engine.fontScale = $0 }

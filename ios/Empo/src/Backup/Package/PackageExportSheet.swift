@@ -194,7 +194,7 @@ struct PackageExportSheet: View {
         .onChange(of: model.phase) { _, phase in
             if phase == .done { dismiss() }
         }
-        .sheet(
+        .empoSheet(
             isPresented: Binding(
                 get: { model.phase == .saving },
                 set: { isPresented in

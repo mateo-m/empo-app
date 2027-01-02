@@ -41,7 +41,7 @@ struct GameplaySettingsSection: View {
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
-                    Slider(
+                    EmpoSlider(
                         value: Binding(
                             get: { Double(model.effectiveSpeedMultiplier) },
                             set: { model.settings.speedMultiplier = Int($0) }
@@ -154,7 +154,7 @@ struct LayoutSettingsSection: View {
             SettingsValueButton(title: "Layout profile", value: currentPinLabel) {
                 showLayoutProfilePicker = true
             }
-            .sheet(
+            .empoSheet(
                 isPresented: $showLayoutProfilePicker,
                 onDismiss: { model.reloadResolvedScreen() },
                 content: {
@@ -228,7 +228,7 @@ struct SettingRow<Content: View>: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .contextMenu {
+        .empoContextMenu(String(localized: "Changed by you"), isEnabled: isChanged) {
             if isChanged {
                 Button("Reset to game value") {
                     withAnimation { reset() }
@@ -245,15 +245,15 @@ struct ResetSettingsSection: View {
 
     var body: some View {
         content
-            .alert("Reset all settings?", isPresented: $showsConfirmation) {
-                #if os(macOS)
-                Button("Reset") { model.resetToDefaults() }
-                #else
-                Button("Reset", role: .destructive) { withAnimation { model.resetToDefaults() } }
-                #endif
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This clears every change you made to \"\(gameTitle)\". You can't undo this.")
+            .empoDialog(isPresented: $showsConfirmation) {
+                EmpoDialog(
+                    "Reset all settings?", emblem: "arrow.counterclockwise",
+                    message: Text(
+                        "This clears every change you made to \"\(gameTitle)\". You can't undo this.")
+                ) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Reset", role: .destructive) { withAnimation { model.resetToDefaults() } }
+                }
             }
     }
 

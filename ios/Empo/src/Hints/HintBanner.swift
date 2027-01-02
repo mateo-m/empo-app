@@ -39,6 +39,8 @@ struct HintBanner: View {
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
+                .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
+                .controllerFocusRingInside()
                 .accessibilityLabel("Dismiss hint")
             }
         }
@@ -46,7 +48,7 @@ struct HintBanner: View {
         .padding(.vertical, Spacing.lg)
         .background(Color.brand.opacity(0.1))
         .clipShape(RoundedRectangle(cornerRadius: Radius.md))
-        .sheet(isPresented: $showDetail) {
+        .empoSheet(isPresented: $showDetail) {
             if let description = hint.description {
                 HintDetailSheet(
                     icon: hint.icon,

@@ -57,9 +57,9 @@ struct BackupsScreen: View {
         }
         .task { readTheUnsavedPackage() }
         .refreshable { await model.refresh() }
-        .signInFailureAlert($signInFailure)
+        .signInFailureDialog($signInFailure)
         .onChange(of: EmpoPlus.shared.hasPlus) { Task { await model.refresh() } }
-        .sheet(item: $sheets.presented, onDismiss: sheetClosed, content: content)
+        .empoSheet(item: $sheets.presented, onDismiss: sheetClosed, content: content)
     }
 
     @ViewBuilder private func content(_ sheet: BackupsSheet) -> some View {
@@ -185,7 +185,7 @@ struct BackupsScreen: View {
                 }
             }
             .disabled(!isRunning && !model.canBackUpNow)
-            NavigationLink("Backup history") {
+            EmpoNavigationLink("Backup history") {
                 BackupHistoryScreen(model: model)
             }
         }
@@ -301,7 +301,7 @@ struct BackupsScreen: View {
     private func locations(_ items: [BackupTargetItem]) -> some View {
         Section {
             ForEach(items) { item in
-                NavigationLink {
+                EmpoNavigationLink {
                     TargetDetailScreen(model: model, targetId: item.id)
                 } label: {
                     HStack(spacing: Spacing.lg) {
@@ -314,8 +314,7 @@ struct BackupsScreen: View {
                                     .plusShine(over: .capsule)
                             } else {
                                 Button(action.label) { Task { await press(action, on: item) } }
-                                    .buttonStyle(.bordered)
-                                    .buttonBorderShape(.capsule)
+                                    .buttonStyle(.empoBordered)
                                     .font(.subheadline.weight(.medium))
                             }
                         }
@@ -365,11 +364,10 @@ struct BackupsScreen: View {
             SettingsPicker(
                 title: "Keep old backups",
                 selection: $retention,
+                options: Array(RetentionPreset.allCases),
                 description: Text(verbatim: retention.line)
             ) {
-                ForEach(RetentionPreset.allCases, id: \.self) { preset in
-                    Text(preset.label).tag(preset)
-                }
+                Text($0.label)
             }
             .onChange(of: retention) { _, preset in BackupSettings.retention = preset }
 
@@ -528,15 +526,17 @@ private enum BackupsSheet: Identifiable {
 }
 
 extension View {
-    func signInFailureAlert(_ line: Binding<String?>) -> some View {
-        alert(
-            "Couldn't sign in",
+    func signInFailureDialog(_ line: Binding<String?>) -> some View {
+        empoDialog(
             isPresented: Binding(
                 get: { line.wrappedValue != nil }, set: { if !$0 { line.wrappedValue = nil } })
         ) {
-            Button("OK") { line.wrappedValue = nil }
-        } message: {
-            Text(line.wrappedValue ?? "")
+            EmpoDialog(
+                "Couldn't sign in", emblem: "exclamationmark.triangle",
+                message: line.wrappedValue.map(Text.init)
+            ) {
+                Button("Got it") {}
+            }
         }
     }
 }

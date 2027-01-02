@@ -51,6 +51,7 @@ public enum GoogleDrive {
 
     public static let authorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
     public static let tokenEndpoint = "https://oauth2.googleapis.com/token"
+    public static let deviceCodeEndpoint = "https://oauth2.googleapis.com/device/code"
 
     /// Metadata calls: list, create, update, and delete.
     public static let filesEndpoint = "https://www.googleapis.com/drive/v3/files"
@@ -150,8 +151,9 @@ public enum GoogleDrive {
     /// The `Empo Backups` folder, if the grant already made one.
     ///
     /// It names no parent. `drive.file` already limits the answer to
-    /// the files this OAuth client created, and the user may have
-    /// moved the folder somewhere else in their Drive.
+    /// the files that the clients of Empo's Google Cloud project
+    /// created, and the user may have moved the folder somewhere else
+    /// in their Drive.
     public static func rootFolderQuery() -> String {
         "name = \(quoted(rootFolderName)) and mimeType = \(quoted(folderMimeType))"
             + " and trashed = false"

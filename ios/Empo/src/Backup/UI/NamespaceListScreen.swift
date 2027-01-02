@@ -28,7 +28,7 @@ struct NamespaceListScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .task(id: loadCount) { await readTheMissingSizes() }
-        .sheet(item: $confirmation) { item in
+        .empoSheet(item: $confirmation) { item in
             NamespaceDeleteSheet(confirmation: item.confirmation) {
                 try await model.deleteNamespace(item.namespaceId, targetId: targetId)
                 await load()
@@ -62,7 +62,7 @@ struct NamespaceListScreen: View {
             List {
                 ForEach(rows, id: \.namespaceId) { row in
                     Section {
-                        NavigationLink {
+                        EmpoNavigationLink {
                             NamespaceGamesScreen(model: model, targetId: targetId, row: row)
                         } label: {
                             VStack(alignment: .leading, spacing: Spacing.xs) {

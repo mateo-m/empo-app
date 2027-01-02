@@ -46,32 +46,29 @@ struct SettingsView: View {
                         SettingsPicker(
                             title: "Theme",
                             selection: $settings.theme,
+                            options: Array(AppTheme.allCases),
                             description: Text("System follows your device's appearance setting.")
                         ) {
-                            ForEach(AppTheme.allCases, id: \.self) { theme in
-                                Text(theme.label).tag(theme)
-                            }
+                            Text($0.label)
                         }
 
                         SettingsPicker(
                             title: "Layout",
                             selection: $settings.libraryDisplayMode,
+                            options: Array(LibraryDisplayMode.allCases),
                             description: Text("Show games as a grid of cards or a compact list.")
                         ) {
-                            ForEach(LibraryDisplayMode.allCases, id: \.self) { mode in
-                                Text(mode.label).tag(mode)
-                            }
+                            Text($0.label)
                         }
 
                         if settings.libraryDisplayMode == .grid {
                             SettingsPicker(
                                 title: "Title position",
                                 selection: $settings.titlePosition,
+                                options: Array(TitlePosition.allCases),
                                 description: Text("Where game titles show up on your library cards.")
                             ) {
-                                ForEach(TitlePosition.allCases, id: \.self) { position in
-                                    Text(position.label).tag(position)
-                                }
+                                Text($0.label)
                             }
                         }
 
@@ -191,7 +188,7 @@ struct SettingsView: View {
                         )
 
                         if settings.showViewportBounds {
-                            NavigationLink {
+                            EmpoNavigationLink {
                                 ViewportBoundsColorPicker(color: $settings.viewportBoundsColor)
                             } label: {
                                 HStack {
@@ -234,9 +231,16 @@ struct SettingsView: View {
 
                         if settings.debugLogs {
                             VStack(alignment: .leading, spacing: Spacing.xs) {
+                                // swiftlint:disable:next controller_focus_control
                                 Stepper(
                                     "Keep last \(settings.maxLogFiles) logs per game",
-                                    value: $settings.maxLogFiles, in: 5...100, step: 5)
+                                    value: $settings.maxLogFiles, in: 5...100, step: 5
+                                )
+                                .controllerFocusAdjustable(
+                                    Binding(
+                                        get: { Double(settings.maxLogFiles) },
+                                        set: { settings.maxLogFiles = Int($0) }),
+                                    in: 5...100, step: 5)
                                 SettingsDescription(
                                     Text("\(AppInfo.name) deletes older logs each time you start a game."))
                             }
@@ -261,13 +265,13 @@ struct SettingsView: View {
                         }
                         .tint(.primary)
 
-                        NavigationLink {
+                        EmpoNavigationLink {
                             GameCoresView()
                         } label: {
                             Label("Game cores", systemImage: "cpu")
                         }
 
-                        NavigationLink {
+                        EmpoNavigationLink {
                             LicensesView()
                         } label: {
                             Label("Open-source licenses", systemImage: "doc.text")
@@ -348,6 +352,7 @@ struct SettingsView: View {
                             .multilineTextAlignment(.center)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                            .controllerFocusLink(URL(string: "https://github.com/mateo-m"))
                             .frame(maxWidth: .infinity, alignment: .center)
                             .listRowBackground(Color.clear)
                     }
@@ -358,10 +363,10 @@ struct SettingsView: View {
                     self.scrollTarget = nil
                 }
             }
-            .sheet(isPresented: $showBuildInfo) {
+            .empoSheet(isPresented: $showBuildInfo) {
                 BuildInfoSheet()
             }
-            .sheet(isPresented: $showWhatsNew) {
+            .empoSheet(isPresented: $showWhatsNew) {
                 WhatsNewSheet(
                     items: WhatsNew.items(after: WhatsNew.version - 1),
                     onOpenSettings: { section in
@@ -390,7 +395,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(EmpoPlainButtonStyle(ring: .capsule))
         .accessibilityLabel("Version \(AppInfo.version)")
         .accessibilityHint("Shows build details")
     }
@@ -655,7 +660,7 @@ struct UpdateStatusIndicator: View {
             } label: {
                 badge
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
         } else {
             badge
         }
@@ -674,7 +679,7 @@ struct UpdateStatusIndicator: View {
             } label: {
                 RefreshSpinIcon(spinning: chipPhase == .checking, size: size)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
             .disabled(chipPhase == .checking)
             .accessibilityLabel(
                 chipPhase == .checking ? "Checking for updates" : "Check for updates"
@@ -736,6 +741,7 @@ struct UpdateStatusBadge: View {
                 .shadow(color: .black.opacity(Alpha.shadow), radius: 2, y: 1)
                 .padding(.horizontal, brandHorizontalPadding)
                 .padding(.vertical, brandVerticalPadding)
+                .controllerFocusRingColor(.white)
                 .modifier(BrandGlassModifier(interactive: !usesDismissiblePromoInteraction, tint: background))
         } else {
             badgeContent
@@ -776,7 +782,7 @@ struct UpdateStatusBadge: View {
                 Link(destination: actionURL) {
                     label
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.empoPlain)
             } else {
                 label
             }
@@ -791,6 +797,7 @@ struct UpdateStatusBadge: View {
         HStack(spacing: 0) {
             label
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .controllerFocusable(ring: .capsule) { openURL(url) }
             dismissButton { dismissPromo(dismiss) }
         }
     }
@@ -848,7 +855,7 @@ struct UpdateStatusBadge: View {
                 .contentShape(Rectangle())
         }
         .padding(.leading, dismissLeadingPadding)
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .accessibilityLabel("Dismiss update banner")
     }
 
@@ -1009,10 +1016,35 @@ private struct BuildInfoSheet: View {
 private struct ViewportBoundsColorPicker: View {
     @Binding var color: Color
 
+    @Environment(\.self) private var environment
+
+    private func isSelected(_ option: UIColor) -> Bool {
+        Color(option).resolve(in: environment) == color.resolve(in: environment)
+    }
+
+    private static let controllerColors: [UIColor] = [
+        .black, .darkGray, .lightGray, .white, .red, .orange, .yellow, .green, .cyan, .blue, .purple, .brown,
+    ]
+
     var body: some View {
         Form {
             Section {
                 ColorPicker("Fill color", selection: $color, supportsOpacity: true)
+                    // The system draws the color sheet, so a controller
+                    // picks from a short list.
+                    .controllerFocusMenu(String(localized: "Fill color")) {
+                        ForEach(Self.controllerColors, id: \.self) { option in
+                            ControllerMenuOption(isSelected: isSelected(option)) {
+                                color = Color(option)
+                            } label: {
+                                RoundedRectangle(cornerRadius: Radius.xs)
+                                    .fill(Color(option))
+                                    .strokeBorder(.separator)
+                                    .frame(width: 24, height: 24)
+                                Text(option.accessibilityName.capitalized)
+                            }
+                        }
+                    }
             }
 
             Section {

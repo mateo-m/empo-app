@@ -335,17 +335,15 @@ struct MkxpEngineSection: View {
             )
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Picker(
+                EmpoPicker(
                     "Ruby version",
                     selection: Binding(
                         get: { RubyVersionPick.from(state.settings.rubyVersionOverride) },
                         set: { state.settings.rubyVersionOverride = $0.rubyVersionInt }
-                    )
+                    ),
+                    options: [.auto, .v18, .v19, .v31]
                 ) {
-                    Text(autoDetectLabel).tag(RubyVersionPick.auto)
-                    Text(RubyVersionPick.v18.displayLabel).tag(RubyVersionPick.v18)
-                    Text(RubyVersionPick.v19.displayLabel).tag(RubyVersionPick.v19)
-                    Text(RubyVersionPick.v31.displayLabel).tag(RubyVersionPick.v31)
+                    Text($0 == .auto ? autoDetectLabel : $0.displayLabel)
                 }
                 #if os(iOS)
                 .pickerStyle(.navigationLink)
@@ -363,16 +361,15 @@ struct MkxpEngineSection: View {
             // nothing to do there.
             if state.effectiveRubyVersion >= 30 {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Picker(
+                    EmpoPicker(
                         "Ruby compatibility mode",
                         selection: Binding(
                             get: { CompatibilityPick.from(state.settings.useModernRuby) },
                             set: { state.settings.useModernRuby = $0.useModernRubyValue }
-                        )
+                        ),
+                        options: [.auto, .modern, .legacy]
                     ) {
-                        Text(autoDetectCompatLabel).tag(CompatibilityPick.auto)
-                        Text(CompatibilityPick.modern.displayLabel).tag(CompatibilityPick.modern)
-                        Text(CompatibilityPick.legacy.displayLabel).tag(CompatibilityPick.legacy)
+                        Text($0 == .auto ? autoDetectCompatLabel : $0.displayLabel)
                     }
                     #if os(iOS)
                     .pickerStyle(.navigationLink)

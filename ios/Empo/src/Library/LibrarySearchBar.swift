@@ -13,30 +13,9 @@ struct LibrarySearchBar: View {
     var showsActions = true
     let onDisplayModeToggle: () -> Void
 
-    private let searchBarHeight: CGFloat = 44
-
     var body: some View {
         HStack(spacing: Spacing.md) {
-            HStack(spacing: Spacing.md) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Search games", text: $searchText)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                if !searchText.isEmpty {
-                    Button {
-                        searchText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.primary)
-                    }
-                    .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.horizontal, Spacing.lg)
-            .frame(height: searchBarHeight)
-            .glass(.regular.interactive(), in: .capsule)
+            SearchField("Search games", text: $searchText)
 
             if showsActions {
                 LibrarySortButton(showSortSheet: $showSortSheet)

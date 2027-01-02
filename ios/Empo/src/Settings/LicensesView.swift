@@ -7,35 +7,40 @@ struct LicensesView: View {
     private let licenses = LicenseEntry.inThisBuild()
 
     var body: some View {
-        List(licenses) { license in
-            NavigationLink {
-                ScrollView {
-                    Text(linkingURLs(in: license.text))
-                        .font(.caption)
-                        .monospaced()
-                        .padding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
-                .navigationTitle(license.name)
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-            } label: {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(license.name)
-                    Text(license.license)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        Form {
+            ForEach(licenses, content: row)
         }
+        .formStyle(.grouped)
         #if os(iOS)
         .navigationTitle("Open-source licenses")
         .navigationBarTitleDisplayMode(.inline)
         #else
         .navigationTitle("Open-Source Licenses")
         #endif
+    }
+
+    private func row(_ license: LicenseEntry) -> some View {
+        EmpoNavigationLink {
+            ScrollView {
+                Text(linkingURLs(in: license.text))
+                    .font(.caption)
+                    .monospaced()
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            .navigationTitle(license.name)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+        } label: {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(license.name)
+                Text(license.license)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private func linkingURLs(in text: String) -> AttributedString {

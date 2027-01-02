@@ -11,11 +11,13 @@ final class ImportNameResolutionTests: XCTestCase {
     private func context(
         installed: [String] = [],
         inFlight: [String] = [],
+        deleting: [String] = [],
         open: [String] = []
     ) -> ImportNameResolution.Context {
         ImportNameResolution.Context(
             installedFolderNames: installed,
             inFlightNames: inFlight,
+            deletingNames: deleting,
             openGameNames: open
         )
     }
@@ -47,6 +49,16 @@ final class ImportNameResolutionTests: XCTestCase {
             context: context(installed: ["Fate Another"]),
             reservedBatchKeys: &batch)
         XCTAssertEqual(outcome, .update(installedFolderName: "Fate Another"))
+    }
+
+    func testNameOfAGameThatIsBeingDeletedIsRefused() {
+        var batch = Set<String>()
+        let outcome = ImportNameResolution.resolve(
+            title: "testing",
+            context: context(deleting: ["Testing"]),
+            reservedBatchKeys: &batch)
+        XCTAssertEqual(outcome, .refusedDeleting)
+        XCTAssertTrue(batch.isEmpty)
     }
 
     func testInFlightNameIsRefusedEvenWhenInstalled() {

@@ -44,6 +44,10 @@ final class PlusStoreTests: XCTestCase {
         // expiry date of the transaction 1 month away. A purchase dated
         // 2 months ago that never renews gives a subscription that ended.
         session.clearTransactions()
+        // On iOS 26.2, StoreKit keeps giving the cleared purchase when a new
+        // one comes before it read the clear.
+        await store.refresh()
+        XCTAssertFalse(store.isSubscribed)
         let start = try XCTUnwrap(Calendar.current.date(byAdding: .month, value: -2, to: .now))
         let ended = try await session.buyProduct(
             identifier: PlusStore.productID,

@@ -105,6 +105,6 @@ public enum BindingResolver {
         .element("leftstick"): .key("KeyS"),
         .element("rightstick"): .key("KeyD"),
         .element("start"): .action(EmpoActionCatalog.pauseMenu),
-        .element("back"): .action(EmpoActionCatalog.toggleTouchControls),
+        .element("back"): .action(EmpoActionCatalog.moreMenu),
     ]
 }

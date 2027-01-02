@@ -14,7 +14,11 @@ final class LibraryWindowModel {
     var search = ""
     var showsImporter = false
     var showsInspector = false
-    var gameToDelete: GameEntry?
+    var showsInfoSheet = false
+    /// The game to play when the info sheet is gone. A dialog of the
+    /// library can't open over the sheet.
+    @ObservationIgnored private var gameAfterInfoSheet: GameEntry?
+    var gameToDelete: GameDeletion?
     var importToStop: String?
     var invalidReason: String?
     var launchFailure: LaunchFailure?
@@ -26,17 +30,6 @@ final class LibraryWindowModel {
 
     struct LaunchFailure: Identifiable {
         let id = UUID()
-        let message: String
-    }
-
-    struct WarnedLaunch {
-        let game: GameEntry
-        let warning: LaunchWarning
-    }
-
-    struct DeleteFailure: Identifiable {
-        let id = UUID()
-        let title: String
         let message: String
     }
 
@@ -73,7 +66,18 @@ final class LibraryWindowModel {
         }
     }
 
+    func infoSheetClosed() {
+        guard let game = gameAfterInfoSheet else { return }
+        gameAfterInfoSheet = nil
+        play(game)
+    }
+
     func play(_ game: GameEntry) {
+        if showsInfoSheet {
+            gameAfterInfoSheet = game
+            showsInfoSheet = false
+            return
+        }
         switch game.status {
         case .ready:
             if !GameLauncher.shared.isPlaying(game), let warning = library.launchWarning(for: game) {
@@ -110,7 +114,7 @@ final class LibraryWindowModel {
         if library.pendingImports[game.id] != nil {
             importToStop = game.id
         } else {
-            gameToDelete = game
+            gameToDelete = GameDeletion(game)
         }
     }
 

@@ -49,44 +49,46 @@ struct AddButtonSheet: View {
 
     private func keyRows(_ keys: [EditorKey]) -> some View {
         ForEach(keys) { key in
-            KeyCodeLabel(key: key)
-                .contentShape(Rectangle())
-                .opacity(atCap ? 0.4 : 1)
-                .onTapGesture {
-                    guard !atCap, let scancode = KeyCodeTable.scancode(for: key.code) else { return }
-                    dismiss()
-                    layout.addButton(
-                        label: KeyCodeTable.buttonLabel(for: key.code) ?? key.code, scancode: scancode)
-                }
+            Button {
+                guard let scancode = KeyCodeTable.scancode(for: key.code) else { return }
+                dismiss()
+                layout.addButton(
+                    label: KeyCodeTable.buttonLabel(for: key.code) ?? key.code, scancode: scancode)
+            } label: {
+                KeyCodeLabel(key: key).contentShape(Rectangle())
+            }
+            .buttonStyle(.empoPlain)
+            .disabled(atCap)
         }
     }
 
     private func actionRow(for action: EmpoAction) -> some View {
-        HStack {
-            Image(systemName: action.symbolName)
-                .frame(width: 24)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(action.localizedName)
-                Text(action.localizedBlurb)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if let actions, !actions.isAvailable(action.id),
-                    let requirement = PlayerActionRegistry.requirement(of: action.id)
-                {
-                    Text(requirement.addButtonNote)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-        }
-        .contentShape(Rectangle())
-        .opacity(atCap ? 0.4 : 1)
-        .onTapGesture {
-            guard !atCap else { return }
+        Button {
             dismiss()
             layout.addActionButton(action: action.id)
+        } label: {
+            HStack {
+                Image(systemName: action.symbolName)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(action.localizedName)
+                    Text(action.localizedBlurb)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let actions, !actions.isAvailable(action.id),
+                        let requirement = PlayerActionRegistry.requirement(of: action.id)
+                    {
+                        Text(requirement.addButtonNote)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.empoPlain)
+        .disabled(atCap)
     }
 }
 
@@ -160,18 +162,22 @@ struct ControlSizeSection: View {
     var body: some View {
         Section("Size") {
             ForEach(sizes, id: \.1) { name, size in
-                HStack {
-                    Text(name)
-                    Spacer()
-                    Text("\(Int(size))pt", comment: "Size of an on-screen control, in points.")
-                        .foregroundStyle(.secondary)
-                    if Int(size) == Int(current) {
-                        Image(systemName: "checkmark")
-                            .foregroundStyle(.brand)
+                Button {
+                    onSelect(size)
+                } label: {
+                    HStack {
+                        Text(name)
+                        Spacer()
+                        Text("\(Int(size))pt", comment: "Size of an on-screen control, in points.")
+                            .foregroundStyle(.secondary)
+                        if Int(size) == Int(current) {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.brand)
+                        }
                     }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { onSelect(size) }
+                .buttonStyle(.empoPlain)
             }
         }
     }
@@ -185,7 +191,7 @@ struct ControlOpacitySection: View {
     var body: some View {
         Section("Opacity") {
             HStack {
-                Slider(
+                EmpoSlider(
                     value: Binding(get: { opacity }, set: onChange),
                     in: 0.2...1.0
                 ) { editing in
@@ -245,6 +251,7 @@ struct ButtonEditSheet: View {
                             Spacer()
                             TextField("e.g. Z", text: $labelText)
                                 .multilineTextAlignment(.trailing)
+                                .controllerKeyboard("Label", text: $labelText)
                                 .onChange(of: labelText) { _, newValue in
                                     if !labelEditSnapshotRecorded && newValue != button.label {
                                         layout.recordEditSnapshot()
@@ -256,8 +263,11 @@ struct ButtonEditSheet: View {
                                 }
                         }
 
-                        NavigationLink {
-                            keyPickerList(current: button.scancode)
+                        EmpoNavigationLink {
+                            KeyPickerList(scancode: button.scancode) { scancode in
+                                layout.recordEditSnapshot()
+                                layout.updateButton(id: buttonID, scancode: scancode)
+                            }
                         } label: {
                             LabeledContent("Key", value: keyName(button.scancode))
                         }
@@ -309,26 +319,36 @@ struct ButtonEditSheet: View {
                 localized: "Unknown key",
                 comment: "Shown as the key of an on-screen button when Empo does not know its key.")
     }
+}
 
-    private func keyPickerList(current scancode: Int32) -> some View {
+struct KeyPickerList: View {
+    let scancode: Int32
+    let pick: (Int32) -> Void
+
+    var body: some View {
         List {
             ForEach(EditorKeys.all) { key in
                 let keyScancode = KeyCodeTable.scancode(for: key.code)
-                KeyCodeLabel(key: key)
-                    .overlay(alignment: .trailing) {
-                        if keyScancode == scancode {
-                            Image(systemName: "checkmark")
-                                .foregroundStyle(.brand)
+                Button {
+                    if let keyScancode { pick(keyScancode) }
+                } label: {
+                    KeyCodeLabel(key: key)
+                        .overlay(alignment: .trailing) {
+                            if keyScancode == scancode {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(.brand)
+                            }
                         }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        guard let keyScancode else { return }
-                        layout.recordEditSnapshot()
-                        layout.updateButton(id: buttonID, scancode: keyScancode)
-                    }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.empoPlain)
+                .controllerFocusPriority(keyScancode == scancode ? .first : .normal)
             }
         }
+        .scrollsToSelection(
+            EditorKeys.all.first { KeyCodeTable.scancode(for: $0.code) == scancode }?.id,
+            rowCount: EditorKeys.all.count
+        )
         .navigationTitle("Key")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -408,11 +428,9 @@ struct DPadEditSheet: View {
         NavigationStack {
             List {
                 Section("Style") {
-                    Picker("Style", selection: styleBinding) {
-                        Text("D-pad").tag(MovementStyle.dpad)
-                        Text("Joystick").tag(MovementStyle.stick)
+                    EmpoSegmentedPicker("Style", selection: styleBinding, options: [.dpad, .stick]) {
+                        $0 == .stick ? Text("Joystick") : Text("D-pad")
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 ControlSizeSection(
@@ -452,7 +470,7 @@ struct DPadEditSheet: View {
     }
 }
 
-/// SwiftUI shows one sheet or alert at a time, and two fingers can tap
+/// SwiftUI shows one sheet at a time, and two fingers can tap
 /// two controls in one frame.
 enum ControlsEditDialog: Hashable {
     case sheet(ControlsEditSheet)
@@ -475,7 +493,7 @@ struct ControlsEditDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(
+            .empoSheet(
                 item: Binding(
                     get: { if case .sheet(let sheet) = dialog { sheet } else { nil } },
                     set: { dialog = $0.map(ControlsEditDialog.sheet) })
@@ -487,19 +505,17 @@ struct ControlsEditDialogs: ViewModifier {
                 case .actionButton(let id): ActionButtonEditSheet(layout: layout, buttonID: id)
                 }
             }
-            .alert(
-                resetTitle,
+            .empoDialog(
                 isPresented: Binding(
                     get: { dialog == .resetConfirm },
                     set: { if !$0, dialog == .resetConfirm { dialog = nil } })
             ) {
-                Button(resetActionTitle, role: .destructive) {
-                    layout.resetToResolvedDefault()
+                EmpoDialog(
+                    resetTitle, emblem: "arrow.counterclockwise", message: Text(resetMessage())
+                ) {
+                    Button("Cancel", role: .cancel) {}
+                    Button(resetActionTitle, role: resetActionRole) { layout.resetToResolvedDefault() }
                 }
-                .keyboardShortcut(.defaultAction)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(resetMessage())
             }
     }
 
@@ -515,6 +531,11 @@ struct ControlsEditDialogs: ViewModifier {
             return "Stop using"
         }
         return "Reset"
+    }
+
+    /// The profile stays, so the user can pick it again.
+    private var resetActionRole: ButtonRole? {
+        if case .pinnedProfile = layout.provenance { nil } else { .destructive }
     }
 
     private func resetMessage() -> LocalizedStringResource {

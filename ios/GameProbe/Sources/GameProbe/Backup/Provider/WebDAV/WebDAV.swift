@@ -168,6 +168,15 @@ public enum WebDAV {
         status == Status.methodNotAllowed
     }
 
+    /// Whether a failed `MKCOL` can still leave the collection there.
+    ///
+    /// Some servers, such as WsgiDAV, answer 500 to the slower of two
+    /// calls at the same moment. A 429 or a 503 asks for a wait, so
+    /// Empo sends no second request after one.
+    public static func collectionMayBeThere(status: Int) -> Bool {
+        status == Status.serverError
+    }
+
     /// Whether this answer means a collection on the way is missing.
     ///
     /// RFC 4918 states 409 for a `PUT` or a `MKCOL` whose parent

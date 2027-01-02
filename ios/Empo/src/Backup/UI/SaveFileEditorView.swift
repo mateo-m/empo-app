@@ -16,6 +16,9 @@ struct SaveFileEditorView: View {
     let save: (SaveFileEditorModel) -> Void
 
     @State private var edited: SaveFileEditorModel?
+    /// The picker's pages go away together, from any depth.
+    @State private var isPicking = false
+    @State private var adding: Task<Void, Never>?
 
     private var shown: SaveFileEditorModel { edited ?? model }
 
@@ -41,21 +44,44 @@ struct SaveFileEditorView: View {
 
             if canEdit {
                 Section {
-                    NavigationLink("Add a file or folder") {
-                        GameFilePicker(container: container) { path, size in
-                            var next = shown
-                            next.add(path: path, sizeBytes: size)
-                            apply(next)
-                        }
-                    }
+                    Button("Add a file or folder") { isPicking = true }
                 }
             }
         }
         .navigationTitle("Save files")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $isPicking) {
+            GameFilePicker(container: container, add: add)
+        }
+        .onChange(of: isPicking) {
+            guard !isPicking else { return }
+            adding?.cancel()
+            adding = nil
+        }
     }
 
-    private func row(_ entry: SaveFileEntry) -> some View {
+    @ViewBuilder private func row(_ entry: SaveFileEntry) -> some View {
+        // Only a mark comes out, per 3.6. A classifier match and
+        // a watched write stay.
+        if canEdit && entry.isRemovable {
+            description(of: entry)
+                // swiftlint:disable:next controller_focus_control
+                .swipeActions { removeButton(entry) }
+                .controllerFocusMenu(entry.path) { removeButton(entry) }
+        } else {
+            description(of: entry)
+        }
+    }
+
+    private func removeButton(_ entry: SaveFileEntry) -> some View {
+        Button("Remove", role: .destructive) {
+            var next = shown
+            next.remove(path: entry.path)
+            apply(next)
+        }
+    }
+
+    private func description(of entry: SaveFileEntry) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(entry.path)
                 .lineLimit(2)
@@ -66,16 +92,20 @@ struct SaveFileEditorView: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
-        .swipeActions {
-            // Only a mark comes out, per 3.6. A classifier match and
-            // a watched write stay.
-            if canEdit && entry.isRemovable {
-                Button("Remove", role: .destructive) {
-                    var next = shown
-                    next.remove(path: entry.path)
-                    apply(next)
-                }
-            }
+    }
+
+    private func add(_ entry: URL) {
+        let root = container.url.standardizedFileURL.path + "/"
+        let path = entry.standardizedFileURL.path
+        guard adding == nil, path.hasPrefix(root) else { return }
+        adding = Task {
+            // A folder can hold thousands of files.
+            let size = await Task.detached { BackupSetResolver.size(of: entry) }.value
+            guard !Task.isCancelled else { return }
+            var next = shown
+            next.add(path: String(path.dropFirst(root.count)), sizeBytes: size)
+            apply(next)
+            isPicking = false
         }
     }
 
@@ -103,9 +133,7 @@ struct GameFilePicker: View {
 
     let container: GameContainer
     var directory: URL?
-    let mark: (String, Int64) -> Void
-
-    @Environment(\.dismiss) private var dismiss
+    let add: (URL) -> Void
 
     private var url: URL { directory ?? container.gameURL }
 
@@ -120,12 +148,16 @@ struct GameFilePicker: View {
         List {
             ForEach(entries, id: \.path) { entry in
                 if Self.isDirectory(entry) {
-                    NavigationLink {
-                        GameFilePicker(container: container, directory: entry, mark: mark)
+                    EmpoNavigationLink {
+                        GameFilePicker(container: container, directory: entry, add: add)
                     } label: {
                         row(entry, isDirectory: true)
                     }
+                    // swiftlint:disable:next controller_focus_control
                     .swipeActions {
+                        Button("Add") { add(entry) }
+                    }
+                    .controllerFocusMoreMenu(entry.lastPathComponent) {
                         Button("Add") { add(entry) }
                     }
                 } else {
@@ -134,7 +166,7 @@ struct GameFilePicker: View {
                     } label: {
                         row(entry, isDirectory: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.empoPlain)
                 }
             }
         }
@@ -156,26 +188,14 @@ struct GameFilePicker: View {
             Text(entry.lastPathComponent)
             Spacer()
             if !isDirectory {
-                Text(BackupText.bytes(Self.size(of: entry)))
+                Text(BackupText.bytes(BackupSetResolver.size(of: entry)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
     }
 
-    private func add(_ entry: URL) {
-        let root = container.url.standardizedFileURL.path + "/"
-        let path = entry.standardizedFileURL.path
-        guard path.hasPrefix(root) else { return }
-        mark(String(path.dropFirst(root.count)), Self.size(of: entry))
-        dismiss()
-    }
-
     private static func isDirectory(_ url: URL) -> Bool {
         (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
-    }
-
-    private static func size(of url: URL) -> Int64 {
-        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
     }
 }

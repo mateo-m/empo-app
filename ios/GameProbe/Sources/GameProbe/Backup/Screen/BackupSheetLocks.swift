@@ -38,6 +38,14 @@ public struct BackupSheetLocks: Equatable, Sendable {
     }
 }
 
+/// Why a run would skip the game, so "Back up now" would do nothing.
+public enum BackupSheetHold: Equatable, Sendable {
+    /// Every location is paused, needs Empo Plus, or does not open.
+    case noLocation
+    /// The game is big, and the ask of 3.5 has no answer.
+    case modeNotChosen
+}
+
 /// The lock rules of SPEC 13.17.
 ///
 /// One rule covers both cases: anything that writes the game
@@ -46,6 +54,10 @@ public enum BackupSheetLockRules {
 
     public static let runInFlightLine = screenText("A backup of this game is running.")
 
+    public static let noLocationLine = screenText(
+        "None of your locations can back up right now. Check them in Backups, in Empo's settings.")
+    public static let modeNotChosenLine = screenText("Choose what gets backed up first.")
+
     public static func gameIsOpenLine(_ gameName: String) -> String {
         screenText("Close %@ to use these.", gameName)
     }
@@ -53,7 +65,9 @@ public enum BackupSheetLockRules {
     /// `openGameName` is the game the player is in, whether it plays
     /// or sits paused in the library. The hard stop of 7.6 treats
     /// both the same way.
-    public static func locks(runInFlight: Bool, openGameName: String?) -> BackupSheetLocks {
+    public static func locks(
+        runInFlight: Bool, openGameName: String?, hold: BackupSheetHold? = nil
+    ) -> BackupSheetLocks {
         if let openGameName {
             // The mode row and the editor write only
             // `EmpoState/backup.json` and take effect on the next
@@ -65,7 +79,13 @@ public enum BackupSheetLockRules {
                 canDeleteLeftovers: false,
                 footer: gameIsOpenLine(openGameName))
         }
-        guard runInFlight else { return BackupSheetLocks() }
+        guard runInFlight else {
+            switch hold {
+            case .noLocation: return BackupSheetLocks(canBackUpNow: false, footer: noLocationLine)
+            case .modeNotChosen: return BackupSheetLocks(canBackUpNow: false, footer: modeNotChosenLine)
+            case nil: return BackupSheetLocks()
+            }
+        }
         // Restoring into a tree whose snapshot is mid-upload would
         // ship a half-restored game.
         return BackupSheetLocks(

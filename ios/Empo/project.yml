@@ -50,6 +50,14 @@ settings:
     # plus the id without its `.apps.googleusercontent.com` tail.
     # Info.plist cannot compute it, so it is set beside the id.
     GOOGLE_DRIVE_REDIRECT_SCHEME: com.googleusercontent.apps.658190564191-849rvfnvehedkh4u9mk3n8tsibeq1ers
+    # The "TVs and Limited Input devices" client of the same Google
+    # Cloud project. People who use a controller sign in with it on
+    # their phone. Google gives this client a secret, which stays out of
+    # the repo. The release job sets both from secrets of the same
+    # names, and a local build from Signing.xcconfig. With an empty id
+    # or secret they get the browser sign-in.
+    GOOGLE_DRIVE_DEVICE_CLIENT_ID: ""
+    GOOGLE_DRIVE_DEVICE_CLIENT_SECRET: ""
     # The release job sets it from the SENTRY_DSN secret, and a local
     # build from Signing.xcconfig. An empty DSN turns the reports off.
     SENTRY_DSN: ""
@@ -580,16 +588,16 @@ targets:
           - Library/ImportRootPickerSheet.swift
           - Library/SaveRecoverySheet.swift
           - Design/Haptics.swift
-          - Design/Button.swift
-          - Design/IconButton.swift
           - Design/ZoomTransition.swift
           - Design/NavigationBackground.swift
-          - Design/Sheet.swift
-          - Design/IntrinsicSheet.swift
+          - Design/SearchField.swift
           - Design/SheetToolbar.swift
           - Design/SheetBarButton.swift
           - Design/PauseSnapshotOverlay.swift
           - Design/SplashIcons.swift
+          # src-mac has the Mac side of these.
+          - Design/ControllerFocus/ControllerFocusInput.swift
+          - Design/ControllerFocus/ControllerFocusUIKit.swift
           - Settings/SettingsView.swift
           - Hints
           # Backups run on iOS only for now.
@@ -700,6 +708,24 @@ targets:
       - path: src-player
         excludes:
           - EmpoPlayer.entitlements
+      - path: src/Design
+        includes:
+          - Button.swift
+          - ControllerFocus/*
+          - Dialog.swift
+          - Glass.swift
+          - IntrinsicSheet.swift
+          - Sheet.swift
+          - Theme.swift
+        excludes:
+          - ControllerFocus/ControllerFocusInput.swift
+          - ControllerFocus/ControllerFocusUIKit.swift
+          - ControllerFocus/ControllerKeyboard.swift
+      - path: src-mac/ControllerFocusAppKit.swift
+      - path: src-mac/DialogWindow.swift
+      - path: src-mac/Haptics.swift
+      - path: src-mac/PlatformColor.swift
+      - path: src-mac/SDLControllerFocusInput.swift
       - path: src/Player/ControllerInputManager.swift
       - path: src/Player/InputManager.swift
       - path: src/Player/OverlayVisibilityController.swift

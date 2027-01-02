@@ -22,8 +22,10 @@ final class BackupSheetModel {
     var locks: BackupSheetLocks {
         BackupSheetLockRules.locks(
             runInFlight: BackupRunMonitor.shared.runningGameKeys.contains(gameKey),
-            openGameName: EngineSessionCoordinator.shared.openGameName)
+            openGameName: EngineSessionCoordinator.shared.openGameName,
+            hold: hold)
     }
+    private var hold: BackupSheetHold?
     private(set) var mode: BackupMode?
     /// What each mode would upload for this game, per 5.14.
     private(set) var fullBytes: Int64 = 0
@@ -60,7 +62,32 @@ final class BackupSheetModel {
     /// the way in.
     func load() async {
         refresh()
+        reads += 1
+        let read = reads
+        // The files of a large game take a while, and "Back up now" must not
+        // wait for them.
+        let hold = await readTheHold()
+        // A later read started meanwhile and saw a newer mode.
+        guard read == reads else { return }
+        self.hold = hold
         await readTheFiles()
+    }
+
+    private var reads = 0
+
+    private func readTheHold() async -> BackupSheetHold? {
+        guard await Self.hasAnOpenLocation() else { return .noLocation }
+        let resolution = try? await GameBackupSets.resolveMode(
+            for: container, targets: BackupTargets.thresholds())
+        guard case .ask = resolution else { return nil }
+        return .modeNotChosen
+    }
+
+    private static func hasAnOpenLocation() async -> Bool {
+        for target in BackupTargets.writable() where !target.isPlaceholder {
+            if await BackupTargets.provider(for: target) != nil { return true }
+        }
+        return false
     }
 
     /// What a run, a lock, or a target changes. It opens the state
@@ -85,9 +112,8 @@ final class BackupSheetModel {
     ///
     /// Both modes resolve, because the picker names both sizes
     /// whichever mode the game is in.
-    func readTheFiles() async {
-        readsOfTheFiles += 1
-        let read = readsOfTheFiles
+    private func readTheFiles() async {
+        let read = reads
         let marks: [String]?
         do {
             marks = try GameBackupIntent.load(from: container.empoStateURL).manualMarks
@@ -102,16 +128,18 @@ final class BackupSheetModel {
         let full = await resolve(.full, marks: marks ?? [])
         let slim = await resolve(.slim, marks: marks ?? [])
         let leftovers = await Self.leftovers(inside: container.url)
+        // A game can have thousands of save files.
+        let editor = await Task.detached {
+            marks.map { SaveFileEditorModel.from(slim, manualMarks: $0) }
+        }.value
         // A later read started meanwhile and holds newer marks.
-        guard read == readsOfTheFiles else { return }
+        guard read == reads else { return }
         fullBytes = full.totalSize
         slimBytes = slim.totalSize
-        editor = marks.map { SaveFileEditorModel.from(slim, manualMarks: $0) }
+        self.editor = editor
         settingsUnread = marks == nil
         self.leftovers = leftovers
     }
-
-    private var readsOfTheFiles = 0
 
     private func readTheStatus(_ descriptors: [TargetDescriptor], store: BackupStateStore?) {
         let read = GameBackupStatusReader.read(

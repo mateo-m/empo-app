@@ -70,12 +70,9 @@ struct BindingsView: View {
         let saved = self.saved
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Applies to", selection: $scope) {
-                    ForEach(scopes, id: \.self) { option in
-                        Text(option.title).tag(option)
-                    }
+                EmpoSegmentedPicker("Applies to", selection: $scope, options: scopes) {
+                    Text($0.title)
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, Spacing.lg)
                 .padding(.vertical, Spacing.md)
 
@@ -114,11 +111,11 @@ struct BindingsView: View {
                     SheetBarButton.done { dismiss() }
                 }
             }
-            .resetBindingsAlert(
+            .resetBindingsDialog(
                 isPresented: $showResetConfirm, scope: scope, gameTitle: gameTitle, refusal: $saveRefusal
             )
-            .bindingsSaveRefusalAlert($saveRefusal)
-            .sheet(item: $step) {
+            .bindingsSaveRefusalDialog($saveRefusal)
+            .empoSheet(item: $step) {
                 saveRefusal = pickerRefusal
                 pickerRefusal = nil
             } content: { step in
@@ -142,7 +139,7 @@ struct BindingsView: View {
             }
             .onAppear {
                 input.remapListener = SessionInput.RemapListener(
-                    elementPressed: { highlight.flash($0) },
+                    elementPressed: { highlight.flash(element: $0) },
                     controllersChanged: { refreshToken = UUID() },
                     keyPressed: { code in
                         if case .capturingKey = step {
@@ -216,11 +213,12 @@ struct BindingsView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .listRowBackground(highlight.background(for: row.id))
-        .contextMenu {
+        .empoContextMenu(row.label, isEnabled: provenance == .userOverride) {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)
         }
+        // swiftlint:disable:next controller_focus_control
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)
         }

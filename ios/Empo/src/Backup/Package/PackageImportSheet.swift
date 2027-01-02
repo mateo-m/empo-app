@@ -147,7 +147,7 @@ struct PackageImportSheet: View {
         .tint(.brand)
         .task { await model.read(picked) }
         .onDisappear { model.close() }
-        .sheet(item: $chosen) { row in
+        .empoSheet(item: $chosen) { row in
             RestoreSnapshotSheet(
                 row: row,
                 gameName: model.name(of: row),
@@ -176,6 +176,6 @@ struct PackageImportSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
     }
 }

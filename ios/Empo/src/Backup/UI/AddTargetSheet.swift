@@ -70,7 +70,7 @@ struct AddTargetSheet: View {
             }
             // The sheet's brand tint would color the whole label.
             .tint(.primary)
-            .disabled(isGreyed(service) || isWorking)
+            .disabled(isGreyed(service))
         }
     }
 
@@ -100,7 +100,11 @@ struct AddTargetSheet: View {
             return String(localized: "Turn on iCloud Drive for Empo in Settings.")
         case (.iCloudDrive, .notInThisBuild):
             return String(localized: "Not available in this version of Empo.")
-        case (.iCloudDrive, .open), (.dropbox, _), (.googleDrive, _): return nil
+        case (.dropbox, _), (.googleDrive, _):
+            let hasPhoneSignIn = service == .googleDrive && GoogleDriveSignIn.service?.deviceClient != nil
+            guard ControllerFocus.shared.isActive, !hasPhoneSignIn else { return nil }
+            return String(localized: "You need the touchscreen to sign in.")
+        case (.iCloudDrive, .open): return nil
         }
     }
 
@@ -108,19 +112,21 @@ struct AddTargetSheet: View {
         service == .iCloudDrive && (iCloudReach != .open || hasICloudDrive)
     }
 
+    /// The rows stay enabled during a sign-in, because a disabled row loses
+    /// the controller focus and does not get it back.
     private func start(_ service: BackupProviderKind) {
+        guard !isWorking else { return }
         failure = nil
         switch service {
         case .s3, .webdav:
             typing = service
         case .iCloudDrive, .dropbox, .googleDrive:
+            isWorking = true
             Task { await signIn(service) }
         }
     }
 
     private func signIn(_ service: BackupProviderKind) async {
-        guard !isWorking else { return }
-        isWorking = true
         defer { isWorking = false }
         let outcome: BackupTargetAdd.Outcome
         switch service {
@@ -291,6 +297,10 @@ struct TargetFormScreen: View {
                     .foregroundStyle(.secondary)
                 input(field)
                     .focused($focused, equals: field.name)
+                    .controllerKeyboard(
+                        LocalizedStringResource(String.LocalizationValue(field.label)),
+                        text: text(of: field), kind: keyboardKind(of: field)
+                    )
                     .submitLabel(field.name == typingFields.last ? .done : .next)
                     .onSubmit { next(after: field.name) }
                     .disabled(locked)
@@ -319,10 +329,23 @@ struct TargetFormScreen: View {
             set: { typed[field.name] = $0 ? "true" : "false" })
     }
 
-    @ViewBuilder private func input(_ field: TargetFormField) -> some View {
-        let text = Binding(
+    private func text(of field: TargetFormField) -> Binding<String> {
+        Binding(
             get: { typed[field.name] ?? "" },
             set: { typed[field.name] = $0 })
+    }
+
+    private func keyboardKind(of field: TargetFormField) -> ControllerKeyboardKind {
+        switch field.kind {
+        case .text where field.name == "label": .name
+        case .text, .toggle, .userName: .text
+        case .address: .address
+        case .password, .secret: .secret
+        }
+    }
+
+    @ViewBuilder private func input(_ field: TargetFormField) -> some View {
+        let text = text(of: field)
         let prompt = field.hint.isEmpty ? nil : Text(field.hint)
         switch field.kind {
         case .text where field.name == "label":

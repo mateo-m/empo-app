@@ -6,6 +6,7 @@ import SwiftUI
 struct LibraryGrid: View {
     @Bindable var model: LibraryWindowModel
     @FocusState private var isFocused: Bool
+    @State private var controllerFocusedID: GameEntry.ID?
 
     private let minimumCardWidth: CGFloat = 160
     private let spacing: CGFloat = Spacing._2xl
@@ -25,17 +26,40 @@ struct LibraryGrid: View {
                         spacing: spacing
                     ) {
                         ForEach(games, id: \.viewIdentity) { game in
-                            GameCard(game: game, isSelected: model.selection == game.id, isFocused: isFocused)
-                                .gesture(TapGesture(count: 2).onEnded { model.play(game) })
-                                .simultaneousGesture(TapGesture().onEnded { select(game) })
-                                .contextMenu { GameContextMenu(game: game, model: model) }
-                                .accessibilityAction { model.play(game) }
-                                .accessibilityAction(named: "Select") { select(game) }
+                            GameCard(
+                                game: game, isSelected: model.selection == game.id, isFocused: isFocused,
+                                hasControllerRing: controllerFocusedID == game.id
+                            )
+                            // swiftlint:disable:next controller_focus_control
+                            .gesture(TapGesture(count: 2).onEnded { model.play(game) })
+                            // swiftlint:disable:next controller_focus_control
+                            .simultaneousGesture(TapGesture().onEnded { select(game) })
+                            .controllerFocusable(
+                                onFocus: {
+                                    model.selection = game.id
+                                    controllerFocusedID = game.id
+                                },
+                                onBlur: {
+                                    if controllerFocusedID == game.id { controllerFocusedID = nil }
+                                },
+                                action: { model.play(game) }
+                            )
+                            .controllerFocusPriority(model.selection == game.id ? .first : .normal)
+                            // The title is as wide as the cover, so a closer
+                            // ring touches its first letter.
+                            .controllerFocusRingOutset(
+                                CGSize(around: Spacing.md + ControllerFocusRing.lineWidth)
+                            )
+                            .controllerFocusRingColor(ofCoverOf: game)
+                            .empoContextMenu(game.title) { GameContextMenu(game: game, model: model) }
+                            .accessibilityAction { model.play(game) }
+                            .accessibilityAction(named: "Select") { select(game) }
                         }
                     }
                     .padding(padding)
                 }
                 .contentShape(.rect)
+                // swiftlint:disable:next controller_focus_control
                 .onTapGesture { model.selection = nil }
                 .focusable()
                 .focusEffectDisabled()
@@ -87,6 +111,7 @@ private struct GameCard: View {
     let game: GameEntry
     let isSelected: Bool
     let isFocused: Bool
+    let hasControllerRing: Bool
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -148,8 +173,9 @@ private struct GameCard: View {
     }
 
     private var selectionStyle: AnyShapeStyle {
-        guard isSelected else { return AnyShapeStyle(.clear) }
-        return isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary.opacity(0.6))
+        guard isSelected, !hasControllerRing else { return AnyShapeStyle(.clear) }
+        let isKeyFocused = isFocused && !ControllerFocus.shared.isActive
+        return isKeyFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary.opacity(0.6))
     }
 
     private var subtitle: String? {

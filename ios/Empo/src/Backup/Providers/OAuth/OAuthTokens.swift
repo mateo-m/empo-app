@@ -20,6 +20,9 @@ struct OAuthTokens: Codable, Equatable, Sendable {
     /// When the access token dies, or `nil` where the service stated
     /// no lifetime.
     var expiresAt: Date?
+    /// The `OAuthDeviceClient` that got the tokens, or `nil` for the
+    /// browser sign-in. Only the same client can refresh them.
+    var deviceClientId: String?
 
     /// How long before the stated death a token counts as dead.
     ///
@@ -30,5 +33,22 @@ struct OAuthTokens: Codable, Equatable, Sendable {
     func isExpired(at now: Date) -> Bool {
         guard let expiresAt else { return false }
         return now.addingTimeInterval(Self.earlyRefresh) >= expiresAt
+    }
+}
+
+extension OAuthTokens {
+
+    /// The answer of a token endpoint, or `nil` where it holds no token.
+    init?(answer body: Data) {
+        guard let root = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let access = root["access_token"] as? String
+        else {
+            return nil
+        }
+        let lifetime = (root["expires_in"] as? NSNumber)?.doubleValue
+        self.init(
+            accessToken: access,
+            refreshToken: root["refresh_token"] as? String,
+            expiresAt: lifetime.map { Date().addingTimeInterval($0) })
     }
 }

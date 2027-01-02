@@ -51,7 +51,7 @@ private struct GameSettingsForm: View {
                 }
                 model.core?.settingsPage(model)
                 Section {
-                    NavigationLink("Controller buttons") {
+                    EmpoNavigationLink("Controller buttons") {
                         ControllerButtonsForm(
                             game: game, fastForwardMultiplier: model.settings.speedMultiplier
                         )

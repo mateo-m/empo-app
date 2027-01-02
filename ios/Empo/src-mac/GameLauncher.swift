@@ -4,6 +4,7 @@
 import AppKit
 import GameProbe
 import Observation
+import SwiftUI
 
 /// Starts each game in an Empo Player process of its own, and records
 /// its play time.
@@ -23,8 +24,8 @@ final class GameLauncher {
         let logURL: URL?
     }
 
-    /// The library window shows it as an alert, then sets it to nil.
-    var lastFailure: Failure?
+    /// The library window shows each one in a dialog, then removes it.
+    var failures: [Failure] = []
 
     private struct Session {
         let gameID: String
@@ -58,14 +59,17 @@ final class GameLauncher {
     /// import in that wait would change the folder that the start reads.
     private var startingGameIDs: Set<String> = []
 
+    private var asksToQuit = false
+
     private init() {
         NotificationCenter.default.addObserver(forName: .bindingsDidChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { GameLauncher.shared.sendLiveSettings() }
         }
     }
 
-    private static let playerURL = Bundle.main.bundleURL
-        .appendingPathComponent("Contents/Helpers/Empo Player.app/Contents/MacOS/Empo Player")
+    private static let playerAppURL = Bundle.main.bundleURL
+        .appendingPathComponent("Contents/Helpers/Empo Player.app")
+    private static let playerURL = playerAppURL.appendingPathComponent("Contents/MacOS/Empo Player")
 
     /// scripts/package-mac.sh starts the built app with it.
     static let checkCoresArgument = "--check-cores"
@@ -108,7 +112,8 @@ final class GameLauncher {
 
     func play(_ game: GameEntry) async throws {
         if let session = sessions[game.id] {
-            NSRunningApplication(processIdentifier: session.process.processIdentifier)?.activate()
+            NSRunningApplication(processIdentifier: session.process.processIdentifier)?
+                .activate(from: .current)
             return
         }
         guard startingGameIDs.insert(game.id).inserted else { return }
@@ -154,6 +159,10 @@ final class GameLauncher {
         _ = fcntl(liveChanges.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let (exited, exit) = AsyncStream<Void>.makeStream()
         process.terminationHandler = { _ in exit.finish() }
+        // Without this, Empo stays in front when a controller starts the game.
+        if let player = Bundle(url: Self.playerAppURL)?.bundleIdentifier {
+            NSApp.yieldActivation(toApplicationWithBundleIdentifier: player)
+        }
         try process.run()
         logger.beginSession(for: game, container: start.container)
         logger.note("\(game.title) starts on \(start.core.framework) \(start.core.version) in Empo Player")
@@ -272,30 +281,29 @@ final class GameLauncher {
         }
         let title =
             couldNotStart
-            ? String(localized: "\"\(session.gameTitle)\" couldn't start.")
-            : String(localized: "\"\(session.gameTitle)\" quit unexpectedly.")
-        lastFailure = Failure(title: title, logURL: session.logger.logURL)
+            ? String(localized: "\"\(session.gameTitle)\" couldn't start")
+            : String(localized: "\"\(session.gameTitle)\" quit unexpectedly")
+        failures.append(Failure(title: title, logURL: session.logger.logURL))
     }
 
-    /// Asks once before quit closes the open games. The alert's
-    /// checkbox turns the question off.
+    /// Asks before quit closes the open games, unless the user turned
+    /// that off in Settings.
     func confirmQuit() -> NSApplication.TerminateReply {
+        guard !asksToQuit else { return .terminateCancel }
         if !sessions.isEmpty, !AppSettings.shared.quitClosesGamesWithoutAsking {
-            let alert = NSAlert()
-            alert.messageText = String(
-                localized: "Quit \(AppInfo.name)?", comment: "Alert title. The placeholder is the app's name."
-            )
-            alert.informativeText = String(
-                localized:
-                    "\(sessions.count) open games will close too. Progress you haven't saved will be lost.",
-                comment: "Alert text when the user quits the app while games run in their own windows.")
-            alert.addButton(withTitle: String(localized: "Quit"))
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            alert.showsSuppressionButton = true
-            guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
-            if alert.suppressionButton?.state == .on {
-                AppSettings.shared.quitClosesGamesWithoutAsking = true
-            }
+            var quits = false
+            asksToQuit = true
+            defer { asksToQuit = false }
+            EmpoDialog(
+                "Quit \(AppInfo.name)?", emblem: "power",
+                message: Text(
+                    "\(sessions.count) open games will close too. Progress you haven't saved will be lost."
+                )
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Quit", role: .destructive) { quits = true }
+            }.runModal()
+            guard quits else { return .terminateCancel }
         }
         for session in sessions.values {
             session.logger.recordSessionPlayTime()

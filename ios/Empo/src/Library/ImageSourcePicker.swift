@@ -18,7 +18,7 @@ struct ImageSourcePickerModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $isPresented) {
+            .empoSheet(isPresented: $isPresented) {
                 ImageSourceSheet(
                     isPresented: $isPresented,
                     title: title,
@@ -29,14 +29,14 @@ struct ImageSourcePickerModifier: ViewModifier {
                     onRemove: onRemove
                 )
             }
-            .sheet(isPresented: $showPhotoPicker) {
+            .empoSheet(isPresented: $showPhotoPicker) {
                 PhotoLibraryPicker(onImageSelected: onImageSelected)
             }
-            .fullScreenCover(isPresented: $showCamera) {
+            .empoFullScreenCover(isPresented: $showCamera) {
                 CameraPicker(onImageSelected: onImageSelected)
                     .ignoresSafeArea()
             }
-            .sheet(isPresented: $showDocumentPicker) {
+            .empoSheet(isPresented: $showDocumentPicker) {
                 DocumentPickerView(contentTypes: [.image], allowsMultipleSelection: false) { urls in
                     if let data = try? Data(contentsOf: urls[0]), let image = UIImage(data: data) {
                         onImageSelected(image)

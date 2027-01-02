@@ -5,7 +5,7 @@ import Foundation
 
 /// The pin has its own file, `EmpoState/layout_profile.json`. Older app
 /// versions rewrite `game_settings.json` and strip unknown keys.
-public enum LayoutPin: Equatable, Sendable {
+public enum LayoutPin: Hashable, Sendable {
     case followChain
     case profile(String)
     case gameLayout

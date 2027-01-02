@@ -46,9 +46,27 @@ public struct SaveFileEditorModel: Equatable, Sendable {
     /// container members are save files: the always-in files of 3.1
     /// are settings, and the editor does not offer them.
     public static func from(_ set: GameBackupSet, manualMarks: [String]) -> SaveFileEditorModel {
-        let entries = set.members(under: .container).compactMap { member -> SaveFileEntry? in
-            guard let source = member.detectionSource else { return nil }
-            return SaveFileEntry(path: member.path, source: source, sizeBytes: member.size)
+        var entries: [SaveFileEntry] = []
+        // Every mark has a row, also one whose files are gone, because only
+        // the row can take the mark out.
+        var bytesByMark = Dictionary(manualMarks.map { ($0, Int64(0)) }, uniquingKeysWith: max)
+        // Two spellings of one name share a row, but only one of them may
+        // cover a file, so the index takes both.
+        let index = BackupMarkIndex(manualMarks)
+        for member in set.members(under: .container) {
+            guard let source = member.detectionSource else { continue }
+            let marks = Set(index.marks(covering: member.path))
+            // A mark comes out whole, so the files of a marked
+            // directory share one row.
+            if source == .manualMark, !marks.isEmpty {
+                for mark in marks { bytesByMark[mark, default: 0] += member.size }
+            } else {
+                entries.append(
+                    SaveFileEntry(path: member.path, source: source, sizeBytes: member.size))
+            }
+        }
+        entries += bytesByMark.map {
+            SaveFileEntry(path: $0.key, source: .manualMark, sizeBytes: $0.value)
         }
         return SaveFileEditorModel(entries: entries, manualMarks: manualMarks)
     }
@@ -80,13 +98,9 @@ public struct SaveFileEditorModel: Equatable, Sendable {
     /// away the user's statement, not the file.
     @discardableResult
     public mutating func remove(path: String) -> Bool {
-        guard let index = manualMarks.firstIndex(of: path) else { return false }
-        manualMarks.remove(at: index)
-        // A mark on a directory covers its files, per 3.6, so the
-        // rows the mark put there go with it.
-        entries.removeAll {
-            $0.source == .manualMark && BackupSetRules.mark(path, covers: $0.path)
-        }
+        guard manualMarks.contains(path) else { return false }
+        manualMarks.removeAll { $0 == path }
+        entries.removeAll { $0.path == path }
         return true
     }
 

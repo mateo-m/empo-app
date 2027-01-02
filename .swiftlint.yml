@@ -86,3 +86,45 @@ custom_rules:
     regex: 'static let [a-zA-Z]+ *= *"'
     message: "Name the key in PreferenceKeys with its backup class, per SPEC 10.1."
     severity: error
+
+  # A controller reaches a sheet's buttons and closes the sheet with B
+  # only when the sheet opens a focus scope. The Design folder holds the
+  # wrappers.
+  # scripts/controller-focus-codemod.sh moves old code.
+  controller_focus_sheet:
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
+    excluded: ".*/src/Design/.*"
+    name: "Sheet without controller focus"
+    regex: '\.(sheet|fullScreenCover)\(\s*(isPresented|item)\s*:'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use .empoSheet or .empoFullScreenCover so a controller can use the sheet."
+    severity: error
+  # A system button style draws no focus ring and a controller can't
+  # press the button.
+  controller_focus_plain_button:
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
+    excluded: ".*/src/Design/.*"
+    name: "System button style without controller focus"
+    regex: '\.buttonStyle\(\s*(\.(plain|bordered|borderedProminent|borderless|glass|glassProminent)\b|(Plain|Bordered|BorderedProminent|Borderless|Glass|GlassProminent)ButtonStyle\()'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use .empoPlain, .empoBordered or a design-system style so a controller can press the button."
+    severity: error
+  # A controller can't use these system controls. The Empo versions look
+  # the same and add a way in for the controller.
+  controller_focus_control:
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
+    excluded: ".*/(src/Design/.*|src-mac/LibraryCommands\\.swift)"
+    name: "System control without controller focus"
+    regex: '\b(NavigationLink|Picker|Slider|Stepper|Menu|DisclosureGroup)\s*[({]|\b(TapGesture|UITapGestureRecognizer)\(|\.(contextMenu|swipeActions|onTapGesture)\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use the Empo version from Design/Controls.swift, or a Button for a tap, so a controller can use the control."
+    severity: error
+  # A controller can't press a system alert, and it does not look like Empo.
+  controller_focus_dialog:
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
+    excluded: ".*/src/Design/.*"
+    name: "System alert"
+    regex: '\.(alert|confirmationDialog)\(|\bNSAlert\b'
+    excluded_match_kinds: [comment, doccomment, string]
+    message: "Use empoDialog, or a step of the open sheet."
+    severity: error

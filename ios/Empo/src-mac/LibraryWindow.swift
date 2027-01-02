@@ -8,6 +8,9 @@ import UniformTypeIdentifiers
 struct LibraryWindow: View {
     @State private var model = LibraryWindowModel()
     @State private var isDropTargeted = false
+    @State private var showsControllerMenu = false
+    @State private var showsControllerSearch = false
+    @State private var showsAbout = false
     @Environment(\.appSettings) private var settings
     @Environment(\.openURL) private var openURL
 
@@ -38,12 +41,30 @@ struct LibraryWindow: View {
             ) { result in
                 if case .success(let urls) = result { model.importGames(urls) }
             }
-            .modifier(LibraryAlerts(model: model))
-            .sheet(item: importPromptBinding) { prompt in
+            .modifier(LibraryDialogs(model: model))
+            .empoSheet(item: importPromptBinding) { prompt in
                 ImportChoiceSheet(
                     prompt: prompt,
                     onCancel: model.importPipeline.cancelChoice,
                     onConfirm: model.importPipeline.confirmChoice(_:approvedUpdateIDs:))
+            }
+            .empoSheet(isPresented: $model.showsInfoSheet, onDismiss: model.infoSheetClosed) {
+                GameInfoSheet(model: model)
+            }
+            .controllerFocusShortcuts(ControllerFocusShortcuts(menu: { showsControllerMenu = true }))
+            .controllerMenuSheet(String(localized: "Menu"), isPresented: $showsControllerMenu) {
+                ControllerMenuItems(
+                    onSearch: { showsControllerSearch = true }, onAbout: { showsAbout = true })
+            }
+            .controllerKeyboard("Search games", isPresented: $showsControllerSearch, text: $model.search)
+            // A controller cannot close the About window of the menu bar.
+            .empoDialog(isPresented: $showsAbout) {
+                EmpoDialog(
+                    "About \(AppInfo.name)", emblem: "info.circle",
+                    message: Text("Version \(AppInfo.version)")
+                ) {
+                    Button("Got it") {}
+                }
             }
             .focusedSceneValue(\.libraryWindow, model)
             .tint(.brand)
@@ -81,16 +102,24 @@ struct LibraryWindow: View {
         ToolbarItem(placement: .navigation) {
             Button("Import Games…", systemImage: "plus") { model.showsImporter = true }
                 .help("Import a game folder or archive")
+                .toolbarControllerFocus()
         }
         ToolbarItemGroup {
+            // swiftlint:disable:next controller_focus_control
             Picker("View", selection: $settings.libraryDisplayMode) {
                 Label("Grid", systemImage: "square.grid.2x2").tag(LibraryDisplayMode.grid)
                 Label("List", systemImage: "list.bullet").tag(LibraryDisplayMode.list)
             }
             .pickerStyle(.segmented)
+            .controllerFocusable {
+                settings.libraryDisplayMode = settings.libraryDisplayMode == .grid ? .list : .grid
+            }
             .help("Show games as a grid or a list")
+            .toolbarControllerFocus()
 
+            // swiftlint:disable:next controller_focus_control
             Menu("Sort By", systemImage: "arrow.up.arrow.down") {
+                // swiftlint:disable:next controller_focus_control
                 Picker("Sort By", selection: $settings.librarySortOption) {
                     ForEach(LibrarySortOption.groups) { group in
                         Section {
@@ -105,6 +134,24 @@ struct LibraryWindow: View {
                 .pickerStyle(.inline)
             }
             .help("Sort games")
+            .controllerFocusMenu(String(localized: "Sort By")) {
+                ForEach(LibrarySortOption.groups.flatMap(\.options), id: \.self) { option in
+                    ControllerMenuOption(isSelected: settings.librarySortOption == option) {
+                        settings.librarySortOption = option
+                    } label: {
+                        Text(option.label)
+                    }
+                }
+            }
+            .toolbarControllerFocus()
+        }
+        if ControllerFocus.shared.isActive {
+            ToolbarItem {
+                Button("Menu", systemImage: ControllerFocus.shared.symbolName(of: .menu)) {
+                    showsControllerMenu = true
+                }
+                .toolbarControllerFocus()
+            }
         }
         if case .available(let latestVersion, let releaseURL) = MacUpdates.shared.status {
             ToolbarItem(placement: .primaryAction) {
@@ -112,6 +159,7 @@ struct LibraryWindow: View {
                     openURL(releaseURL)
                 }
                 .labelStyle(.titleAndIcon)
+                .toolbarControllerFocus()
             }
         }
     }
@@ -121,6 +169,35 @@ struct LibraryWindow: View {
             get: { model.importPipeline.activePrompt },
             set: { if $0 == nil { model.importPipeline.dismissPrompt() } }
         )
+    }
+}
+
+extension View {
+    /// The games take the first focus, and the toolbar would clip a ring
+    /// around its controls.
+    fileprivate func toolbarControllerFocus() -> some View {
+        controllerFocusPriority(.last).controllerFocusRingInside()
+    }
+}
+
+/// The items of the menu bar that no control in a window has, because a
+/// controller cannot reach the menu bar.
+private struct ControllerMenuItems: View {
+    let onSearch: () -> Void
+    let onAbout: () -> Void
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        Button("Search games", action: onSearch)
+        Button("Settings…") { openSettings() }
+        if UpdateChecker.isSideloadBuild { CheckForUpdatesButton() }
+        HelpMenuItems()
+        Button("About \(AppInfo.name)", action: onAbout)
+        Button("Quit \(AppInfo.name)") {
+            // A controller press runs in the timer that reads the
+            // controller. The quit question would block that timer.
+            RunLoop.main.perform { NSApp.terminate(nil) }
+        }
     }
 }
 
@@ -142,7 +219,7 @@ private struct EmptyLibraryView: View {
             Text("Import a game folder or archive, or drag one into this window.")
         } actions: {
             Button("Import Games…", action: onImport)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.empoProminent)
         }
     }
 }
@@ -164,110 +241,73 @@ private struct DropHighlight: View {
     }
 }
 
-private struct LibraryAlerts: ViewModifier {
+private struct LibraryDialogs: ViewModifier {
     @Bindable var model: LibraryWindowModel
     @Bindable private var launcher = GameLauncher.shared
-    @State private var showsRTPFiles = false
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
             .modifier(
-                DeleteGameAlerts(
-                    isPresented: isPresented($model.gameToDelete),
-                    game: model.gameToDelete,
+                DeleteGameDialogs(
+                    deletion: $model.gameToDelete,
                     saveRescueFailures: $model.saveRescueFailures,
+                    onStopImport: model.library.stopImport,
                     onDelete: { model.delete($0) },
                     onDeleteDiscardingSaves: { model.delete($0, discardingSaves: true) }
                 )
             )
             .modifier(
-                StopValidationAlert(
-                    isPresented: isPresented($model.importToStop),
+                StopValidationDialog(
+                    isPresented: Binding(
+                        get: { model.importToStop != nil },
+                        set: { if !$0 { model.importToStop = nil } }),
                     onStop: { [importToStop = model.importToStop] in
                         if let importToStop { model.library.cancelPendingImport(importToStop) }
                     })
             )
-            .modifier(InvalidGameAlert(reason: $model.invalidReason))
-            .alert(
-                model.warnedLaunch?.warning.title ?? "",
-                isPresented: isPresented($model.warnedLaunch),
-                presenting: model.warnedLaunch
-            ) { warned in
-                Button(warned.warning.confirm) { model.launch(warned.game) }
-                if warned.warning.offersRTPFiles {
-                    Button("Add files") { showsRTPFiles = true }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { warned in
-                Text(warned.warning.message)
-            }
-            .alert(
-                "Empo can't run this game.",
-                isPresented: isPresented($model.launchFailure),
-                presenting: model.launchFailure
-            ) { _ in
-                Button("OK") {}
-            } message: { failure in
-                Text(failure.message)
-            }
-            .modifier(ImportAlerts(model: model))
-            .alert(
-                launcher.lastFailure?.title ?? "",
-                isPresented: isPresented($launcher.lastFailure),
-                presenting: launcher.lastFailure
-            ) { failure in
-                if let logURL = failure.logURL {
-                    Button("Show Log") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
-                }
-                Button("OK") {}
-            } message: { failure in
-                if failure.logURL == nil {
-                    Text("To find out why, turn on “Debug logs” in Settings, then play the game again.")
-                }
-            }
-    }
-}
-
-private struct ImportAlerts: ViewModifier {
-    @Bindable var model: LibraryWindowModel
-
-    func body(content: Content) -> some View {
-        content
-            .alert(
-                model.deleteFailure?.title ?? "",
-                isPresented: isPresented($model.deleteFailure),
-                presenting: model.deleteFailure
-            ) { _ in
-                Button("OK") {}
-            } message: { failure in
-                Text(failure.message)
-            }
-            .alert(
-                model.importPipeline.alert?.title ?? "",
-                isPresented: Binding(
-                    get: { model.importPipeline.alert != nil },
-                    set: { if !$0 { model.importPipeline.dismissAlert() } }
-                ),
-                presenting: model.importPipeline.alert
-            ) { _ in
-                Button("OK") {}
-            } message: { alert in
-                Text(alert.message)
-            }
+            .modifier(InvalidGameDialog(reason: $model.invalidReason))
+            .modifier(LaunchWarningDialog(launch: $model.warnedLaunch) { model.launch($0) })
             .modifier(
-                ImportReplaceAlert(
+                LibraryFailureDialogs(
+                    importAlert: Binding(
+                        get: { model.importPipeline.alert },
+                        set: { if $0 == nil { model.importPipeline.dismissAlert() } }),
+                    deleteFailure: $model.deleteFailure)
+            )
+            .modifier(
+                ImportReplaceDialog(
                     prompt: Binding(
                         get: { model.importPipeline.activeReplacePrompt },
-                        set: { if $0 == nil { model.importPipeline.dismissReplacePrompt() } }
+                        set: { if $0 == nil { model.importPipeline.cancelReplace() } }
                     ),
-                    onReplace: model.importPipeline.confirmReplace,
-                    onCancel: model.importPipeline.cancelReplace
+                    onReplace: model.importPipeline.confirmReplace
                 )
             )
+            .empoDialog(item: $model.launchFailure) { failure in
+                EmpoDialog(
+                    "Empo can't run this game", emblem: "exclamationmark.triangle",
+                    message: Text(failure.message)
+                ) {
+                    Button("Got it") {}
+                }
+            }
+            .empoDialog(
+                item: Binding(
+                    get: { launcher.failures.first },
+                    set: { if $0 == nil { launcher.failures.removeFirst() } })
+            ) { failure in
+                EmpoDialog(
+                    failure.title, emblem: "exclamationmark.triangle",
+                    message: failure.logURL == nil
+                        ? Text("To find out why, turn on “Debug logs” in Settings, then play the game again.")
+                        : nil
+                ) {
+                    if let logURL = failure.logURL {
+                        Button("Show log") { NSWorkspace.shared.activateFileViewerSelecting([logURL]) }
+                            .secondDialogAnswer()
+                    }
+                    Button("Got it") {}
+                }
+            }
     }
-}
-
-private func isPresented<Item>(_ item: Binding<Item?>) -> Binding<Bool> {
-    Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
 }

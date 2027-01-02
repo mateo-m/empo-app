@@ -161,6 +161,18 @@ final class DamagedBackupSettingsTests: XCTestCase {
         XCTAssertEqual(model.mode, .slim)
     }
 
+    func testTheBackupSheetSaysWhyItCannotBackUp() async throws {
+        let target = try addATarget()
+        try BackupTargets.update { targets in
+            for index in targets.indices { targets[index].isPaused = true }
+        }
+        let model = BackupSheetModel(container: container, gameName: "Test")
+
+        await model.load()
+        XCTAssertFalse(model.locks.canBackUpNow, "\(target.label) is paused")
+        XCTAssertEqual(model.locks.footer, BackupSheetLockRules.noLocationLine)
+    }
+
     func testAnExportOfABigGameWithDamagedSettingsStopsAndNamesTheGame() async throws {
         let target = TargetDescriptor(
             id: "damaged-settings-\(UUID().uuidString)", provider: .webdav, label: "Test",

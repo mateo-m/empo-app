@@ -38,6 +38,11 @@ struct LibraryTable: View {
                     }
                 }
                 .opacity(game.isDeleting ? Alpha.disabled : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .controllerFocusable(onFocus: { model.selection = game.id }, action: { model.play(game) })
+                .controllerFocusMoreMenu(game.title) { GameContextMenu(game: game, model: model) }
+                .controllerFocusPriority(model.selection == game.id ? .first : .normal)
+                .modifier(RowAccentModifier())
             }
             .width(min: 200, ideal: 320)
 
@@ -74,6 +79,7 @@ struct LibraryTable: View {
                 TableRow(game)
             }
         }
+        // swiftlint:disable:next controller_focus_control
         .contextMenu(forSelectionType: GameEntry.ID.self) { ids in
             if let id = ids.first, let game = model.games.first(where: { $0.id == id }) {
                 GameContextMenu(game: game, model: model)
@@ -122,6 +128,17 @@ struct LibraryTable: View {
     }
 }
 
+/// The selected row is filled with the brand color, but only while the table
+/// has the keyboard.
+private struct RowAccentModifier: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        let isFilled = prominence == .increased
+        content.tint(isFilled ? .white : .brand).controllerFocusRingColor(isFilled ? .white : .focusRing)
+    }
+}
+
 struct GameContextMenu: View {
     let game: GameEntry
     let model: LibraryWindowModel
@@ -134,7 +151,13 @@ struct GameContextMenu: View {
         Divider()
         Button("Get Info") {
             model.selection = game.id
-            model.showsInspector = true
+            // The controller focus would select other games on its way to
+            // the inspector.
+            if ControllerFocus.shared.isActive {
+                model.showsInfoSheet = true
+            } else {
+                model.showsInspector = true
+            }
         }
         Button("Game Settings…") { openWindow(id: GameSettingsWindow.id, value: game.id) }
             .disabled(!isReady)

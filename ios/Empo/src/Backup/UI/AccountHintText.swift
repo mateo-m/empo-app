@@ -18,6 +18,9 @@ struct AccountHintText: View {
                 accessibilityHint: isShown
                     ? String(localized: "Hides the account") : String(localized: "Shows the account")
             ) { isShown.toggle() }
+            .controllerFocusable { isShown.toggle() }
+            .controllerFocusRingTight()
+            .controllerFocusPriority(.last)
             // A list row merges this line into its own element, which
             // hides the label's activation from VoiceOver.
             .accessibilityAction(named: isShown ? "Hide account" : "Show account") {
@@ -52,6 +55,7 @@ private struct TappableLine: UIViewRepresentable {
         label.isUserInteractionEnabled = true
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.addGestureRecognizer(
+            // swiftlint:disable:next controller_focus_control
             UITapGestureRecognizer(target: label, action: #selector(Label.tapped)))
         return label
     }

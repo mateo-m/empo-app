@@ -63,7 +63,7 @@ struct SaveRecoveryPresentation: ViewModifier {
                 records = DataDirectory.pendingSaveRecoveries()
                 if !records.isEmpty { prompts.wait(.saveRecovery) }
             }
-            .sheet(
+            .empoSheet(
                 isPresented: isPresented,
                 onDismiss: { prompts.done(.saveRecovery) },
                 content: {
@@ -186,7 +186,7 @@ private struct SaveRecoveryRow: View {
             .padding(.vertical, Spacing.md)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .accessibilityLabel(
             LocalizedStringResource(
                 "\(record.name), restored \(subtitle)",

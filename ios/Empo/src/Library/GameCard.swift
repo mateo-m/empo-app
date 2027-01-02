@@ -222,9 +222,14 @@ struct GameListRow: View {
                 onStopImport: onStopImport
             )
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, Self.verticalPadding)
         .contentShape(Rectangle())
     }
+
+    private static let verticalPadding: CGFloat = 10
+    /// The same gap on all sides of the artwork, inside the dividers.
+    private static let ringGap = Spacing.md
+    static var ringOutset: CGSize { CGSize(width: ringGap, height: ringGap - verticalPadding) }
 }
 
 /// Unified status badge used by both the grid card centerOverlay and the
@@ -334,7 +339,19 @@ struct GameStatusIndicator: View {
         }
 
         switch kind {
-        case .importing, .deleting, .backingUp:
+        case .importing:
+            // The blend would change the colors of the button's focus ring.
+            core.blendMode(.difference)
+                .overlay {
+                    Button {
+                        onStopImport?()
+                    } label: {
+                        Color.clear.contentShape(.circle)
+                    }
+                    .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
+                    .accessibilityLabel("Stop import")
+                }
+        case .deleting, .backingUp:
             core.blendMode(.difference)
         case .backupMark(let mark):
             core.glass(.regular, in: .circle)
@@ -352,17 +369,11 @@ struct GameStatusIndicator: View {
     private var innerIcon: some View {
         switch kind {
         case .importing:
-            Button {
-                onStopImport?()
-            } label: {
-                // White fill paired with the ring's `.blendMode(.difference)`
-                // wrap above. Inverts against whatever's behind.
-                RoundedRectangle(cornerRadius: 2.5)
-                    .fill(Color.white)
-                    .frame(width: stopSize, height: stopSize)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Stop import")
+            // White fill paired with the ring's `.blendMode(.difference)`
+            // wrap above. Inverts against whatever's behind.
+            RoundedRectangle(cornerRadius: 2.5)
+                .fill(Color.white)
+                .frame(width: stopSize, height: stopSize)
         case .ready:
             Image(systemName: "play.fill")
                 .font(iconFont)

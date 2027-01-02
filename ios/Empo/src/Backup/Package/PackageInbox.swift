@@ -50,7 +50,7 @@ struct PackageImportPresentation: ViewModifier {
             .onChange(of: inbox.pending, initial: true) { _, picked in
                 if picked != nil { prompts.wait(.packageImport) }
             }
-            .sheet(item: pending, onDismiss: dismissed) { picked in
+            .empoSheet(item: pending, onDismiss: dismissed) { picked in
                 // Import is closed while a game runs, per 7.6.
                 if PackageDoors.opens(gameIsPlaying: BackupDeviceConditions.isSessionLive) {
                     PackageImportSheet(picked: picked.url)

@@ -289,8 +289,15 @@ actor WebDAVTarget: BackupProvider {
         for collection in WebDAV.ancestorCollections(ofPath: path) {
             guard !knownCollections.contains(collection) else { continue }
             let answer = try await send(WebDAV.Method.makeCollection, path: collection + "/")
-            guard answer.isSuccess || WebDAV.collectionIsAlreadyThere(status: answer.status) else {
-                throw mapped(answer)
+            if !answer.isSuccess, !WebDAV.collectionIsAlreadyThere(status: answer.status) {
+                guard WebDAV.collectionMayBeThere(status: answer.status) else { throw mapped(answer) }
+                let found = try await send(
+                    WebDAV.Method.propfind, path: collection + "/",
+                    headers: ["Depth": WebDAV.Depth.zero],
+                    body: WebDAV.listPropertiesBody)
+                guard found.isSuccess else {
+                    throw mapped(found.status == WebDAV.Status.notFound ? answer : found)
+                }
             }
             knownCollections.insert(collection)
         }

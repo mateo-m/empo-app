@@ -66,11 +66,11 @@ struct PlannedImport: Hashable, Sendable {
     let replacing: GameContainer?
 }
 
-/// Update-confirmation alert state. Only the single-choice import
+/// Update-confirmation dialog state. Only the single-choice import
 /// path reaches it (an archive or folder with exactly one game
 /// that matches an installed one) - multi-game sources confirm
 /// updates inside the root picker's "Already in Library" step instead.
-/// The alert also serves as the fallback when a game's installed
+/// The dialog also serves as the fallback when a game's installed
 /// status changed while the picker was open (`updatesApprovedFor`
 /// in `launchImports`).
 struct ImportReplacePrompt: Identifiable {
@@ -80,13 +80,8 @@ struct ImportReplacePrompt: Identifiable {
     var id: UUID { requestID }
 
     var title: String {
-        #if os(macOS)
-        if titles.count > 1 { return String(localized: "These games are already in your library.") }
-        return String(localized: "This game is already in your library.")
-        #else
         if titles.count > 1 { return String(localized: "These games are already in your library") }
         return String(localized: "This game is already in your library")
-        #endif
     }
 
     var message: String {
@@ -324,12 +319,6 @@ final class ImportPipeline {
         )
     }
 
-    /// Replace-confirmation dismissed without an explicit button
-    /// (swipe / tap outside). Same outcome as declining.
-    func dismissReplacePrompt() {
-        cancelReplace()
-    }
-
     /// User confirmed updating the installed game(s) in place:
     /// every planned selection proceeds, replacements included.
     func confirmReplace() {
@@ -515,9 +504,8 @@ final class ImportPipeline {
         // runs detached and can take seconds on a large game).
         // Planning against it would race the running rm -rf: the
         // update path could finalize a replacement that the
-        // pending removeItem then unlinks. Treat those names as
-        // in-flight instead - the user retries once the delete
-        // lands.
+        // pending removeItem then unlinks. Refuse those names
+        // instead - the user retries once the delete lands.
         let deleting = GameLibrary.shared.deletionsInFlight.withLock { $0 }
         let installed = GameContainer.discover().filter { !deleting.contains($0.id) }
         let installedByName = Dictionary(
@@ -525,7 +513,7 @@ final class ImportPipeline {
             uniquingKeysWith: { first, _ in first }
         )
 
-        var inFlightNames: [String] = Array(deleting)
+        var inFlightNames: [String] = []
         if let library {
             inFlightNames.append(contentsOf: library.pendingImports.keys)
             for entry in library.games where entry.isImporting {
@@ -536,6 +524,7 @@ final class ImportPipeline {
         let context = ImportNameResolution.Context(
             installedFolderNames: installed.map(\.folderName),
             inFlightNames: inFlightNames,
+            deletingNames: Array(deleting),
             openGameNames: openGameNames
         )
 
@@ -577,6 +566,18 @@ final class ImportPipeline {
                     message: String(
                         localized:
                             "This game is already being imported. Wait for the current import to finish, then try again."
+                    )
+                )
+
+            case .refusedDeleting:
+                NSLog(
+                    "[ImportPipeline] Refusing import of %@: a game with that name is being deleted",
+                    selection.displayName)
+                presentError(
+                    name: selection.displayName,
+                    message: String(
+                        localized:
+                            "Empo is still deleting this game. Wait for it to leave your library, then import it again."
                     )
                 )
 
@@ -1592,7 +1593,16 @@ extension GameLibrary {
         }
     }
 
-    /// `skipSaveRescue` is the user's explicit "Delete Anyway"
+    /// Reads the library's own entry: a failed update puts the installed
+    /// game back under the same id, and the caller's copy still says it
+    /// imports.
+    func stopImport(of entry: GameEntry) {
+        guard let live = games.first(where: { $0.id == entry.id }), live.isImporting else { return }
+        cancelImport(live.id)
+        abandonImport(importID: live.id, container: live.container)
+    }
+
+    /// `skipSaveRescue` is the user's explicit "Delete anyway"
     /// choice after a failed save rescue - the confirmed
     /// destructive path. Never pass true on a first attempt.
     func deleteGame(
@@ -1603,13 +1613,12 @@ extension GameLibrary {
     ) {
         // Re-resolve against live library state. The caller's entry
         // can be a snapshot from before an alert sat open (the
-        // Delete Anyway flow), and the game may have started an
+        // "Delete anyway" flow), and the game may have started an
         // update import since - deleting under a running swap
         // would tear the container the import owns.
         let live = games.first(where: { $0.id == entry.id }) ?? entry
         if live.isImporting {
-            cancelImport(live.id)
-            abandonImport(importID: live.id, container: live.container)
+            stopImport(of: live)
             return
         }
         if live.isDeleting {

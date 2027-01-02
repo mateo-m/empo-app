@@ -50,7 +50,7 @@ struct NamespaceGamesScreen: View {
                         .listRowBackground(Color.clear)
                 }
                 ForEach(contents.games) { section in
-                    NavigationLink {
+                    EmpoNavigationLink {
                         SnapshotListScreen(
                             gameName: section.name,
                             rows: section.rows,
@@ -102,7 +102,7 @@ extension NamespaceGamesScreen {
     fileprivate var preferences: some View {
         if let rows = contents?.preferences, !rows.isEmpty {
             Section {
-                NavigationLink {
+                EmpoNavigationLink {
                     PreferenceSnapshotListScreen(rows: rows) { row in
                         await model.restore(row, scope: .preferences)
                     }
@@ -154,7 +154,7 @@ struct SnapshotListScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.empoPlain)
                     }
                 } header: {
                     Text(BackupText.date(section.day))
@@ -163,7 +163,7 @@ struct SnapshotListScreen: View {
         }
         .navigationTitle(gameName)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $chosen) { row in
+        .empoSheet(item: $chosen) { row in
             RestoreSnapshotSheet(
                 row: row, gameName: gameName, gameKey: gameKey, restore: restore)
         }

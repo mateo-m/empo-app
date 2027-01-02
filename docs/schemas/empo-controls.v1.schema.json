@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/mateo-m/empo-app/main/docs/schemas/empo-controls.v1.schema.json",
   "title": "Empo controls manifest v1",
-  "description": "Per-game touch layout and input bindings for Empo (empo/controls.json). The Swift validator in GameProbe is authoritative; this schema supports editor autocomplete.",
+  "description": "Per-game touch layout and input bindings for Empo (empo/controls.json). The Swift validator in GameProbe is authoritative. This schema supports editor autocomplete.",
   "type": "object",
   "additionalProperties": true,
   "required": [
@@ -24,13 +24,13 @@
       "$ref": "#/$defs/bindingMap"
     },
     "controller": {
-      "description": "First name of the bindings section. Still valid; bindings wins if both appear.",
+      "description": "First name of the bindings section. Still valid, but bindings wins if both appear.",
       "$ref": "#/$defs/bindingMap"
     }
   },
   "$defs": {
     "keyCode": {
-      "description": "W3C KeyboardEvent.code string (SPEC §6).",
+      "description": "W3C KeyboardEvent.code string (SPEC section 6).",
       "type": "string",
       "enum": [
         "KeyA",
@@ -142,18 +142,19 @@
       ]
     },
     "action": {
-      "description": "Host action string (SPEC §8). Valid in the bindings map; the touch-valid subset also works in actionButtons.",
+      "description": "Host action string (SPEC section 8). Valid in the bindings map. The touch-valid subset also works in actionButtons.",
       "type": "string",
       "enum": [
         "$fastForward",
         "$toggleFastForward",
         "$pauseMenu",
+        "$moreMenu",
         "$toggleCheats",
         "$toggleTouchControls"
       ]
     },
     "touchAction": {
-      "description": "Actions a touch actionButton can bind. $toggleTouchControls is controller-only.",
+      "description": "Actions a touch actionButton can bind. $moreMenu and $toggleTouchControls are controller-only.",
       "type": "string",
       "enum": [
         "$fastForward",
@@ -269,7 +270,7 @@
       ],
       "properties": {
         "label": {
-          "description": "Display label (≤ 8 characters; longer labels are truncated at runtime).",
+          "description": "Display label of 8 characters or fewer. Longer labels are cut at runtime.",
           "type": "string",
           "maxLength": 8
         },
@@ -305,7 +306,7 @@
           }
         },
         "actionButtons": {
-          "description": "Buttons that trigger Empo actions. The 21-per-orientation cap counts buttons and actionButtons together; the runtime validator enforces the combined cap.",
+          "description": "Buttons that trigger Empo actions. The 21-per-orientation cap counts buttons and actionButtons together. The runtime validator enforces the combined cap.",
           "type": "array",
           "maxItems": 21,
           "items": {
@@ -327,7 +328,7 @@
       }
     },
     "controllerElement": {
-      "description": "SDL controller element name (SPEC §7).",
+      "description": "SDL controller element name (SPEC section 7).",
       "type": "string",
       "enum": [
         "a",
@@ -363,7 +364,7 @@
       ]
     },
     "bindingSource": {
-      "description": "A controller element (SPEC §7) or a keyboard key (SPEC §6). A pad in keyboard mode reaches iOS as a keyboard, so its buttons are keys here.",
+      "description": "A controller element (SPEC section 7) or a keyboard key (SPEC section 6). A pad in keyboard mode reaches iOS as a keyboard, so its buttons are keys here.",
       "type": "string",
       "enum": [
         "a",
@@ -506,7 +507,7 @@
     },
     "bindingMap": {
       "type": "object",
-      "description": "Patch overlay: only listed sources change; null unbinds.",
+      "description": "Patch overlay: only listed sources change. A null value unbinds.",
       "propertyNames": {
         "$ref": "#/$defs/bindingSource"
       },

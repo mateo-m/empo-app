@@ -71,7 +71,9 @@ final class EmpoPlus {
         ])
 
         let callback: URL
+        ControllerFocus.shared.pauses += 1
         do {
+            defer { ControllerFocus.shared.pauses -= 1 }
             callback = try await session.authenticate(
                 using: start, callbackURLScheme: Self.callbackScheme)
         } catch ASWebAuthenticationSessionError.canceledLogin {

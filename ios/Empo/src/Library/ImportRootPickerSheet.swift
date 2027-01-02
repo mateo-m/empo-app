@@ -189,7 +189,7 @@ struct ImportRootPickerSheet: View {
                 } label: {
                     ImportRootChoiceRow(choice: choice, isSelected: isSelected(choice.id))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.empoPlain)
                 .accessibilityAddTraits(isSelected(choice.id) ? [.isSelected] : [])
             }
         }

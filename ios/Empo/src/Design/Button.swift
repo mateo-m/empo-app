@@ -33,9 +33,20 @@ enum ButtonSize {
 
 /// A solid glass capsule with the brand fill and white text. Use it for primary actions.
 /// Pair it with `.secondary` for the supporting action.
-struct PrimaryButtonStyle: ButtonStyle {
+struct PrimaryButtonStyle: PrimitiveButtonStyle {
     var size: ButtonSize = .lg
     var tint: Color = .brand
+
+    func makeBody(configuration: Configuration) -> some View {
+        ControllerFocusButton(
+            configuration: configuration, look: PrimaryLook(size: size, tint: tint), ring: .capsule,
+            tint: tint)
+    }
+}
+
+private struct PrimaryLook: ButtonStyle {
+    let size: ButtonSize
+    let tint: Color
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -54,7 +65,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == PrimaryButtonStyle {
+extension PrimitiveButtonStyle where Self == PrimaryButtonStyle {
     static var primary: PrimaryButtonStyle { PrimaryButtonStyle() }
     static func primary(size: ButtonSize) -> PrimaryButtonStyle { PrimaryButtonStyle(size: size) }
     static func primary(size: ButtonSize = .lg, tint: Color) -> PrimaryButtonStyle {
@@ -63,9 +74,20 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 }
 
 /// Glass with a light brand tint and brand-colored text. Use it for supporting actions.
-struct SecondaryButtonStyle: ButtonStyle {
+struct SecondaryButtonStyle: PrimitiveButtonStyle {
     var size: ButtonSize = .lg
     var tint: Color = .brand
+
+    func makeBody(configuration: Configuration) -> some View {
+        ControllerFocusButton(
+            configuration: configuration, look: SecondaryLook(size: size, tint: tint), ring: .capsule,
+            tint: tint)
+    }
+}
+
+private struct SecondaryLook: ButtonStyle {
+    let size: ButtonSize
+    let tint: Color
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -84,7 +106,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == SecondaryButtonStyle {
+extension PrimitiveButtonStyle where Self == SecondaryButtonStyle {
     static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
     static func secondary(size: ButtonSize) -> SecondaryButtonStyle { SecondaryButtonStyle(size: size) }
     static func secondary(size: ButtonSize = .lg, tint: Color) -> SecondaryButtonStyle {
@@ -93,7 +115,16 @@ extension ButtonStyle where Self == SecondaryButtonStyle {
 }
 
 /// A scale-down press effect for tappable cards.
-struct CardPressStyle: ButtonStyle {
+struct CardPressStyle: PrimitiveButtonStyle {
+    var cornerRadius = Radius.md
+
+    func makeBody(configuration: Configuration) -> some View {
+        ControllerFocusButton(
+            configuration: configuration, look: CardPressLook(), ring: .rounded(cornerRadius))
+    }
+}
+
+private struct CardPressLook: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? PressScale.standard : 1)
@@ -105,7 +136,16 @@ struct CardPressStyle: ButtonStyle {
 }
 
 /// A light opacity press effect for list rows.
-struct ListRowPressStyle: ButtonStyle {
+struct ListRowPressStyle: PrimitiveButtonStyle {
+    let cornerRadius: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        ControllerFocusButton(
+            configuration: configuration, look: ListRowPressLook(), ring: .rounded(cornerRadius))
+    }
+}
+
+private struct ListRowPressLook: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? Alpha.textMuted : 1)

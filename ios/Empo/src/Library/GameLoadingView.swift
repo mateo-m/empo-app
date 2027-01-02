@@ -253,6 +253,7 @@ struct GameLoadingView: View {
         .font(.system(size: 15))
         .foregroundStyle(.white.opacity(0.85))
         .multilineTextAlignment(.center)
+        .controllerFocusLink(URL(string: GitInfo.issuesURL))
         .centeredMessageWidth()
         .tint(.brand)
     }

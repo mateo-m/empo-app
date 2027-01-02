@@ -99,6 +99,8 @@ struct PlayerView: View {
                         .contentShape(Rectangle())
                         .ignoresSafeArea()
                         .chromeHitRegion()
+                        // The controller drives the game here.
+                        // swiftlint:disable:next controller_focus_control
                         .onTapGesture {
                             toggleKeyboard()
                         }
@@ -270,13 +272,28 @@ struct PlayerView: View {
             // The registry must be wired BEFORE controller input
             // starts: the first controller edge can dispatch an
             // action as soon as start() attaches handlers.
-            actions.pauseMenu = { appState.togglePauseMenu() }
+            // A pause removes this view, and it must not do that while the
+            // More sheet is open.
+            actions.pauseMenu = { if !showMoreSheet { appState.togglePauseMenu() } }
+            actions.moreMenu = {
+                // An edit session would save over a layout profile picked
+                // in the sheet.
+                guard EngineState.shared.pauseRequest == nil, !layout.editSessionActive,
+                    !ControllerFocus.shared.hasScopeOverRoot
+                else { return }
+                showMoreSheet = true
+            }
             actions.toggleTouchControls = { toggleHideControls() }
             actions.log = { line in
                 layout.currentContainer?.appendLogLine(line, fileName: UserControlsFile.logFileName)
             }
             input.actionHandler = { id, pressed in
                 actions.handle(id, pressed: pressed)
+            }
+            input.controller.actionHandler = { id, pressed in
+                let isHandled = actions.handle(id, pressed: pressed)
+                if pressed, showMoreSheet { ControllerFocus.shared.activate() }
+                return isHandled
             }
             input.deviceLogHandler = { line in
                 layout.currentContainer?.appendLogLine(
@@ -322,6 +339,9 @@ struct PlayerView: View {
             input.stop()
             EngineSessionCoordinator.shared.clearTextInputModeHandler()
         }
+        .onChange(of: ControllerFocus.shared.hasScopeOverRoot, initial: true) { _, sheetOpen in
+            input.interfaceOwnsController = sheetOpen
+        }
         .onChange(of: layout.currentContainer) { _, container in
             applyBindings()
             actions.runtime.bind(container: container)
@@ -337,7 +357,7 @@ struct PlayerView: View {
                 startSnapshotFade()
             }
         }
-        .sheet(isPresented: $showMoreSheet, onDismiss: runSheetAction) {
+        .empoSheet(isPresented: $showMoreSheet, onDismiss: runSheetAction) {
             PlayerMoreSheet(
                 gameTitle: appState.selectedGame?.title,
                 showDebugOverlay: $showDebugOverlay,
@@ -355,13 +375,13 @@ struct PlayerView: View {
                     ? { actions.handle(EmpoActionCatalog.toggleCheats, pressed: true) } : nil
             )
         }
-        .layoutSaveFailureAlert(isPresented: $showLayoutSaveFailure)
-        .sheet(isPresented: $showLayoutProfilePicker) {
+        .layoutSaveFailureDialog(isPresented: $showLayoutSaveFailure)
+        .empoSheet(isPresented: $showLayoutProfilePicker) {
             if let container = layout.currentContainer {
                 LayoutProfilePickerSheet(container: container)
             }
         }
-        .sheet(isPresented: $showControllerRemap) {
+        .empoSheet(isPresented: $showControllerRemap) {
             BindingsView(
                 container: layout.currentContainer,
                 gameTitle: appState.selectedGame?.title,

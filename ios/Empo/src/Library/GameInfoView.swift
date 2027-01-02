@@ -18,6 +18,8 @@ struct GameInfoView: View {
     @State private var showArtworkPicker = false
     @State private var showBannerPicker = false
     @State private var isEditingTitle = false
+    /// The controller keyboard edits the title.
+    @State private var isTypingTitle = false
     @State private var titleScrollProgress: CGFloat = 0
     @State private var navBarBottomY: CGFloat = 0
     @State private var needsLibraryRefresh = false
@@ -218,6 +220,7 @@ struct GameInfoView: View {
                             }
                         }
                     }
+                    .padding(.bottom, Spacing._2xl)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -336,6 +339,8 @@ struct GameInfoView: View {
         ZStack(alignment: .bottomLeading) {
             bannerBackground
                 .contentShape(Rectangle())
+                // The clear view below takes the controller's focus.
+                // swiftlint:disable:next controller_focus_control
                 .onTapGesture {
                     if isEditingTitle { finishEditingTitle() } else { showBannerPicker = true }
                 }
@@ -353,48 +358,69 @@ struct GameInfoView: View {
                     )
                 )
 
-            HStack(spacing: Spacing.lg) {
-                artworkView
-                    .elevatedShadow()
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if isEditingTitle { finishEditingTitle() } else { showArtworkPicker = true }
-                    }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Change game artwork")
+            // The ring goes in the free part of the banner, clear of the bar
+            // and the artwork.
+            Color.clear
+                .allowsHitTesting(false)
+                .controllerFocusable { showBannerPicker = true }
+                .padding(.leading, Spacing._2xl + insets.leading)
+                .padding(.trailing, Spacing._2xl + insets.trailing)
+                .padding(.top, 72)
+                .padding(.bottom, AppSize.infoArtwork + Spacing._2xl * 2)
 
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    HStack(spacing: Spacing.sm) {
-                        if isEditingTitle {
-                            TextField(originalTitle, text: $editingTitle)
-                                .font(.title2.weight(.bold))
-                                .focused($isTitleFocused)
-                                .onSubmit { finishEditingTitle() }
-                                .onChange(of: isTitleFocused) { _, focused in
-                                    if !focused { finishEditingTitle() }
-                                }
-                                .onAppear { isTitleFocused = true }
+            HStack(spacing: Spacing.lg) {
+                Button {
+                    if isEditingTitle { finishEditingTitle() } else { showArtworkPicker = true }
+                } label: {
+                    artworkView
+                        .elevatedShadow()
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.empoPlain)
+                .accessibilityLabel("Change game artwork")
+
+                if isEditingTitle {
+                    TextField(originalTitle, text: $editingTitle)
+                        .font(.title2.weight(.bold))
+                        .focused($isTitleFocused)
+                        .onSubmit { finishEditingTitle() }
+                        .onChange(of: isTitleFocused) { _, focused in
+                            if !focused { finishEditingTitle() }
+                        }
+                        .onAppear { isTitleFocused = true }
+                        // A controller types on a keyboard of its own, which
+                        // the button below opens.
+                        .onChange(of: ControllerFocus.shared.isActive) { _, isActive in
+                            if isActive { finishEditingTitle() }
+                        }
+                } else {
+                    Button {
+                        editingTitle = metadata.customTitle ?? ""
+                        if ControllerFocus.shared.isActive {
+                            isTypingTitle = true
                         } else {
+                            isEditingTitle = true
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text(displayTitle)
                                 .font(.title2.weight(.bold))
                                 .lineLimit(1)
+                            if metadata.customTitle != nil {
+                                Text(originalTitle)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
+                        .contentShape(Rectangle())
                     }
-
-                    if metadata.customTitle != nil, !isEditingTitle {
-                        Text(originalTitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+                    .buttonStyle(.empoPlain)
+                    .accessibilityLabel("Edit game title")
+                    .controllerKeyboard(
+                        "Edit game title", isPresented: $isTypingTitle, text: $editingTitle, kind: .name,
+                        onDismiss: saveTitle)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    editingTitle = metadata.customTitle ?? ""
-                    isEditingTitle = true
-                }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Edit game title")
 
                 Spacer(minLength: 0)
             }
@@ -441,7 +467,9 @@ struct GameInfoView: View {
                 placeholderIconSize: 64,
                 shimmer: false
             )
-            .frame(height: bannerHeight)
+            // Puts the mark between the bar and the artwork.
+            .frame(height: bannerHeight + Spacing._4xl)
+            .frame(height: bannerHeight, alignment: .bottom)
         }
     }
 
@@ -477,6 +505,10 @@ struct GameInfoView: View {
     private func finishEditingTitle() {
         guard isEditingTitle else { return }
         isEditingTitle = false
+        saveTitle()
+    }
+
+    private func saveTitle() {
         guard let container else { return }
         metadata = GameMetadata.saveCustomTitle(editingTitle, in: container)
         needsLibraryRefresh = true
@@ -535,8 +567,8 @@ private struct GroupedSection<Content: View>: View {
             VStack(spacing: 0) {
                 content
             }
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.xl))
+            .controllerFocusCard(cornerRadius: Radius.xl)
             .padding(.horizontal, Spacing._2xl)
         }
         .padding(.top, Spacing._2xl)

@@ -20,6 +20,12 @@ extension Color {
     static let surface = Color(
         light: (1.00, 0.97, 0.93),
         dark: (0.16, 0.13, 0.10))
+
+    /// The brand hue for the controller ring. The brand color itself has a
+    /// contrast of only 2.3 to 1 on a light page.
+    static let focusRing = Color(
+        light: (0.81, 0.46, 0.13),
+        dark: (0.98, 0.56, 0.16))
 }
 
 extension Color {
@@ -199,6 +205,9 @@ enum Motion {
 
     /// Quick micro-interaction - button press, toggle, small state change.
     static let snappy = Animation.spring(duration: 0.18, bounce: 0.0)
+
+    /// The controller's focus ring on its way from one control to the next.
+    static let focusRing = Spring(duration: 0.25, bounce: 0)
 
     // -- Big elements: cards, rows, navigation, layout shifts (250-350ms) --
 

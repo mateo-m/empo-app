@@ -47,9 +47,15 @@ final class SessionInput {
         set { keyboard.textInputActive = newValue }
     }
 
+    /// True while a sheet over the game takes the controller, so a
+    /// press that moves the sheet's focus does not also reach the game.
+    var interfaceOwnsController = false {
+        didSet { controller.suppressInjection = remapListener != nil || interfaceOwnsController }
+    }
+
     var remapListener: RemapListener? {
         didSet {
-            controller.suppressInjection = remapListener != nil
+            controller.suppressInjection = remapListener != nil || interfaceOwnsController
             keyboard.suppressInjection = remapListener != nil
             controller.elementActivityHandler = remapListener?.elementPressed
             controller.connectionHandler = remapListener?.controllersChanged

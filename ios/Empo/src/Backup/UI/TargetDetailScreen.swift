@@ -37,10 +37,10 @@ struct TargetDetailScreen: View {
             }
         }
         .navigationTitle(item?.descriptor.displayName ?? "")
-        .signInFailureAlert($signInFailure)
+        .signInFailureDialog($signInFailure)
         .navigationBarTitleDisplayMode(.inline)
         .task { gameNames = BackupGameNames().namesByGameKey() }
-        .sheet(item: $sheets.presented, onDismiss: sheetClosed) { sheet in
+        .empoSheet(item: $sheets.presented, onDismiss: sheetClosed) { sheet in
             switch sheet {
             case .plus:
                 PlusSheet()
@@ -198,7 +198,7 @@ struct TargetDetailScreen: View {
     private func limitsSection(_ item: BackupTargetItem) -> some View {
         Section {
             SizeLimitPicker(
-                label: String(localized: "Storage limit"),
+                label: "Storage limit",
                 offLabel: String(localized: "None"),
                 presets: Self.capPresets,
                 bytes: item.descriptor.capBytes
@@ -206,7 +206,7 @@ struct TargetDetailScreen: View {
                 Task { await model.setCap(bytes, targetId: targetId) }
             }
             SizeLimitPicker(
-                label: String(localized: "Ask for games over"),
+                label: "Ask for games over",
                 offLabel: BackupText.bytes(BackupThreshold.defaultBytes),
                 presets: Self.thresholdPresets,
                 bytes: item.descriptor.sizeThresholdBytes
@@ -258,7 +258,7 @@ struct TargetDetailScreen: View {
 
     private var devicesSection: some View {
         Section {
-            NavigationLink("Devices") {
+            EmpoNavigationLink("Devices") {
                 NamespaceListScreen(model: model, targetId: targetId)
             }
         } footer: {
@@ -275,7 +275,7 @@ struct TargetDetailScreen: View {
 
 private struct SizeLimitPicker: View {
 
-    let label: String
+    let label: LocalizedStringResource
     let offLabel: String
     let presets: [Int64]
     let bytes: Int64?
@@ -295,17 +295,20 @@ private struct SizeLimitPicker: View {
     }
 
     var body: some View {
-        Picker(label, selection: binding) {
-            Text(offLabel).tag(Choice.off)
-            ForEach(options, id: \.self) { value in
-                Text(BackupText.bytes(value)).tag(Choice.preset(value))
+        EmpoPicker(
+            label, selection: binding, options: [.off] + options.map(Choice.preset) + [.custom]
+        ) { choice in
+            switch choice {
+            case .off: Text(offLabel)
+            case .preset(let value): Text(BackupText.bytes(value))
+            case .custom: Text("Custom")
             }
-            Text("Custom").tag(Choice.custom)
         }
         if isCustom {
             HStack {
                 TextField("Size in GB", text: $typed)
                     .keyboardType(.decimalPad)
+                    .controllerKeyboard("Size in GB", text: $typed)
                 Button("Set") {
                     guard let gigabytes = typedGigabytes, gigabytes > 0 else { return }
                     set(Int64(gigabytes * Double(TargetDetailScreen.gigabyte)))

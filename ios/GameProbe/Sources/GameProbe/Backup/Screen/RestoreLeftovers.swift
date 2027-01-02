@@ -61,8 +61,9 @@ public enum RestoreLeftovers {
         LeftoverConfirmation(
             title: screenText("Delete the replaced game files?"),
             body:
-                screenText("A restore moved these files aside. They hold %@ of the game files "
-                + "%@ had before that restore. You can't undo this.", sizeText, gameName),
+                screenText(
+                    "A restore moved these files aside. They hold %@ of the game files "
+                        + "%@ had before that restore. You can't undo this.", sizeText, gameName),
             buttonLabel: screenText("Delete"))
     }
 
@@ -71,10 +72,12 @@ public enum RestoreLeftovers {
     ) -> LeftoverConfirmation {
         let copies = count == 1 ? screenText("1 file") : screenText("%lld files", count)
         return LeftoverConfirmation(
-            title: count == 1 ? screenText("Delete 1 replaced file?") : screenText("Delete %lld replaced files?", count),
+            title: count == 1
+                ? screenText("Delete 1 replaced file?") : screenText("Delete %lld replaced files?", count),
             body:
-                screenText("A restore moved %@ aside and wrote the backup's files in their place. "
-                + "The moved files hold %@. You can't undo this.", copies, sizeText),
+                screenText(
+                    "A restore moved %@ aside and wrote the backup's files in their place. "
+                        + "The moved files hold %@. You can't undo this.", copies, sizeText),
             buttonLabel: count == 1 ? screenText("Delete 1 file") : screenText("Delete %lld files", count))
     }
 
@@ -104,10 +107,10 @@ public enum RestoreLeftovers {
                 }
                 if isDirectory {
                     found.trees.append(url)
-                    found.treeBytes += size(of: url)
+                    found.treeBytes += BackupSetResolver.size(of: url)
                 } else {
                     found.files.append(url)
-                    found.fileBytes += size(of: url)
+                    found.fileBytes += BackupSetResolver.size(of: url)
                 }
             }
         }
@@ -116,12 +119,6 @@ public enum RestoreLeftovers {
             found.warning = copyWarning(fileName: name, count: count)
         }
         return found
-    }
-
-    private static func size(of url: URL) -> Int64 {
-        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
-        guard values?.isDirectory == true else { return Int64(values?.fileSize ?? 0) }
-        return BackupSetResolver.files(under: url).reduce(0) { $0 + $1.size }
     }
 
     /// The one warning of 11.12. Empo warns once when a single file

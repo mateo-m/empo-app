@@ -8,7 +8,7 @@
 struct BackupMarkIndex {
 
     private struct Folder {
-        var isMarked = false
+        var marks: [String] = []
         var children: [Child] = []
         var nonASCIIChildren: [Child] = []
         var foldersByLowercasedASCII: [String: [Int]] = [:]
@@ -49,7 +49,7 @@ struct BackupMarkIndex {
                 add(Child(name: name, folder: next), to: current)
                 current = next
             }
-            if current != 0 { folders[current].isMarked = true }
+            if current != 0 { folders[current].marks.append(mark) }
         }
     }
 
@@ -59,9 +59,21 @@ struct BackupMarkIndex {
         for name in BackupSetRules.pathComponents(path) {
             matches = matches.flatMap { children(of: folders[$0], named: name) }
             if matches.isEmpty { return false }
-            if matches.contains(where: { folders[$0].isMarked }) { return true }
+            if matches.contains(where: { !folders[$0].marks.isEmpty }) { return true }
         }
         return false
+    }
+
+    /// Each mark that covers the path, also those inside another one.
+    func marks(covering path: String) -> [String] {
+        guard folders.count > 1 else { return [] }
+        var found: [String] = []
+        var matches = [0]
+        for name in BackupSetRules.pathComponents(path) where !matches.isEmpty {
+            matches = matches.flatMap { children(of: folders[$0], named: name) }
+            found += matches.flatMap { folders[$0].marks }
+        }
+        return found
     }
 
     private mutating func add(_ child: Child, to folder: Int) {

@@ -14,7 +14,7 @@ struct SettingsToggle: View {
             Text(title)
             Text(description)
         }
-        .toggleStyle(.checkbox)
+        .toggleStyle(.empoCheckbox)
         #else
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Toggle(title, isOn: $isOn)
@@ -52,7 +52,7 @@ struct SettingsNavigationRow<Destination: View>: View {
     @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        NavigationLink {
+        EmpoNavigationLink {
             destination()
         } label: {
             VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -64,19 +64,16 @@ struct SettingsNavigationRow<Destination: View>: View {
     }
 }
 
-struct SettingsPicker<SelectionValue: Hashable, Content: View>: View {
+struct SettingsPicker<Value: Hashable>: View {
     let title: LocalizedStringResource
-    @Binding var selection: SelectionValue
+    @Binding var selection: Value
+    let options: [Value]
     let description: Text
-    @ViewBuilder let content: () -> Content
+    let label: (Value) -> Text
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            Picker(selection: $selection) {
-                content()
-            } label: {
-                Text(title)
-            }
+            EmpoPicker(title, selection: $selection, options: options, label: label)
             SettingsDescription(description)
         }
         .padding(.vertical, Spacing.xxs)

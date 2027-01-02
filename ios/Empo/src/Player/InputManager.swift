@@ -26,6 +26,10 @@ class InputManager<Element: Hashable> {
         }
     }
 
+    /// False while the game is paused. Actions still work, so a button can
+    /// resume the game.
+    var pressesGameKeys = true
+
     weak var overlay: OverlayVisibilityController?
 
     var sessionActive = false
@@ -60,6 +64,7 @@ class InputManager<Element: Hashable> {
     func press(_ element: Element, as target: ResolvedTarget) {
         switch target {
         case .key(let scancode):
+            guard pressesGameKeys else { return }
             pressedScancodes[element] = scancode
             keys.hold(scancode, by: holder(element))
         case .action(let name):

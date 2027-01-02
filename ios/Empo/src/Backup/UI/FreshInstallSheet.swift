@@ -179,9 +179,15 @@ struct FreshInstallSheet: View {
         }
         .tint(.brand)
         .interactiveDismissDisabled(runs && !model.isDone)
-        .alert(AdoptQuestion.question, isPresented: $asksToAdopt) {
-            Button(AdoptQuestion.label(of: .adopt)) { answer(.adopt) }
-            Button(AdoptQuestion.label(of: .startFresh)) { answer(.startFresh) }
+        .empoDialog(isPresented: $asksToAdopt) {
+            EmpoDialog(
+                "Continue your earlier backups?", emblem: "clock.arrow.circlepath",
+                message: Text("Empo found earlier backups from this device.")
+            ) {
+                Button(AdoptQuestion.label(of: .startFresh)) { answer(.startFresh) }
+                    .secondDialogAnswer()
+                Button(AdoptQuestion.label(of: .adopt)) { answer(.adopt) }
+            }
         }
     }
 
@@ -190,7 +196,7 @@ struct FreshInstallSheet: View {
     private var games: some View {
         Section {
             ForEach(model.plan.games, id: \.name) { row in
-                DisclosureGroup {
+                EmpoDisclosureGroup {
                     ForEach(row.snapshots, id: \.snapshotId) { snapshot in
                         Button {
                             model.select(snapshotId: snapshot.snapshotId, ofGameNamed: row.name)
@@ -209,9 +215,9 @@ struct FreshInstallSheet: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.empoPlain)
                     }
-                } label: {
+                } label: { toggleBackups in
                     Toggle(isOn: selection(of: row)) {
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             Text(row.title)
@@ -225,6 +231,7 @@ struct FreshInstallSheet: View {
                             }
                         }
                     }
+                    .controllerFocusMore(toggleBackups)
                 }
             }
         } header: {
