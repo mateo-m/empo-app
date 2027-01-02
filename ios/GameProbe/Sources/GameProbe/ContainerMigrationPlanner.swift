@@ -94,18 +94,18 @@ public enum ContainerMigrationPlanner {
         return uuidPart
     }
 
-    /// The corrected folder name for a container named in the
+    /// The corrected folder name for a container named in a
     /// mojibake era, when `decodeAsLooseText` read Windows-1252 INI
     /// titles as Shift-JIS ("Pokémon Empyrean" imported into
-    /// `Pok駑on Empyrean/`). Returns the sanitized title exactly
-    /// when the current folder name is that title's legacy mojibake
-    /// rendering. Returns nil otherwise, so a folder never renames
-    /// on a guess. `title` is the game's title as the FIXED decoder
-    /// reads it today.
+    /// `Pok駑on Empyrean/`) or Chinese ones as Windows-1252
+    /// (`ºÚ°µÁé»ê/`). Returns the sanitized title exactly when the
+    /// current folder name is the one that era gave the title
+    /// (`legacyFolderName(ofTitle:)`). Returns nil otherwise, so a
+    /// folder never renames on a guess. `title` is the game's title
+    /// as the FIXED decoder reads it today.
     public static func mojibakeRenameTarget(folderName: String, title: String) -> String? {
         let target = GameFolderName.sanitize(title)
-        guard target != folderName,
-            DirectoryNameMatch.legacyMojibakeRendering(of: target) == folderName
+        guard target != folderName, DirectoryNameMatch.legacyFolderName(ofTitle: title) == folderName
         else { return nil }
         return target
     }

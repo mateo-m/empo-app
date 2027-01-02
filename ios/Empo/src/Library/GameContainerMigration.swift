@@ -5,8 +5,9 @@ import Foundation
 import GameProbe
 
 /// Renames pre-v0.5 `<uuid>-<slug>` folders to the game's title. It
-/// also renames folders from the mojibake decode era, when
-/// Windows-1252 INI titles read as Shift-JIS (`Pok駑on Empyrean/`).
+/// also renames folders from the mojibake decode eras, when
+/// Windows-1252 INI titles read as Shift-JIS (`Pok駑on Empyrean/`)
+/// and Chinese ones as Windows-1252 (`ºÚ°µÁé»ê/`).
 ///
 /// A folder name must be exactly the game's INI title. Some games
 /// derive their data locations from that title, so a copy named
@@ -80,9 +81,9 @@ enum GameContainerMigration {
 
             // For a title-based folder, the full folder name is the
             // container id, so it is also the legacy id. Mojibake
-            // always has scalars far above Latin, so this check skips
-            // the INI read for ASCII names.
-            if folderName.unicodeScalars.contains(where: { $0.value >= 0x0370 }) {
+            // is never ASCII, so this check skips the INI read for
+            // ASCII names.
+            if !folderName.unicodeScalars.allSatisfy(\.isASCII) {
                 let metadata = GameMetadata.load(from: GameContainer(url: url))
                 let title = migrationTitle(forLegacyContainerAt: url, metadata: metadata)
                 if let target = ContainerMigrationPlanner.mojibakeRenameTarget(
