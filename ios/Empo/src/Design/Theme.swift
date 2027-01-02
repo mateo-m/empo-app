@@ -20,6 +20,12 @@ extension Color {
     static let surface = Color(
         light: (1.00, 0.97, 0.93),
         dark: (0.16, 0.13, 0.10))
+
+    /// The brand hue for the controller ring. The brand color itself has a
+    /// contrast of only 2.3 to 1 on a light page.
+    static let focusRing = Color(
+        light: (0.81, 0.46, 0.13),
+        dark: (0.98, 0.56, 0.16))
 }
 
 extension Color {

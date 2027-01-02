@@ -71,7 +71,7 @@ final class ControllerFocusTarget {
     var isEnabled = true
     var ring = ControllerFocusRing.capsule
     var ringOutset = CGSize(around: ControllerFocusRing.outset)
-    var ringColor = Color.brand
+    var ringColor = Color.focusRing
     var card: ControllerFocusCard?
 
     var priority: ControllerFocusPriority {

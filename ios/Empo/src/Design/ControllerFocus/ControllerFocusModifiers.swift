@@ -18,7 +18,7 @@ extension EnvironmentValues {
     @Entry fileprivate var controllerFocusMore: ControllerFocusMoreAction?
     @Entry fileprivate var controllerFocusPriority = ControllerFocusPriority.normal
     @Entry fileprivate var controllerFocusIsBack = false
-    @Entry fileprivate var controllerFocusRingColor = Color.brand
+    @Entry fileprivate var controllerFocusRingColor = Color.focusRing
     @Entry fileprivate var controllerFocusRingOutset = CGSize(around: ControllerFocusRing.outset)
 }
 
@@ -228,7 +228,7 @@ private struct ControllerFocusScopeModifier: ViewModifier {
             .environment(\.controllerFocusExcluded, false)
             .environment(\.controllerFocusMore, nil)
             .environment(\.controllerFocusPriority, .normal)
-            .environment(\.controllerFocusRingColor, .brand)
+            .environment(\.controllerFocusRingColor, .focusRing)
             .environment(\.controllerFocusRingOutset, CGSize(around: ControllerFocusRing.outset))
             .environment(\.controllerFocusCard, nil)
             .background(ControllerFocusAnchor { root.view = $0 })

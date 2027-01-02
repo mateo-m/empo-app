@@ -184,11 +184,12 @@ struct ControllerFocusRingOverlay: View {
                 ControllerFocusRingView(radii: look.outline.radii, color: look.color, more: look.more)
                     .frame(width: look.outline.frame.width, height: look.outline.frame.height)
                     .offset(x: look.outline.frame.minX, y: look.outline.frame.minY)
-                    .transition(.opacity)
+                    // Only the fade, so a ring that comes back at another
+                    // control does not slide there from the old one.
+                    .transition(.opacity.animation(Motion.snappy))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .animation(Motion.snappy, value: look == nil)
         // The outline is in screen coordinates.
         .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
@@ -223,6 +224,7 @@ struct ControllerFocusRingView: View {
     private var glyphColor: Color {
         let ring = color.resolve(in: environment)
         let luminance = 0.2126 * ring.linearRed + 0.7152 * ring.linearGreen + 0.0722 * ring.linearBlue
-        return luminance > 0.5 ? .black : .white
+        // White has a contrast of 3 to 1 up to here.
+        return luminance > 0.3 ? .black : .white
     }
 }

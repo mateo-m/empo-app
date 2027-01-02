@@ -56,9 +56,9 @@ struct CoverColor: Equatable {
 
     var luminance: Float { (rgb * SIMD3(0.2126, 0.7152, 0.0722)).sum() }
 
-    /// The same hue, and on a light page at least as clear as the brand ring.
+    /// The same hue with a contrast of 3 to 1 or more on a light page.
     var onLight: CoverColor {
-        CoverColor(rgb: rgb * min(1, 0.4 / max(luminance, .leastNormalMagnitude)))
+        CoverColor(rgb: rgb * min(1, 0.26 / max(luminance, .leastNormalMagnitude)))
     }
 
     /// The same hue with a contrast of 3 to 1 or more on a dark page.
@@ -119,7 +119,7 @@ private struct CoverRingColorModifier: ViewModifier {
 
     private var color: Color {
         let cover = loaded?.key == key ? loaded?.color : Self.known[key].flatMap { $0 }
-        guard let cover else { return .brand }
+        guard let cover else { return .focusRing }
         return (colorScheme == .dark ? cover.onDark : cover.onLight).color
     }
 

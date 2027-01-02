@@ -364,6 +364,8 @@ focus. The engine is in `ios/Empo/src/Design/ControllerFocus`.
 - The ring of a tinted button has the tint, and the ring of a destructive control is red. Each
   other control has an orange ring. Use `.controllerFocusRingColor(.white)` on an orange
   surface.
+- An orange ring is `Color.focusRing`, not `Color.brand`. It is darker on a light page. Each
+  ring color needs a contrast of 3 to 1 or more with the page.
 - A presses, B goes back or ends a selection, and Y opens the actions that a touch finds
   with a long press.
 - The ring has a small Y only when the control has more actions. The glyph follows the
