@@ -111,7 +111,8 @@ enum ErrorReports {
     /// MetricKit can also leave out both the name and the UUID of a
     /// frame, in the crash of another app too (EMPO-APP-AG), or give it
     /// no name and a UUID of zeros, which the SDK puts in the images
-    /// (EMPO-APP-9). Such a frame or image does not count.
+    /// (EMPO-APP-9). A UUID of zeros is of no binary. Such a frame or
+    /// image does not count.
     private nonisolated static func isOtherAppCrash(_ event: Event) -> Bool {
         guard event.exceptions?.first?.mechanism?.type == "MXCrashDiagnostic" else { return false }
         let frames = (event.threads ?? []).flatMap { $0.stacktrace?.frames ?? [] }
