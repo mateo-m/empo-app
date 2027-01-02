@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.15.0 - 2027-01-02
+
+### Bug Fixes
+
+- Keep the picture of a movie after a pause (#430) ([`2c4684a`](https://github.com/mateo-m/empo-app/commit/2c4684aadb55e0ec92322107490166e7aba382f7))
+- Keep the backup records when another connection locks them (#429) ([`8d543d1`](https://github.com/mateo-m/empo-app/commit/8d543d1a6965ea6a5c465fd91e97a33e69d54a48))
+- Hold a movie during a call and keep the sound when headphones go away (#432) ([`c1da237`](https://github.com/mateo-m/empo-app/commit/c1da2374ddce11ea59cf50225a5a878a4743c87d))
+- Keep taps on the card that shows, not the cropped part of its cover (#433) ([`28866b7`](https://github.com/mateo-m/empo-app/commit/28866b791b4a200353c6de57ab2e2ebf3f1afe25))
+- Draw at the window's new size so full screen on the Mac shows no old picture (mateo-m/mkxp-z-apple-mobile#166) ([`a279cf0`](https://github.com/mateo-m/mkxp-z-apple-mobile/commit/a279cf064934664a5e0226e10adf3d9bf20943e4))
+
+### Features
+
+- Import and play Ren'Py games (#425) ([`5480d0e`](https://github.com/mateo-m/empo-app/commit/5480d0eede0138bbe45356555b22b27742df5568))
+- Add an EasyRPG core that plays RPG Maker 2000 and 2003 games (#422) ([`f35292c`](https://github.com/mateo-m/empo-app/commit/f35292caafdd6b00114fc4d4246e84cc958af8d1))
+- Move through the library, sheets, and settings with a controller (#411) ([`7afb5ad`](https://github.com/mateo-m/empo-app/commit/7afb5adf37f8c529e4b96202bc8490f3f90f12c9))
+- Reach pickers, menus, sliders and links with a controller (#415) ([`ab1bef1`](https://github.com/mateo-m/empo-app/commit/ab1bef1af0156c636b146062cf571e7cb35271f5))
+- Answer dialogs with a controller (#417) ([`8aef21b`](https://github.com/mateo-m/empo-app/commit/8aef21b4ecf9cce69387ab850e38a09ab24fdc99))
+- Open the More menu with Select and show when Y has more actions (#418) ([`5021560`](https://github.com/mateo-m/empo-app/commit/5021560e4cadaa1bbadbbbc48d3a545d6b0ad79c))
+- Type with a controller on a keyboard of Empo's own (#421) ([`7cb4fcf`](https://github.com/mateo-m/empo-app/commit/7cb4fcfcf282c167fe607cc291d06718716efb96))
+- Sign in to Google Drive on a phone when a controller is in use (#424) ([`02efdb7`](https://github.com/mateo-m/empo-app/commit/02efdb7d98414d9385e41518405d6c72bf725f7d))
+- Move through the library, settings and game windows with a controller (#426) ([`92aec92`](https://github.com/mateo-m/empo-app/commit/92aec921bb6d418ad3d442d4948b715b58e415f9))
+- Replace the system alerts with Empo dialogs (#427) ([`cb982d1`](https://github.com/mateo-m/empo-app/commit/cb982d1296d3482a806d392b74c42f09713bfa6a))
+- Add a controller menu and Empo dialogs to the game window (#428) ([`5f33ac0`](https://github.com/mateo-m/empo-app/commit/5f33ac012e6aa79598a6e11b4a0759e2413986e0))
+- Give the focus ring the shape and color of the focused item (#435) ([`0250ed5`](https://github.com/mateo-m/empo-app/commit/0250ed5b30612427c11cdb387c5bfc66b9e66abf))
+
+### Other
+
+- Update mimalloc to v3.7.3 (#437) ([`7fcf23b`](https://github.com/mateo-m/empo-app/commit/7fcf23b2d999c74c92617add37a2199a467fe28b))
+- Update the core and ANGLE pins (#436) ([`4869479`](https://github.com/mateo-m/empo-app/commit/486947919fdf400d9cc7ed0d860a0261214f2b61))
+
 ## 0.14.5 - 2027-01-01
 
 ### Bug Fixes
