@@ -63,8 +63,11 @@ final class DialogTests: ControllerFocusTestCase {
     func testADoublePressDoesNotAnswerTheDialogItOpens() async throws {
         let model = Model()
         try await show(DialogHost(model: model))
-        model.item = Question(id: "Play")
-        try await waitUntil { presented?.isBeingPresented == true }
+        try await duringTransition {
+            model.item = Question(id: "Play")
+        } until: {
+            presented?.isBeingPresented == true
+        }
 
         focus.handle(.activate)
         focus.handle(.activate)
@@ -112,8 +115,11 @@ final class DialogTests: ControllerFocusTestCase {
         let model = Model()
         try await open("Play", model)
 
-        focus.handle(.back)
-        try await waitUntil { presented?.isBeingDismissed == true }
+        try await duringTransition {
+            focus.handle(.back)
+        } until: {
+            presented?.isBeingDismissed == true
+        }
         model.item = Question(id: "Play again")
         // A press between the two dialogs answers neither of them.
         try await press { model.item == nil }
@@ -202,6 +208,15 @@ final class DialogTests: ControllerFocusTestCase {
             }
             return isDone()
         }
+    }
+
+    /// A busy Mac can skip a whole transition between two looks at it, so it
+    /// runs slowly until `isSeen`.
+    private func duringTransition(_ start: () -> Void, until isSeen: () -> Bool) async throws {
+        window.layer.speed = 0.1
+        defer { window.layer.speed = 1 }
+        start()
+        try await waitUntil(isSeen)
     }
 
     private func open(_ id: String, _ model: Model) async throws {
