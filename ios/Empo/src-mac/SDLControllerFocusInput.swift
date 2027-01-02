@@ -13,6 +13,8 @@ final class SDLControllerFocusInput {
     /// A press that starts and ends while the main thread is busy is gone
     /// from the state of the pad. Its event is still there.
     private var pressedSinceTick: [SDL_JoystickID: Set<PadInput>] = [:]
+    /// A held button that goes up and down again is a second press.
+    private var releasedSinceTick: [SDL_JoystickID: Set<PadInput>] = [:]
     /// The same for a flick of the stick or a tap on a trigger.
     private var furthestSinceTick: [SDL_JoystickID: [SDL_GamepadAxis: Int16]] = [:]
     private var timer: Timer?
@@ -80,8 +82,13 @@ final class SDLControllerFocusInput {
         case SDL_EVENT_GAMEPAD_ADDED.rawValue: open(event.gdevice.which)
         case SDL_EVENT_GAMEPAD_REMOVED.rawValue: close(event.gdevice.which)
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN.rawValue where isAppActive:
-            let pressed = Self.buttons.first { $0.1.rawValue == Int32(event.gbutton.button) }
-            if let pressed { pressedSinceTick[event.gbutton.which, default: []].insert(pressed.0) }
+            if let input = Self.input(of: event) {
+                pressedSinceTick[event.gbutton.which, default: []].insert(input)
+            }
+        case SDL_EVENT_GAMEPAD_BUTTON_UP.rawValue where isAppActive:
+            if let input = Self.input(of: event) {
+                releasedSinceTick[event.gbutton.which, default: []].insert(input)
+            }
         case SDL_EVENT_GAMEPAD_AXIS_MOTION.rawValue where isAppActive:
             let axis = SDL_GamepadAxis(rawValue: Int32(event.gaxis.axis))
             let furthest = furthestSinceTick[event.gaxis.which]?[axis] ?? 0
@@ -132,12 +139,19 @@ final class SDLControllerFocusInput {
             // then has a ring next to the controller's.
             if focus.isActive { ControllerFocusPlatform.closeSystemKeyboard(in: window) }
         }
-        let held = gamepads.map { (AnyHashable($0.key), read($0.value, id: $0.key)) }
+        let pads = Dictionary(
+            uniqueKeysWithValues: gamepads.map { (AnyHashable($0.key), read($0.value, id: $0.key)) })
+        let released = releasedSinceTick
         pressedSinceTick = [:]
+        releasedSinceTick = [:]
         furthestSinceTick = [:]
-        presses.update(
-            Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime,
-            isAppActive: isAppActive)
+        let time = ProcessInfo.processInfo.systemUptime
+        if !released.isEmpty {
+            var before = pads
+            for (id, buttons) in released { before[id]?.buttons.subtract(buttons) }
+            presses.update(before, at: time, isAppActive: isAppActive)
+        }
+        presses.update(pads, at: time, isAppActive: isAppActive)
     }
 
     private func read(_ gamepad: OpaquePointer, id: SDL_JoystickID) -> ControllerFocusPresses.Pad {
@@ -161,6 +175,10 @@ final class SDLControllerFocusInput {
             -value(of: SDL_GAMEPAD_AXIS_LEFTY)
         )
         return pad
+    }
+
+    private static func input(of event: SDL_Event) -> PadInput? {
+        buttons.first { $0.1.rawValue == Int32(event.gbutton.button) }?.0
     }
 
     private static let buttons: [(PadInput, SDL_GamepadButton)] = [

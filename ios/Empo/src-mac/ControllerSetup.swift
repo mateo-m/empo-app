@@ -172,12 +172,14 @@ final class ControllerSetup {
 
     func skip() {
         guard let step else { return }
+        hold?.task.cancel()
         inputs[step.id] = nil
         stepIndex += 1
     }
 
     func back() {
         guard stepIndex > 0 else { return }
+        hold?.task.cancel()
         saveFailed = false
         stepIndex -= 1
         if let step { inputs[step.id] = nil }
