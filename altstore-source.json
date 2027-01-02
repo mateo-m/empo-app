@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.15.0",
+          "buildVersion": "1035",
+          "date": "2027-01-02",
+          "localizedDescription": "New\n• Import and play Ren'Py games\n• Add an EasyRPG core that plays RPG Maker 2000 and 2003 games\n• Move through the library, sheets, and settings with a controller\n• Reach pickers, menus, sliders and links with a controller\n• Answer dialogs with a controller\n• Open the More menu with Select and show when Y has more actions\n• Type with a controller on a keyboard of Empo's own\n• Sign in to Google Drive on a phone when a controller is in use\n• Move through the library, settings and game windows with a controller\n• Replace the system alerts with Empo dialogs\n• Add a controller menu and Empo dialogs to the game window\n• Give the focus ring the shape and color of the focused item\n\nFixed\n• Keep the picture of a movie after a pause\n• Keep the backup records when another connection locks them\n• Hold a movie during a call and keep the sound when headphones go away\n• Keep taps on the card that shows, not the cropped part of its cover\n• Draw at the window's new size so full screen on the Mac shows no old picture\n\nOther changes\n• Update mimalloc to v3.7.3\n• Update the core and ANGLE pins",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.15.0/Empo-ios.ipa",
+          "size": 165989946,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.14.5",
           "buildVersion": "1014",
           "date": "2027-01-01",
