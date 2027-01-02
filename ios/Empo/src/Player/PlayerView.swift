@@ -360,7 +360,7 @@ struct PlayerView: View {
                     ? { actions.handle(EmpoActionCatalog.toggleCheats, pressed: true) } : nil
             )
         }
-        .layoutSaveFailureAlert(isPresented: $showLayoutSaveFailure)
+        .layoutSaveFailureDialog(isPresented: $showLayoutSaveFailure)
         .empoSheet(isPresented: $showLayoutProfilePicker) {
             if let container = layout.currentContainer {
                 LayoutProfilePickerSheet(container: container)

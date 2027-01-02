@@ -245,15 +245,19 @@ struct ResetSettingsSection: View {
 
     var body: some View {
         content
-            .alert("Reset all settings?", isPresented: $showsConfirmation) {
-                #if os(macOS)
-                Button("Reset") { model.resetToDefaults() }
-                #else
-                Button("Reset", role: .destructive) { withAnimation { model.resetToDefaults() } }
-                #endif
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This clears every change you made to \"\(gameTitle)\". You can't undo this.")
+            .empoDialog(isPresented: $showsConfirmation) {
+                EmpoDialog(
+                    "Reset all settings?", emblem: "arrow.counterclockwise",
+                    message: Text(
+                        "This clears every change you made to \"\(gameTitle)\". You can't undo this.")
+                ) {
+                    Button("Cancel", role: .cancel) {}
+                    #if os(macOS)
+                    Button("Reset") { model.resetToDefaults() }
+                    #else
+                    Button("Reset", role: .destructive) { withAnimation { model.resetToDefaults() } }
+                    #endif
+                }
             }
     }
 

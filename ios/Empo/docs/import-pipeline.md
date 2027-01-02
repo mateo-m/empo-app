@@ -12,7 +12,7 @@ their INI title, so a suffixed duplicate would read the other copy's data. Befor
 folder was `<uuid>-<slug>`. `GameContainerMigration` renames older trees at launch and, when
 several resolve to the same title, keeps the most recently played one under the canonical name
 and moves the rest - whole, saves included - to `Duplicate Games/`, which the Files app shows,
-telling the user via a one-time library alert that lists the moved copies.
+telling the user via a one-time library dialog that lists the moved copies.
 An import turns the user's pick in Files into one such container per selected game. The import
 seeds metadata and updates the library. It never shows a broken card and never leaves a
 half-imported container behind.
@@ -72,11 +72,11 @@ category `Import`). View the intervals in Instruments or with `log stream --sign
      classification (`ImportRootPrompt.updatingChoiceIDs`) only guides the display. `planImports`
      re-derives it at confirm time. When exactly one root exists, the import starts
      automatically - and if that one game is installed, the plain "Game Already in Library"
-     alert (`ImportReplacePrompt`) asks first. The alert also serves as a fallback for updates
+     dialog (`ImportReplacePrompt`) asks first. The dialog also serves as a fallback for updates
      the picker didn't approve (a game whose installed status changed while the sheet was
      open).
    - `planImports` then fixes each selection's destination folder name (the sanitized title). A
-     name owned by another **in-flight** import is refused with an alert (no silent suffixed
+     name owned by another **in-flight** import is refused with a dialog (no silent suffixed
      duplicate). A name owned by an **installed** game becomes an update-in-place plan:
      confirmed updates merge the new files into an APFS-cloned staging copy of `Game/` and swap
      in atomically (`GameImporter.stageAndSwapGameTree`), overwriting same-path files and
@@ -90,8 +90,8 @@ category `Import`). View the intervals in Instruments or with `log stream --sign
      kill between the swap's two renames leaves no `Game/`, so the sweep RESTORES the merged
      staging tree (or the backup) before removing artifacts - never sweep-then-orphan-delete.
      Declining an update drops only that selection, and updates already approved in the picker
-     survive a decline of the fallback alert. Suffixed names are never minted (one container per title): a
-     second same-title selection in one batch is refused with an alert, as is an update that
+     survive a decline of the fallback dialog. Suffixed names are never minted (one container per title): a
+     second same-title selection in one batch is refused with a dialog, as is an update that
      targets the currently open (playing/paused) game.
 2. **Batch import** (`GameLibrary.pipelineImportGames`, `ImportPipeline.swift`): one
    detached task per **source** fans out per-selection state (`BatchSelection`). The main actor
@@ -120,7 +120,7 @@ category `Import`). View the intervals in Instruments or with `log stream --sign
      (`GameLibrary.swift`) merges the single finished entry into `games`, with no full
      library rescan.
    - Completion (main actor): the task cleans up the staged source, fires a haptic on any
-     success, and shows one alert for the first non-cancelled failure.
+     success, and shows one dialog for the first non-cancelled failure.
    - `library-scan` / `library-quick-scan`: full-disk rescans. Only `reload()` (app launch, merge
      fallback, deletion errors) uses these, not the import completion path.
 
@@ -141,7 +141,7 @@ These invariants match the current code. Do not break them.
    `shouldCancel` aborts only when the user cancels **all** selections. `checkCancellations()`
    inside the progress callback drops individually cancelled selections promptly. A cancelled
    selection ends with `abandonImport` (it deletes the partial container and removes the pending
-   entry and card). It never surfaces an alert, because `ImportPipeline.startImports`'s
+   entry and card). It never surfaces a dialog, because `ImportPipeline.startImports`'s
    completion filters out `ImportCancelled` failures. Every exit path clears the cancellation
    flag (`defer` in `pipelineImportGames`). One exception: a replacement checks the flag for
    the last time before its swap. After the swap, the new files are already in place, so the
@@ -193,7 +193,7 @@ These invariants match the current code. Do not break them.
 | File                                             | Role                                                                               |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `ios/Empo/src/Library/DocumentPickerView.swift`  | Picker (`asCopy: true`), accepted UTTypes                                          |
-| `ios/Empo/src/Library/ImportPipeline.swift`      | `ImportPipeline` resolution queue/session/alerts, `pipelineImportGames` batch body |
+| `ios/Empo/src/Library/ImportPipeline.swift`      | `ImportPipeline` resolution queue/session/dialogs, `pipelineImportGames` batch body |
 | `ios/Empo/src/Library/GameImportValidator.swift` | Probe (`importRootChoices`), root discovery/validation, `resolveGameRoot`          |
 | `ios/Empo/src/Library/ArchiveExtractor.swift`    | libarchive + libmspack streaming extraction, SFX payload sniffing, `Inventory`     |
 | `ios/Empo/src/Library/ExeIconSurfacer.swift`     | Off-thread PE icon extraction for mid-import card artwork                          |

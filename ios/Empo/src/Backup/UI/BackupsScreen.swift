@@ -57,7 +57,7 @@ struct BackupsScreen: View {
         }
         .task { readTheUnsavedPackage() }
         .refreshable { await model.refresh() }
-        .signInFailureAlert($signInFailure)
+        .signInFailureDialog($signInFailure)
         .onChange(of: EmpoPlus.shared.hasPlus) { Task { await model.refresh() } }
         .empoSheet(item: $sheets.presented, onDismiss: sheetClosed, content: content)
     }
@@ -526,15 +526,17 @@ private enum BackupsSheet: Identifiable {
 }
 
 extension View {
-    func signInFailureAlert(_ line: Binding<String?>) -> some View {
-        alert(
-            "Couldn't sign in",
+    func signInFailureDialog(_ line: Binding<String?>) -> some View {
+        empoDialog(
             isPresented: Binding(
                 get: { line.wrappedValue != nil }, set: { if !$0 { line.wrappedValue = nil } })
         ) {
-            Button("OK") { line.wrappedValue = nil }
-        } message: {
-            Text(line.wrappedValue ?? "")
+            EmpoDialog(
+                "Couldn't sign in", emblem: "exclamationmark.triangle",
+                message: line.wrappedValue.map(Text.init)
+            ) {
+                Button("Got it") {}
+            }
         }
     }
 }

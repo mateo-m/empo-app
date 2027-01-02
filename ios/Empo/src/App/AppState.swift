@@ -15,9 +15,15 @@ enum GamePhase: Equatable {
     case ended(clean: Bool, started: Bool)
 }
 
-struct ShownError: Equatable {
+struct ShownError: Identifiable, Equatable {
+    let id = UUID()
     let message: String
     var gameDidNotStart = false
+}
+
+struct GameMessage: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
 }
 
 @MainActor @Observable
@@ -34,7 +40,7 @@ class AppState {
     /// The core blocks its game thread until the user dismisses
     /// RootView's info alert. The game then
     /// continues to run, so the alert shows no restart framing.
-    var infoMessage: String?
+    var infoMessage: GameMessage?
     @ObservationIgnored private var saveLoad: SaveLoad?
     var engineReady = false
     /// The latest release-check result for sideload/dev builds.
@@ -546,7 +552,7 @@ extension AppState: EngineSessionCoordinatorDelegate {
     func coordinatorDidReportEngineInfo(_ message: String) {
         session.note("Message shown: \(message)")
         ErrorReports.gameMessage(message, game: reportedGame, saveLoad: saveLoad)
-        infoMessage = message
+        infoMessage = GameMessage(text: message)
         if alertHoldsGame { clearCrashMarker() }
     }
 
@@ -567,7 +573,7 @@ extension AppState: EngineSessionCoordinatorDelegate {
         session.note(
             "The game started again \(atTitle ? "at its title screen" : "at its resume point"): \(stop)")
         ErrorReports.gameRestarted(atTitle: atTitle, stop: stop, game: reportedGame)
-        infoMessage = getGameRestartMessage(atTitle: atTitle)
+        infoMessage = GameMessage(text: getGameRestartMessage(atTitle: atTitle))
     }
 
     func coordinatorEngineDidPause(snapshot: UIImage?) {

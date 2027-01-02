@@ -51,15 +51,13 @@ struct PreferenceSnapshotListScreen: View {
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .task { hasUndo = PreferenceRestore.hasUndo() }
-        .alert(
-            "Use these settings?",
-            isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
-            presenting: chosen
-        ) { row in
-            Button("Use them") { run(row) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(PreferenceRestore.confirmation)
+        .empoDialog(item: $chosen) { row in
+            EmpoDialog(
+                "Use these settings?", emblem: "gearshape", message: Text(PreferenceRestore.confirmation)
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Use them") { run(row) }
+            }
         }
     }
 

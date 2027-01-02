@@ -4337,6 +4337,209 @@
         }
       }
     },
+    "%lld games use it and will switch to Automatic. You can't undo this." : {
+      "comment" : "It is a layout profile.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spiel nutzt es und wechselt zu „Automatisch“. Du kannst das nicht rückgängig machen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Spiele nutzen es und wechseln zu „Automatisch“. Du kannst das nicht rückgängig machen."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld game uses it and will switch to Automatic. You can't undo this."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld games use it and will switch to Automatic. You can't undo this."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld juegos lo usan y pasarán a Automático. No puedes deshacer esto."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld juego lo usa y pasará a Automático. No puedes deshacer esto."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld juegos lo usan y pasarán a Automático. No puedes deshacer esto."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jeux l'utilisent et passeront en Automatique. Tu ne peux pas annuler."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jeu l'utilise et passera en Automatique. Tu ne peux pas annuler."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jeux l'utilisent et passeront en Automatique. Tu ne peux pas annuler."
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld giochi lo usano e passeranno ad Automatico. Non puoi annullare."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gioco lo usa e passerà ad Automatico. Non puoi annullare."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld giochi lo usano e passeranno ad Automatico. Non puoi annullare."
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld本のゲームが使っていて、「自動」に切り替わります。元に戻せません。"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "이 프로필을 쓰는 게임 %lld개는 “자동”으로 바뀌어요. 되돌릴 수 없어요."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jogos usam este perfil e vão passar para Automático. Você não pode desfazer isso."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jogo usa este perfil e vai passar para Automático. Você não pode desfazer isso."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld jogos usam este perfil e vão passar para Automático. Você não pode desfazer isso."
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Его используют %lld игры, они переключатся на «Автоматически». Это действие нельзя отменить."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Его используют %lld игр, они переключатся на «Автоматически». Это действие нельзя отменить."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Его использует %lld игра, она переключится на «Автоматически». Это действие нельзя отменить."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Его используют %lld игры, они переключатся на «Автоматически». Это действие нельзя отменить."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "有 %lld 个游戏在用它，它们会切换为“自动”。此操作无法撤销。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "de" : {
@@ -6752,6 +6955,122 @@
         }
       }
     },
+    "Can't start the game" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Spiel startet nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede iniciar el juego"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lancer le jeu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile avviare il gioco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゲームを起動できません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "게임을 시작할 수 없어요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não dá para iniciar o jogo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удаётся запустить игру"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法启动游戏"
+          }
+        }
+      }
+    },
+    "Continue your earlier backups?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühere Backups fortsetzen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Continuar tus copias de seguridad anteriores?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poursuivre tes anciennes copies de secours ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuare i backup precedenti?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のバックアップを続けますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 백업을 이어서 할까요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar seus backups anteriores?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжить прежние резервные копии?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要接着用以前的备份吗？"
+          }
+        }
+      }
+    },
     "Couldn't add the files" : {
       "localizations" : {
         "de" : {
@@ -6806,6 +7125,181 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法添加文件"
+          }
+        }
+      }
+    },
+    "Couldn't save your buttons" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tasten konnten nicht gespeichert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron guardar tus botones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'enregistrer tes boutons"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile salvare i pulsanti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボタンを保存できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버튼을 저장하지 못했어요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar seus botões"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить кнопки"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存你的按键"
+          }
+        }
+      }
+    },
+    "Couldn't save your layout" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Layout konnte nicht gespeichert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar tu diseño"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'enregistrer ta disposition"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile salvare il layout"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイアウトを保存できませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "레이아웃을 저장하지 못했어요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar seu layout"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось сохранить раскладку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法保存你的布局"
+          }
+        }
+      }
+    },
+    "Delete %@?" : {
+      "comment" : "Asks about a layout profile. The placeholder is its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ löschen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@ ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminare %@?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を削除しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 프로필을 삭제할까요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar %@?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить профиль «%@»?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除%@？"
           }
         }
       }
@@ -17043,64 +17537,6 @@
         }
       }
     },
-    "Couldn't delete this game" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spiel konnte nicht gelöscht werden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo eliminar este juego"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de supprimer ce jeu"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile eliminare questo gioco"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このゲームを削除できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 게임을 삭제하지 못했어요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não deu para apagar este jogo"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не получилось удалить игру"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法删除这个游戏"
-          }
-        }
-      }
-    },
     "Couldn't import \"%@\"" : {
       "comment" : "Alert title. The placeholder is the game's name.",
       "localizations" : {
@@ -17506,180 +17942,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取备份"
-          }
-        }
-      }
-    },
-    "Couldn't save your buttons. This game's controls file has errors. Fix it in Finder and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Tasten konnten nicht gespeichert werden. Die Steuerungsdatei dieses Spiels hat Fehler. Korrigiere sie im Finder und versuch es noch mal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron guardar tus botones. El archivo de controles de este juego tiene errores. Corrígelo en el Finder e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d'enregistrer tes boutons. Le fichier de commandes de ce jeu contient des erreurs. Corrige-le dans le Finder et réessaie."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile salvare i pulsanti. Il file dei controlli di questo gioco ha degli errori. Correggilo nel Finder e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボタンを保存できませんでした。このゲームの操作ファイルにエラーがあります。Finderで修正して、もう一度試してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "버튼을 저장하지 못했어요. 이 게임의 컨트롤 파일에 오류가 있어요. Finder에서 고친 뒤 다시 시도해 주세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível salvar seus botões. O arquivo de controles deste jogo tem erros. Corrija-o no Finder e tente de novo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось сохранить кнопки. В файле управления этой игры есть ошибки. Исправьте его в Finder и попробуйте снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存你的按键。这个游戏的按键文件有错误。请在访达中修正，然后再试一次。"
-          }
-        }
-      }
-    },
-    "Couldn't save your buttons. This game's controls file has errors. Fix it in the Files app and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Tasten konnten nicht gespeichert werden. Die Steuerungsdatei dieses Spiels hat Fehler. Korrigiere sie in der Dateien-App und versuch es noch mal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron guardar tus botones. El archivo de controles de este juego tiene errores. Corrígelo en la app Archivos e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d'enregistrer tes boutons. Le fichier de commandes de ce jeu contient des erreurs. Corrige-le dans l'app Fichiers et réessaie."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile salvare i pulsanti. Il file dei controlli di questo gioco ha degli errori. Correggilo nell'app File e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボタンを保存できませんでした。このゲームの操作ファイルにエラーがあります。“ファイル”Appで修正して、もう一度試してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "버튼을 저장하지 못했어요. 이 게임의 컨트롤 파일에 오류가 있어요. 파일 앱에서 고친 뒤 다시 시도해 주세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível salvar seus botões. O arquivo de controles deste jogo tem erros. Corrija-o no app Arquivos e tente de novo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось сохранить кнопки. В файле управления этой игры есть ошибки. Исправьте его в приложении «Файлы» и попробуйте снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存你的按键。这个游戏的按键文件有错误。请在“文件” App 中修正，然后再试一次。"
-          }
-        }
-      }
-    },
-    "Couldn't save your buttons. This game's controls file needs a newer version of Empo. Update Empo and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Tasten konnten nicht gespeichert werden. Die Steuerungsdatei dieses Spiels braucht eine neuere Version von Empo. Aktualisiere Empo und versuch es noch mal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron guardar tus botones. El archivo de controles de este juego necesita una versión más reciente de Empo. Actualiza Empo e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d'enregistrer tes boutons. Le fichier de commandes de ce jeu nécessite une version plus récente d'Empo. Mets à jour Empo et réessaie."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile salvare i pulsanti. Il file dei controlli di questo gioco richiede una versione più recente di Empo. Aggiorna Empo e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ボタンを保存できませんでした。このゲームの操作ファイルには新しいバージョンのEmpoが必要です。Empoをアップデートして、もう一度試してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "버튼을 저장하지 못했어요. 이 게임의 컨트롤 파일은 최신 버전의 Empo가 필요해요. Empo를 업데이트한 뒤 다시 시도해 주세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível salvar seus botões. O arquivo de controles deste jogo precisa de uma versão mais recente do Empo. Atualize o Empo e tente de novo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось сохранить кнопки. Для файла управления этой игры нужна более новая версия Empo. Обновите Empo и попробуйте снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存你的按键。这个游戏的按键文件需要更新版本的 Empo。请更新 Empo，然后再试一次。"
           }
         }
       }
@@ -19018,366 +19280,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除"
-          }
-        }
-      }
-    },
-    "Delete %@? %lld games use it and will switch to Automatic. You can't undo this." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%1$@ löschen? %arg Spiel nutzt es und wechselt zu „Automatisch“. Du kannst das nicht rückgängig machen."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%1$@ löschen? %arg Spiele nutzen es und wechseln zu „Automatisch“. Du kannst das nicht rückgängig machen."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Delete %1$@? %arg game uses it and will switch to Automatic. You can't undo this."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Delete %1$@? %arg games use it and will switch to Automatic. You can't undo this."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "¿Eliminar %1$@? %arg juegos lo usan y pasarán a Automático. No puedes deshacer esto."
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "¿Eliminar %1$@? %arg juego lo usa y pasará a Automático. No puedes deshacer esto."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "¿Eliminar %1$@? %arg juegos lo usan y pasarán a Automático. No puedes deshacer esto."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Supprimer %1$@ ? %arg jeux l'utilisent et passeront en Automatique. Tu ne peux pas annuler."
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Supprimer %1$@ ? %arg jeu l'utilise et passera en Automatique. Tu ne peux pas annuler."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Supprimer %1$@ ? %arg jeux l'utilisent et passeront en Automatique. Tu ne peux pas annuler."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Eliminare %1$@? %arg giochi lo usano e passeranno ad Automatico. Non puoi annullare."
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Eliminare %1$@? %arg gioco lo usa e passerà ad Automatico. Non puoi annullare."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Eliminare %1$@? %arg giochi lo usano e passeranno ad Automatico. Non puoi annullare."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%1$@を削除しますか？%arg本のゲームが使っていて、「自動」に切り替わります。元に戻せません。"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%1$@ 프로필을 삭제할까요? 이 프로필을 쓰는 게임 %arg개는 “자동”으로 바뀌어요. 되돌릴 수 없어요."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Apagar %1$@? %arg jogos usam este perfil e vão passar para Automático. Você não pode desfazer isso."
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Apagar %1$@? %arg jogo usa este perfil e vai passar para Automático. Você não pode desfazer isso."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Apagar %1$@? %arg jogos usam este perfil e vão passar para Automático. Você não pode desfazer isso."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Удалить профиль «%1$@»? Его используют %arg игры, они переключатся на «Автоматически». Это действие нельзя отменить."
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Удалить профиль «%1$@»? Его используют %arg игр, они переключатся на «Автоматически». Это действие нельзя отменить."
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Удалить профиль «%1$@»? Его использует %arg игра, она переключится на «Автоматически». Это действие нельзя отменить."
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "Удалить профиль «%1$@»? Его используют %arg игры, они переключатся на «Автоматически». Это действие нельзя отменить."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@sentence@"
-          },
-          "substitutions" : {
-            "sentence" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "删除%1$@？有 %arg 个游戏在用它，它们会切换为“自动”。此操作无法撤销。"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Delete %@? No game uses it. You can't undo this." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ löschen? Kein Spiel nutzt es. Du kannst das nicht rückgängig machen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Eliminar %@? Ningún juego lo usa. No puedes deshacer esto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer %@ ? Aucun jeu ne l'utilise. Tu ne peux pas annuler."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminare %@? Nessun gioco lo usa. Non puoi annullare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を削除しますか？使っているゲームはありません。元に戻せません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 프로필을 삭제할까요? 이 프로필을 쓰는 게임은 없어요. 되돌릴 수 없어요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apagar %@? Nenhum jogo usa este perfil. Você não pode desfazer isso."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Удалить профиль «%@»? Его не использует ни одна игра. Это действие нельзя отменить."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除%@？没有游戏在用它。此操作无法撤销。"
           }
         }
       }
@@ -25064,64 +24966,6 @@
         }
       }
     },
-    "Empo couldn't finish this. Reopen Empo and try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo konnte das nicht abschließen. Öffne Empo neu und versuch es noch mal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo no pudo terminar. Vuelve a abrir Empo e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo n'a pas pu terminer. Rouvre Empo et réessaie."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo non è riuscito a finire. Riapri Empo e riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empoが最後まで処理できませんでした。Empoを開き直して、もう一度試してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo가 이 작업을 끝내지 못했어요. Empo를 다시 연 뒤 한 번 더 해 보세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Empo não conseguiu terminar isso. Abra o Empo de novo e tente outra vez."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo не удалось это завершить. Откройте Empo заново и попробуйте снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empo 没能完成这一步。请重新打开 Empo 再试一次。"
-          }
-        }
-      }
-    },
     "Empo couldn't make this package. Try again." : {
       "localizations" : {
         "de" : {
@@ -27044,6 +26888,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empo 不会加密备份。能打开这个存储空间的人都能读取你的存档。"
+          }
+        }
+      }
+    },
+    "Empo found earlier backups from this device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo hat frühere Backups von diesem Gerät gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo encontró copias de seguridad anteriores de este dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo a trouvé d'anciennes copies de secours de cet appareil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo ha trovato backup precedenti di questo dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末の以前のバックアップが見つかりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo가 이 기기의 이전 백업을 찾았어요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Empo encontrou backups anteriores deste dispositivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo нашёл прежние резервные копии с этого устройства."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo 找到了这台设备以前的备份。"
           }
         }
       }
@@ -31128,6 +31030,64 @@
         }
       }
     },
+    "Free up some space and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaff etwas Platz und versuch es noch mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera algo de espacio e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libère un peu d'espace et réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera un po' di spazio e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空き容量を増やして、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "공간을 조금 확보한 뒤 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libere um pouco de espaço e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Освободите немного места и попробуйте снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请腾出一些空间，然后再试一次。"
+          }
+        }
+      }
+    },
     "From the game" : {
       "comment" : "Where a MIDI sound set comes from. Read by VoiceOver.",
       "localizations" : {
@@ -31770,7 +31730,7 @@
       }
     },
     "Game message" : {
-      "comment" : "Title of an alert that shows a message from the running game.",
+      "comment" : "Title of a dialog that shows a message from the running game.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41812,6 +41772,65 @@
         }
       }
     },
+    "No game uses it. You can't undo this." : {
+      "comment" : "It is a layout profile.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Spiel nutzt es. Du kannst das nicht rückgängig machen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún juego lo usa. No puedes deshacer esto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun jeu ne l'utilise. Tu ne peux pas annuler."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun gioco lo usa. Non puoi annullare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使っているゲームはありません。元に戻せません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프로필을 쓰는 게임은 없어요. 되돌릴 수 없어요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum jogo usa este perfil. Você não pode desfazer isso."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Его не использует ни одна игра. Это действие нельзя отменить."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有游戏在用它。此操作无法撤销。"
+          }
+        }
+      }
+    },
     "No games yet" : {
       "localizations" : {
         "de" : {
@@ -46069,64 +46088,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "照片"
-          }
-        }
-      }
-    },
-    "Pick a different name" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähl einen anderen Namen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige otro nombre"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisis un autre nom"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli un altro nome"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別の名前にしてください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 이름을 골라 주세요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolha outro nome"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выберите другое название"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "换个名字吧"
           }
         }
       }
@@ -63273,64 +63234,6 @@
         }
       }
     },
-    "The game stopped." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Spiel wurde unerwartet beendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El juego se detuvo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le jeu s'est arrêté."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il gioco si è interrotto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ゲームが停止しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "게임이 멈췄어요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O jogo parou."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Игра остановилась."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "游戏已停止运行。"
-          }
-        }
-      }
-    },
     "The game wrote %@, which is %@. A file this large is usually part of the game and not a save." : {
       "localizations" : {
         "de" : {
@@ -66311,6 +66214,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个游戏打不开。"
+          }
+        }
+      }
+    },
+    "This game's controls file has errors. Fix it in Finder and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Steuerungsdatei dieses Spiels hat Fehler. Korrigiere sie im Finder und versuch es noch mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de controles de este juego tiene errores. Corrígelo en el Finder e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de commandes de ce jeu contient des erreurs. Corrige-le dans le Finder et réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file dei controlli di questo gioco ha degli errori. Correggilo nel Finder e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このゲームの操作ファイルにエラーがあります。Finderで修正して、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 게임의 컨트롤 파일에 오류가 있어요. Finder에서 고친 뒤 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de controles deste jogo tem erros. Corrija-o no Finder e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В файле управления этой игры есть ошибки. Исправьте его в Finder и попробуйте снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个游戏的按键文件有错误。请在访达中修正，然后再试一次。"
+          }
+        }
+      }
+    },
+    "This game's controls file has errors. Fix it in the Files app and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Steuerungsdatei dieses Spiels hat Fehler. Korrigiere sie in der Dateien-App und versuch es noch mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de controles de este juego tiene errores. Corrígelo en la app Archivos e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de commandes de ce jeu contient des erreurs. Corrige-le dans l'app Fichiers et réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file dei controlli di questo gioco ha degli errori. Correggilo nell'app File e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このゲームの操作ファイルにエラーがあります。“ファイル”Appで修正して、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 게임의 컨트롤 파일에 오류가 있어요. 파일 앱에서 고친 뒤 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de controles deste jogo tem erros. Corrija-o no app Arquivos e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В файле управления этой игры есть ошибки. Исправьте его в приложении «Файлы» и попробуйте снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个游戏的按键文件有错误。请在“文件” App 中修正，然后再试一次。"
+          }
+        }
+      }
+    },
+    "This game's controls file needs a newer version of Empo. Update Empo and try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Steuerungsdatei dieses Spiels braucht eine neuere Version von Empo. Aktualisiere Empo und versuch es noch mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de controles de este juego necesita una versión más reciente de Empo. Actualiza Empo e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de commandes de ce jeu nécessite une version plus récente d'Empo. Mets à jour Empo et réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file dei controlli di questo gioco richiede una versione più recente di Empo. Aggiorna Empo e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このゲームの操作ファイルには新しいバージョンのEmpoが必要です。Empoをアップデートして、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 게임의 컨트롤 파일은 최신 버전의 Empo가 필요해요. Empo를 업데이트한 뒤 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de controles deste jogo precisa de uma versão mais recente do Empo. Atualize o Empo e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для файла управления этой игры нужна более новая версия Empo. Обновите Empo и попробуйте снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个游戏的按键文件需要更新版本的 Empo。请更新 Empo，然后再试一次。"
           }
         }
       }

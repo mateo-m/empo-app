@@ -24,6 +24,9 @@ enum ControllerFocusPriority {
     case normal
     /// A close button, which comes before the content in reading order.
     case last
+    /// A destructive answer. It never takes the first focus while the page
+    /// has another target, even one that is scrolled out of view.
+    case destructive
 }
 
 enum ControllerCommand: Equatable {
@@ -55,6 +58,8 @@ final class ControllerFocusTarget {
     /// in place of a move.
     var adjust: ((Int) -> Void)?
     var priority = ControllerFocusPriority.normal
+    /// The Back icon of a sheet that is past its first step. B presses it.
+    var isBack = false
 
     /// In window coordinates. Nil while the anchor is out of a window or
     /// has no size.
@@ -111,6 +116,8 @@ final class ControllerFocus {
     /// A target of the top scope, or nil.
     private(set) var focusedID: ControllerFocusTargetID?
     private(set) var isActive = false
+    /// True while a game has the controller of a user who was navigating.
+    @ObservationIgnored private var isYielded = false
 
     @ObservationIgnored weak var window: UIWindow?
     @ObservationIgnored private var targets: [ControllerFocusTargetID: Registration] = [:]
@@ -122,6 +129,9 @@ final class ControllerFocus {
     /// True while only a close button could take the focus of a page. The
     /// bar shows before the content, which takes the focus when it comes.
     @ObservationIgnored private var isFocusProvisional = false
+    /// The targets of a sheet step that the user went back from, until the
+    /// step before it is in place again.
+    @ObservationIgnored private var leavingStep: Set<ControllerFocusTargetID> = []
     @ObservationIgnored private var barButtons: [ControllerFocusTarget] = []
     @ObservationIgnored private let barRing = ControllerFocusBarRing()
 
@@ -155,17 +165,25 @@ final class ControllerFocus {
         nextOrder += 1
         hasScopeOverRoot = scopes.count > 1
         focusedID = nil
+        leavingStep = []
         pendingMove = nil
     }
 
     func closeScope(_ id: ControllerFocusScopeID) {
         guard scopes.removeValue(forKey: id) != nil else { return }
+        leavingStep = []
         pendingMove = nil
         hasScopeOverRoot = scopes.count > 1
         if focusedTarget == nil {
             focusedID = nil
             resolveFocus()
         }
+    }
+
+    /// Closes the sheet that covers the screen of `scope`.
+    func closeSheet(over scope: ControllerFocusScopeID?) {
+        guard let scope, let root = scopes[scope]?.root.view else { return }
+        ControllerFocusUIKit.closeSheet(over: root)
     }
 
     func register(_ target: ControllerFocusTarget, in scope: ControllerFocusScopeID) {
@@ -228,6 +246,8 @@ final class ControllerFocus {
         case .move(.left) where current.adjust != nil: current.adjust?(-1)
         case .move(.right) where current.adjust != nil: current.adjust?(1)
         case .move(let direction): move(direction, from: current)
+        case .activate where ControllerFocusUIKit.isOpening(in: window): break
+        case .activate where current.isBack: pressBack(current)
         case .activate: current.activate()
         case .more: current.more?()
         case .back: break
@@ -238,6 +258,10 @@ final class ControllerFocus {
     /// targets register after the sheet appears, and lazy rows register
     /// only once a scroll brings them in, so focus resolves here.
     func tick() {
+        if isYielded {
+            isYielded = false
+            isActive = true
+        }
         guard isActive, !isCovered else { return }
         registerBarButtons()
         if let pendingMove, let current = focusedTarget {
@@ -259,14 +283,23 @@ final class ControllerFocus {
         barRing.update(around: focusedTarget)
     }
 
+    /// Hides the ring while a game has the controller. The next tick shows
+    /// it again, unless a touch comes first.
+    func yieldToGame() {
+        guard isActive else { return }
+        deactivate()
+        isYielded = true
+    }
+
     func deactivate() {
         isActive = false
+        isYielded = false
         pendingMove = nil
         barRing.update(around: nil)
     }
 
-    /// True while a screen that is not the top scope is in front: an
-    /// alert, a share sheet, or a sheet on its way in or out. The
+    /// True while a screen that is not the top scope is in front: a
+    /// system alert, a share sheet, or a sheet on its way in or out. The
     /// controller must not act on what is under it.
     private var isCovered: Bool {
         guard let window, let topScope else { return false }
@@ -303,8 +336,13 @@ final class ControllerFocus {
         if isActive { revealScrolls = ControllerFocusUIKit.reveal(target) }
     }
 
+    /// The later steps of a sheet share its page, and only the first one
+    /// keeps its place. Without this, the focus could land on the answer
+    /// that now sits where the row was.
     private func remember(_ target: ControllerFocusTarget) {
-        guard let frame = target.frame, let page = page(of: target), let places = topScope?.places else {
+        guard backIcon == nil, let frame = target.frame, let page = page(of: target),
+            let places = topScope?.places
+        else {
             return
         }
         if let place = places.object(forKey: page) {
@@ -360,13 +398,21 @@ final class ControllerFocus {
     /// until content registers, unless the focus was there before.
     private func resolveFocus() {
         guard focusedTarget == nil || isFocusProvisional, let places = topScope?.places else { return }
-        let candidates = reachable
-        let place = candidates.lazy
-            .compactMap { self.page(of: $0.target) }
-            .compactMap { places.object(forKey: $0) }
-            .first
+        let candidates = reachable.filter { !leavingStep.contains($0.target.id) }
+        // The second press of a double press on Back must not close the
+        // sheet or answer the question that fades out.
+        guard leavingStep.isEmpty || !candidates.isEmpty else { return }
+        leavingStep = []
+        let place =
+            backIcon != nil
+            ? nil
+            : candidates.lazy
+                .compactMap { self.page(of: $0.target) }
+                .compactMap { places.object(forKey: $0) }
+                .first
         guard let target = firstFocus(of: candidates, after: place) else { return }
-        isFocusProvisional = target.priority == .last && target.id != place?.id
+        isFocusProvisional =
+            [.last, .destructive].contains(target.priority) && target.id != place?.id
         if isFocusProvisional { focusedID = target.id } else { focus(target) }
     }
 
@@ -375,28 +421,33 @@ final class ControllerFocus {
     private func firstFocus(
         of candidates: [(target: ControllerFocusTarget, frame: CGRect)], after place: ControllerFocusPlace?
     ) -> ControllerFocusTarget? {
+        let safe = candidates.filter { $0.target.priority != .destructive }
         if let place {
             if let last = candidates.first(where: { $0.target.id == place.id }) { return last.target }
-            let content = candidates.filter { $0.target.priority != .last }
-            return (content.isEmpty ? candidates : content).min {
+            let content = safe.filter { $0.target.priority != .last }
+            return [content, safe, candidates].first { !$0.isEmpty }?.min {
                 $0.frame.distance(to: place.frame) < $1.frame.distance(to: place.frame)
             }?.target
         }
-        let visible = candidates.filter { ControllerFocusUIKit.isOnScreen($0.target) }
+        let visible = safe.filter { ControllerFocusUIKit.isOnScreen($0.target) }
         let pools = [
             candidates.filter { $0.target.priority == .first },
             visible.filter { $0.target.priority == .normal },
-            visible, candidates,
+            visible, safe, candidates,
         ]
         return pools.first { !$0.isEmpty }?.min { Self.readsBefore($0.frame, $1.frame) }?.target
     }
 
     // MARK: - Back
 
-    /// B does what the visible back button does, else what the page's own
+    /// B does what a sheet's Back icon or the visible back button does, else what the page's own
     /// Back or Cancel button does, else closes the top scope the way a
     /// swipe down would.
     private func back() {
+        if let backIcon {
+            pressBack(backIcon)
+            return
+        }
         if ControllerFocusUIKit.popNavigation(around: focusedTarget, in: window) { return }
         if let leading = ControllerFocusUIKit.barButtons(in: window)?.leading {
             ControllerFocusUIKit.press(leading)
@@ -405,6 +456,18 @@ final class ControllerFocus {
         guard let dismiss = topScope?.dismiss, ControllerFocusUIKit.topPresentationCanDismiss(in: window)
         else { return }
         dismiss()
+    }
+
+    private var backIcon: ControllerFocusTarget? {
+        reachable.first { $0.target.isBack }?.target
+    }
+
+    /// The icon stays on screen as the Close icon, so without the reset it
+    /// would keep the focus that belongs to the row of the first step.
+    private func pressBack(_ icon: ControllerFocusTarget) {
+        leavingStep = Set(reachable.map(\.target.id))
+        icon.activate()
+        focusedID = nil
     }
 
     // MARK: - Geometry

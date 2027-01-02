@@ -241,9 +241,26 @@ enum ControllerFocusUIKit {
 
     /// The view is on the screen that shows in front of all others.
     static func isInFront(_ view: UIView?, in window: UIWindow) -> Bool {
-        guard let view, view.window === window, let owner = viewController(of: view) else { return false }
-        let screen = sequence(first: owner, next: \.parent).reduce(owner) { $1 }
+        guard let view, view.window === window, let screen = screen(of: view) else { return false }
         return screen === topPresented(in: window)
+    }
+
+    static func closeSheet(over view: UIView) {
+        guard let screen = screen(of: view), let sheet = screen.presentedViewController,
+            !sheet.isBeingDismissed, !(sheet is UISearchController)
+        else { return }
+        screen.dismiss(animated: true)
+    }
+
+    private static func screen(of view: UIView) -> UIViewController? {
+        viewController(of: view).map { owner in
+            sequence(first: owner, next: \.parent).reduce(owner) { $1 }
+        }
+    }
+
+    /// A second press of A must not answer a sheet that is still opening.
+    static func isOpening(in window: UIWindow?) -> Bool {
+        topPresented(in: window)?.isBeingPresented ?? false
     }
 
     /// The system draws the share sheet, so B can only close it.

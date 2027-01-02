@@ -132,11 +132,10 @@ struct LayoutProfilesSettingsView: View {
     @Environment(\.controlsLayout) private var playerLayout
     @State private var profiles: [String] = []
     @State private var defaultName: String?
-    @State private var renaming: String?
-    @State private var renameText = ""
-    @State private var deleting: String?
-    @State private var showCreateDialog = false
-    @State private var showNameError = false
+    @State private var renaming: ProfileName?
+    @State private var deleting: ProfileName?
+    @State private var deletingDefault: ProfileName?
+    @State private var showCreateSheet = false
     @State private var searchText = ""
 
     private var visibleProfiles: [String] {
@@ -189,54 +188,36 @@ struct LayoutProfilesSettingsView: View {
         .animation(.default, value: visibleProfiles)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Create profile", systemImage: "plus") { showCreateDialog = true }
+                Button("Create profile", systemImage: "plus") { showCreateSheet = true }
             }
         }
         .onAppear(perform: reload)
-        .newProfileAlert(isPresented: $showCreateDialog, onCreate: reload)
-        .alert("Rename profile", isPresented: renameBinding) {
-            TextField("Name", text: $renameText)
-            Button("Rename") { performRename() }
-            Button("Cancel", role: .cancel) { renaming = nil }
+        .empoSheet(isPresented: $showCreateSheet) { NewProfileSheet(onCreate: reload) }
+        .empoSheet(item: $renaming) { profile in
+            RenameProfileSheet(profile: profile.id) { _ in reload() }
         }
-        .profileNameErrorAlert(isPresented: $showNameError)
-        .confirmationDialog(
-            deleteTitle, isPresented: deleteBinding, titleVisibility: .visible
-        ) {
-            if deleting == defaultName, profiles.count > 1 {
-                ForEach(profiles.filter { $0 != deleting }, id: \.self) { successor in
-                    Button("Delete and make \(successor) the default", role: .destructive) {
-                        performDelete(successor: successor)
-                    }
-                }
-                Button("Delete and clear default", role: .destructive) {
-                    performDelete(successor: nil)
-                }
-            } else {
-                Button("Delete", role: .destructive) {
-                    performDelete(successor: nil)
-                }
+        .empoDialog(item: $deleting) { profile in
+            EmpoDialog(
+                "Delete \(profile.id)?", emblem: "trash", message: Text(deleteMessage(for: profile.id))
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) { delete(profile.id, successor: nil) }
             }
-            Button("Cancel", role: .cancel) { deleting = nil }
+        }
+        .empoSheet(item: $deletingDefault) { profile in
+            DeleteDefaultProfileSheet(
+                profile: profile.id, message: deleteMessage(for: profile.id),
+                successors: profiles.filter { $0 != profile.id }
+            ) { successor in
+                delete(profile.id, successor: successor)
+            }
         }
     }
 
-    private var deleteTitle: Text {
-        guard let deleting else { return Text(verbatim: "") }
-        let count = LayoutProfilesManager.store.gamesPinned(to: deleting).count
-        if count == 0 {
-            return Text("Delete \(deleting)? No game uses it. You can't undo this.")
-        }
-        return Text(
-            "Delete \(deleting)? \(count) games use it and will switch to Automatic. You can't undo this.")
-    }
-
-    private var renameBinding: Binding<Bool> {
-        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-    }
-
-    private var deleteBinding: Binding<Bool> {
-        Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+    private func deleteMessage(for name: String) -> LocalizedStringResource {
+        let count = LayoutProfilesManager.store.gamesPinned(to: name).count
+        guard count > 0 else { return "No game uses it. You can't undo this." }
+        return "\(count) games use it and will switch to Automatic. You can't undo this."
     }
 
     private func reload() {
@@ -271,8 +252,7 @@ struct LayoutProfilesSettingsView: View {
                 }
             }
             Button("Rename") {
-                renameText = name
-                renaming = name
+                renaming = ProfileName(id: name)
             }
             Button("Duplicate") {
                 do {
@@ -283,27 +263,16 @@ struct LayoutProfilesSettingsView: View {
                 reload()
             }
             Button("Delete", role: .destructive) {
-                deleting = name
+                if name == defaultName, profiles.count > 1 {
+                    deletingDefault = ProfileName(id: name)
+                } else {
+                    deleting = ProfileName(id: name)
+                }
             }
         }
     }
 
-    private func performRename() {
-        guard let oldName = renaming else { return }
-        renaming = nil
-        do {
-            if try LayoutProfilesManager.renameProfile(oldName, toRawName: renameText) == nil {
-                showNameError = true
-            }
-        } catch {
-            showNameError = true
-        }
-        reload()
-    }
-
-    private func performDelete(successor: String?) {
-        guard let name = deleting else { return }
-        deleting = nil
+    private func delete(_ name: String, successor: String?) {
         do {
             try LayoutProfilesManager.deleteProfile(name)
             if let successor {
@@ -313,6 +282,48 @@ struct LayoutProfilesSettingsView: View {
             NSLog("layout profile: delete of \(name) failed: \(error)")
         }
         reload()
+    }
+}
+
+private struct ProfileName: Identifiable {
+    let id: String
+}
+
+/// The default profile can hand its place to another one as it goes.
+private struct DeleteDefaultProfileSheet: View {
+    let profile: String
+    let message: LocalizedStringResource
+    let successors: [String]
+    let onDelete: (_ successor: String?) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        StandardSheet(
+            title: "Delete \(profile)?", emblem: "trash", barAction: SheetBarAction("Cancel") { dismiss() }
+        ) {
+            SheetBodyText(message)
+            SheetCard {
+                ForEach(successors, id: \.self) { successor in
+                    SheetRow(
+                        icon: "star", label: "Delete and make \(successor) the default", role: .destructive
+                    ) {
+                        delete(successor: successor)
+                    }
+                    SheetRowSeparator(leadingColumn: 24)
+                }
+                SheetRow(icon: "star.slash", label: "Delete and clear default", role: .destructive) {
+                    delete(successor: nil)
+                }
+            }
+            // The first focus goes to the Cancel icon.
+            .controllerFocusPriority(.destructive)
+        }
+    }
+
+    private func delete(successor: String?) {
+        onDelete(successor)
+        dismiss()
     }
 }
 
@@ -360,9 +371,7 @@ struct LayoutProfileEditorView: View {
     let profileName: String
 
     @State private var currentName: String
-    @State private var renameText = ""
     @State private var showRename = false
-    @State private var showRenameError = false
     @State private var diskScreen: ScreenRegionFile.ReadResult?
     @State private var layout: ControlsLayout
     @State private var actions = PlayerActionRegistry()
@@ -451,18 +460,17 @@ struct LayoutProfileEditorView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Rename profile", systemImage: "pencil") {
-                    renameText = currentName
                     showRename = true
                 }
             }
         }
-        .alert("Rename profile", isPresented: $showRename) {
-            TextField("Name", text: $renameText)
-            Button("Rename") { performRename() }
-            Button("Cancel", role: .cancel) {}
+        .empoSheet(isPresented: $showRename) {
+            RenameProfileSheet(profile: currentName) { newName in
+                currentName = newName
+                layout.editorRenamed(to: newName)
+            }
         }
-        .profileNameErrorAlert(isPresented: $showRenameError)
-        .layoutSaveFailureAlert(isPresented: $showSaveFailure)
+        .layoutSaveFailureDialog(isPresented: $showSaveFailure)
         .onAppear {
             layout.setOrientation(editingOrientation)
             layout.beginEditSession()
@@ -545,19 +553,6 @@ struct LayoutProfileEditorView: View {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2)
             }
-        }
-    }
-
-    private func performRename() {
-        do {
-            guard
-                let newName = try LayoutProfilesManager.renameProfile(
-                    currentName, toRawName: renameText)
-            else { return }
-            currentName = newName
-            layout.editorRenamed(to: newName)
-        } catch {
-            showRenameError = true
         }
     }
 
@@ -686,64 +681,100 @@ struct EditorOrientationPicker: View {
     }
 }
 
-private struct NewProfileAlert: ViewModifier {
-    @Binding var isPresented: Bool
+// MARK: - Names
+
+private struct NewProfileSheet: View {
     let onCreate: () -> Void
-
     @Environment(\.controlsLayout) private var playerLayout
-    @State private var name = ""
-    @State private var showNameError = false
-    @State private var showSaveFailure = false
 
-    func body(content: Content) -> some View {
-        content
-            .alert("New profile", isPresented: $isPresented) {
-                TextField("Name", text: $name)
-                Button("Create", action: create)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("A new profile starts from the Empo default layout.")
-            }
-            .profileNameErrorAlert(isPresented: $showNameError)
-            .layoutSaveFailureAlert(isPresented: $showSaveFailure)
-            .onChange(of: isPresented) { _, presented in
-                guard presented else { return }
-                name = LayoutProfilesManager.store.uniqueName(
-                    base: String(localized: "My layout", comment: "Name of a new layout profile."))
-            }
-    }
-
-    private func create() {
-        do {
+    var body: some View {
+        ProfileNameSheet(
+            title: "New profile", message: "A new profile starts from the Empo default layout.",
+            action: "Create",
+            name: LayoutProfilesManager.store.uniqueName(
+                base: String(localized: "My layout", comment: "Name of a new layout profile."))
+        ) { name in
             try LayoutProfilesManager.createProfileFromBuiltins(rawName: name, keys: playerLayout.gameKeys)
             onCreate()
-        } catch is LayoutProfileStore.StoreError {
-            showNameError = true
+        }
+    }
+}
+
+private struct RenameProfileSheet: View {
+    let profile: String
+    let onRename: (_ newName: String) -> Void
+
+    var body: some View {
+        ProfileNameSheet(title: "Rename profile", action: "Rename", name: profile) { name in
+            guard let newName = try LayoutProfilesManager.renameProfile(profile, toRawName: name) else {
+                return
+            }
+            onRename(newName)
+        }
+    }
+}
+
+/// Stays open with the reason when `save` throws, so the user can try
+/// another name.
+private struct ProfileNameSheet: View {
+    let title: LocalizedStringResource
+    var message: LocalizedStringResource?
+    let action: LocalizedStringResource
+    @State var name: String
+    let save: (String) throws -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var isTyping: Bool
+    @State private var failure: LocalizedStringResource?
+
+    var body: some View {
+        StandardSheet(title: title, barAction: SheetBarAction("Cancel") { dismiss() }) {
+            if let message { SheetBodyText(message) }
+            SheetCard {
+                TextField("Name", text: $name)
+                    .focused($isTyping)
+                    .submitLabel(.done)
+                    .onSubmit(submit)
+                    .padding(Spacing.lg)
+            }
+            if let failure {
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } footer: {
+            SheetPrimaryButton(action, action: submit)
+        }
+        .onAppear { isTyping = true }
+        .onChange(of: name) { failure = nil }
+    }
+
+    private func submit() {
+        do {
+            try save(name)
+            dismiss()
         } catch {
-            NSLog("layout profile: create of \(name) failed: \(error)")
-            showSaveFailure = true
+            NSLog("layout profile: \(name) was not saved: \(error)")
+            let reason: LocalizedStringResource =
+                error is LayoutProfileStore.StoreError
+                ? "That name is taken or uses characters Empo can't save. Try letters, numbers and spaces."
+                : "Couldn't save your layout. Free up some space and try again."
+            failure = reason
+            UIAccessibility.post(notification: .announcement, argument: String(localized: reason))
         }
     }
 }
 
 extension View {
-    func newProfileAlert(isPresented: Binding<Bool>, onCreate: @escaping () -> Void) -> some View {
-        modifier(NewProfileAlert(isPresented: isPresented, onCreate: onCreate))
-    }
-
-    func profileNameErrorAlert(isPresented: Binding<Bool>) -> some View {
-        alert("Pick a different name", isPresented: isPresented) {
-            Button("Got it") {}
-        } message: {
-            Text(
-                "That name is taken or uses characters Empo can't save. Try letters, numbers and spaces."
-            )
-        }
-    }
-
-    func layoutSaveFailureAlert(isPresented: Binding<Bool>) -> some View {
-        alert("Couldn't save your layout. Free up some space and try again.", isPresented: isPresented) {
-            Button("Got it") {}
+    func layoutSaveFailureDialog(isPresented: Binding<Bool>) -> some View {
+        empoDialog(isPresented: isPresented) {
+            EmpoDialog(
+                "Couldn't save your layout", emblem: "exclamationmark.triangle",
+                message: Text("Free up some space and try again.")
+            ) {
+                Button("Got it") {}
+            }
         }
     }
 }
@@ -754,7 +785,7 @@ struct BuiltinLayoutViewerView: View {
     @State private var layout: ControlsLayout
     @State private var actions = PlayerActionRegistry()
     @State private var orientation: ControlsOrientation = .portrait
-    @State private var showCreateDialog = false
+    @State private var showCreateSheet = false
 
     init(keys: [GameKey]) {
         _layout = State(initialValue: ControlsLayout(viewerForBuiltins: .reference, keys: keys))
@@ -788,7 +819,7 @@ struct BuiltinLayoutViewerView: View {
             .padding(.horizontal, Spacing.xl)
 
             Button("Duplicate as profile") {
-                showCreateDialog = true
+                showCreateSheet = true
             }
             .font(.footnote.weight(.semibold))
             .padding(.bottom, Spacing.md)
@@ -798,6 +829,6 @@ struct BuiltinLayoutViewerView: View {
         .onAppear {
             layout.setOrientation(orientation)
         }
-        .newProfileAlert(isPresented: $showCreateDialog, onCreate: {})
+        .empoSheet(isPresented: $showCreateSheet) { NewProfileSheet(onCreate: {}) }
     }
 }

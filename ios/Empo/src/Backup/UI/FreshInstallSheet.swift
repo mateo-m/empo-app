@@ -179,9 +179,15 @@ struct FreshInstallSheet: View {
         }
         .tint(.brand)
         .interactiveDismissDisabled(runs && !model.isDone)
-        .alert(AdoptQuestion.question, isPresented: $asksToAdopt) {
-            Button(AdoptQuestion.label(of: .adopt)) { answer(.adopt) }
-            Button(AdoptQuestion.label(of: .startFresh)) { answer(.startFresh) }
+        .empoDialog(isPresented: $asksToAdopt) {
+            EmpoDialog(
+                "Continue your earlier backups?", emblem: "clock.arrow.circlepath",
+                message: Text("Empo found earlier backups from this device.")
+            ) {
+                Button(AdoptQuestion.label(of: .startFresh)) { answer(.startFresh) }
+                    .secondDialogAnswer()
+                Button(AdoptQuestion.label(of: .adopt)) { answer(.adopt) }
+            }
         }
     }
 

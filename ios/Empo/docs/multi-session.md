@@ -41,7 +41,7 @@ The Mac app does not use `GameRunner`. Every game runs in its own process, also 
 - `Empo --check-cores` starts the helper once for each core in the app, and the helper only opens the core. `scripts/package-mac.sh` runs it on the built app, so a release or a pull request in which a core does not open fails.
 - The helper writes `paused` and `resumed` to its stdout. `GameLauncher` stops and starts the play time with these lines. The engine writes its own output to stderr.
 - The helper ends with the Mac app. It watches the parent process, and ends the game when the parent ends, also after a crash or a force quit.
-- An exit status of 64 (bad launch data) or 70 (the core did not open), or a crash, makes the library show an alert. A normal quit ends with 0, or with 143 when the Mac app sent `SIGTERM`.
+- An exit status of 64 (bad launch data) or 70 (the core did not open), or a crash, makes the library show a dialog. A normal quit ends with 0, or with 143 when the Mac app sent `SIGTERM`.
 - When the person quits the Mac app with games open, the app asks first. The "Don't ask again" box turns the question off, and "Ask before closing games" in Settings turns it on again.
 
 ## Where the data lives
@@ -60,7 +60,7 @@ The `FilesProvider` extension shows the root in the Files app, under Locations. 
 
 A game process session writes a session log only when the debug logs setting is on, like a session in the app. The extension sends its stdout and stderr to the log, and writes a backtrace to it on a crash signal. The app adds lines that start with `[empo]` for what it saw, for example a quit or a process that went away (`SessionLogger.note`).
 
-`GameReport` turns a session log into a text file to share. The file starts with the app version, the commit, the device and the game. The log names the core and the runner. The person can share the newest report of a game from "Share report" in its Info sheet. "Share Report" on the error alert and on the screen of a game that stopped shares the report of the last session (`GameReport.last`), which the app keeps across launches.
+`GameReport` turns a session log into a text file to share. The file starts with the app version, the commit, the device and the game. The log names the core and the runner. The person can share the newest report of a game from "Share report" in its Info sheet. "Share report" on the error dialog and "Share Report" on the screen of a game that stopped share the report of the last session (`GameReport.last`), which the app keeps across launches.
 
 The debug overlay shows where the game runs. In a game process, it shows the memory of the game process and of the app on separate lines.
 

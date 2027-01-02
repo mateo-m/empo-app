@@ -4,8 +4,7 @@
 import GameProbe
 import SwiftUI
 
-/// A SwiftUI `List` always fills the sheet, so the rows are buttons in
-/// a VStack, and the sheet height fits the content.
+/// The menu over a running game. Quit asks again in a second step.
 struct PlayerMoreSheet: View {
     let gameTitle: String?
     @Binding var showDebugOverlay: Bool
@@ -24,8 +23,7 @@ struct PlayerMoreSheet: View {
     @Environment(\.appSettings) private var settings
     @Environment(\.dismiss) private var dismiss
 
-    @State private var sheetSize = IntrinsicSheetSize()
-    @State private var confirmQuit = false
+    @State private var confirmsQuit = false
 
     private var pauseLabel: LocalizedStringResource {
         if let gameTitle { "Pause \(gameTitle)" } else { "Pause game" }
@@ -40,87 +38,89 @@ struct PlayerMoreSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: Spacing.lg) {
-                VStack(spacing: 0) {
-                    InterleavedRows {
-                        if let onCheats {
-                            SheetRow(icon: "wand.and.stars", label: "Show cheats") {
-                                onCheats()
-                                dismiss()
-                            }
-                        }
-                        if let multiplier = FastForwardArbiter.usableMultiplier(
-                            fastForwardMultiplier)
-                        {
-                            MenuToggleRow(
-                                icon: "hare.fill",
-                                label: "Fast forward (\(multiplier)x)",
-                                isOn: $fastForwardActive
-                            )
-                        }
-                        if settings.diagnosticsOverlay {
-                            MenuToggleRow(
-                                icon: "ladybug.fill",
-                                label: "Diagnostics overlay",
-                                isOn: $showDebugOverlay
-                            )
-                        }
-                        if showControllerRemap {
-                            SheetRow(icon: "gamecontroller.fill", label: "Controller buttons") {
-                                onControllerRemap()
-                                dismiss()
-                            }
-                        }
-                        SheetRow(icon: "square.on.square", label: "Layout profile") {
-                            onLayoutProfile()
-                            dismiss()
-                        }
-                    }
-                }
-                .controllerFocusRingInside()
-                // A card fill on the material of the sheet shows as a
-                // flat white panel.
-                .clipShape(.rect(cornerRadius: Radius.md))
-
-                VStack(spacing: 0) {
-                    InterleavedRows {
-                        SheetRow(icon: "pause.fill", label: pauseLabel) {
-                            onPause()
-                            dismiss()
-                        }
-                        if onQuit != nil {
-                            SheetRow(icon: "xmark", label: quitLabel, role: .destructive) {
-                                confirmQuit = true
-                            }
-                        }
-                    }
-                }
-                .controllerFocusRingInside()
-                .clipShape(.rect(cornerRadius: Radius.md))
-                .alert(quitQuestion, isPresented: $confirmQuit) {
-                    Button("Cancel", role: .cancel) {}
-                    Button("Quit", role: .destructive) {
+        StandardSheet(
+            title: confirmsQuit ? quitQuestion : "More",
+            surface: .material,
+            barAction: confirmsQuit
+                ? SheetBarAction("Back", symbol: .back) { showQuitStep(false) }
+                : SheetBarAction("Close") { dismiss() }
+        ) {
+            if confirmsQuit {
+                Group {
+                    SheetBodyText("Progress you haven't saved will be lost.")
+                    SheetDestructiveButton("Quit") {
                         onQuit?()
                         dismiss()
                     }
-                } message: {
-                    Text("Progress you haven't saved will be lost.")
                 }
+                .transition(.sheetStep(.later))
+            } else {
+                // A card fill on the material of the sheet shows as a
+                // flat white panel.
+                Group {
+                    gameRows
+                    sessionRows
+                }
+                .controllerFocusRingInside()
+                .clipShape(.rect(cornerRadius: Radius.md))
+                .transition(.sheetStep(.first))
             }
-            .padding(Spacing.xl)
-            .intrinsicSheetContent(size: $sheetSize)
-            // A solid background here shows as a flat white panel
-            // over the game.
-            .navigationTitle("More")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    SheetBarButton.done { dismiss() }
+        }
+    }
+
+    private var gameRows: some View {
+        VStack(spacing: 0) {
+            InterleavedRows {
+                if let onCheats {
+                    SheetRow(icon: "wand.and.stars", label: "Show cheats") {
+                        onCheats()
+                        dismiss()
+                    }
+                }
+                if let multiplier = FastForwardArbiter.usableMultiplier(fastForwardMultiplier) {
+                    MenuToggleRow(
+                        icon: "hare.fill",
+                        label: "Fast forward (\(multiplier)x)",
+                        isOn: $fastForwardActive
+                    )
+                }
+                if settings.diagnosticsOverlay {
+                    MenuToggleRow(
+                        icon: "ladybug.fill",
+                        label: "Diagnostics overlay",
+                        isOn: $showDebugOverlay
+                    )
+                }
+                if showControllerRemap {
+                    SheetRow(icon: "gamecontroller.fill", label: "Controller buttons") {
+                        onControllerRemap()
+                        dismiss()
+                    }
+                }
+                SheetRow(icon: "square.on.square", label: "Layout profile") {
+                    onLayoutProfile()
+                    dismiss()
                 }
             }
         }
-        .intrinsicSheetDetent(size: $sheetSize)
+    }
+
+    private var sessionRows: some View {
+        VStack(spacing: 0) {
+            InterleavedRows {
+                SheetRow(icon: "pause.fill", label: pauseLabel) {
+                    onPause()
+                    dismiss()
+                }
+                if onQuit != nil {
+                    SheetRow(icon: "xmark", label: quitLabel, role: .destructive) { showQuitStep(true) }
+                }
+            }
+        }
+    }
+
+    private func showQuitStep(_ shows: Bool) {
+        withAnimation(Motion.gentle) { confirmsQuit = shows }
     }
 }
 

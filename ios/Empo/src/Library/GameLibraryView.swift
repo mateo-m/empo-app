@@ -35,16 +35,14 @@ struct GameLibraryView: View {
     @State private var resumeAsk: ResumeQuestionAsk?
     @State private var launchPrompts = LaunchPrompts()
     @State private var settingsScrollTarget: SettingsSection?
-    @State private var errorMessage: String?
-    @State private var errorTitle = String(localized: "Couldn't delete this game")
-    @State private var showErrorAlert = false
-    /// What the open "Stop import" alert stops, or nil when it is closed.
+    @State private var deleteFailure: DeleteFailure?
+    /// What the open "Stop import" dialog stops, or nil when it is closed.
     @State private var importStop: ImportStop?
     @State private var gameToDelete: GameEntry?
     /// Games whose delete aborted because their saves could not
     /// move into `Data/`. A queue, not a slot: a bulk delete can
-    /// fail several rescues, and each game gets its own Delete
-    /// Anyway / Keep Game choice, one alert after another.
+    /// fail several rescues, and each game gets its own "Delete
+    /// anyway" or "Keep game" choice, one dialog after another.
     @State private var saveRescueFailures: [GameEntry] = []
     @State private var invalidReason: String?
     @State private var gameWithNoCore: GameEntry?
@@ -58,7 +56,6 @@ struct GameLibraryView: View {
     @State private var gameForSettings: GameEntry?
     @State private var gameForInfo: GameEntry?
     @State private var pendingGame: GameEntry?
-    @State private var showPausedGameAlert = false
     @State private var warnedLaunch: WarnedLaunch?
     @State private var autoStartDone = false
     @State private var staggerTrigger = UUID()
@@ -90,7 +87,7 @@ struct GameLibraryView: View {
     @State private var showBulkDeleteConfirm: Bool = false
     /// Folder names the container migration moved to Duplicate
     /// Games/ and hasn't told the user about yet. Non-empty
-    /// presents the one-time `DuplicateGamesNotice` alert.
+    /// presents the one-time `DuplicateGamesNotice` dialog.
     @State private var duplicateNoticeNames: [String] = []
 
     // Derived filter/sort pipeline. A previous attempt cached this in
@@ -279,18 +276,15 @@ struct GameLibraryView: View {
                 content: { ask in ResumeQuestionSheet(ask: ask) }
             )
             .modifier(
-                BulkDeleteAlert(
+                BulkDeleteDialog(
                     isPresented: $showBulkDeleteConfirm,
                     count: selectedIDs.count,
                     onConfirm: confirmBulkDelete
                 )
             )
             .modifier(
-                ImportReplaceAlert(
-                    prompt: importReplaceAlertBinding,
-                    onReplace: importPipeline.confirmReplace,
-                    onCancel: importPipeline.cancelReplace
-                )
+                ImportReplaceDialog(
+                    prompt: importReplacePromptBinding, onReplace: importPipeline.confirmReplace)
             )
             .modifier(
                 DuplicateGamesNotice(
@@ -322,26 +316,21 @@ struct GameLibraryView: View {
                 )
             )
             .modifier(
-                LibraryAlertPresentation(
-                    title: errorTitle,
-                    errorMessage: errorMessage,
-                    showErrorAlert: $showErrorAlert,
+                LibraryDialogPresentation(
+                    deleteFailure: $deleteFailure,
                     gameToDelete: $gameToDelete,
                     invalidReason: $invalidReason,
-                    showCancelValidationAlert: showStopAlert,
-                    showPausedGameAlert: $showPausedGameAlert,
+                    showStopImport: showStopImport,
                     gameWithNoCore: $gameWithNoCore,
                     warnedLaunch: $warnedLaunch,
                     importPipelineAlert: importPipelineAlertBinding,
                     saveRescueFailures: $saveRescueFailures,
                     pausedGame: pauseManager.pausedGame,
-                    pendingGame: pendingGame,
+                    pendingGame: $pendingGame,
                     canClosePausedGame: appState.canKillPausedGame,
                     onDeleteGame: deleteGame,
                     onDeleteGameDiscardingSaves: deleteGameDiscardingSaves,
-                    onDismissImportPipelineAlert: importPipeline.dismissAlert,
                     onCancelValidation: stopImport,
-                    onDismissPausedGameAlert: { pendingGame = nil },
                     onReplacePausedGame: replacePausedGame,
                     onContinueDespiteWarning: continueDespiteLaunchWarning
                 )
@@ -1133,8 +1122,8 @@ struct GameLibraryView: View {
     /// main thread, so this waits for `initialScanCompleted`.
     private func autoStartGameFromEnvironment() {
         #if DEBUG
-        // UIKit refuses a second alert while the "Last session ended
-        // early" alert is up, and SwiftUI drops the launch warning.
+        // The launch warning waits behind the "Last session ended early"
+        // dialog, so this waits until that one is closed.
         guard !autoStartDone, library.initialScanCompleted, appState.shownError == nil,
             let wanted = ProcessInfo.processInfo.environment["EMPO_AUTOSTART_GAME"],
             let game = library.games.first(where: { $0.title == wanted })
@@ -1209,7 +1198,6 @@ struct GameLibraryView: View {
             gameWithNoCore = game
         } else if pauseManager.pausedGame != nil {
             pendingGame = game
-            showPausedGameAlert = true
         } else {
             startUnlessWarned(game)
         }
@@ -1230,9 +1218,7 @@ struct GameLibraryView: View {
         path.append(game)
     }
 
-    private func replacePausedGame() {
-        guard let game = pendingGame else { return }
-        pendingGame = nil
+    private func replacePausedGame(with game: GameEntry) {
         appState.killPausedGame()
         startUnlessWarned(game)
     }
@@ -1245,7 +1231,7 @@ struct GameLibraryView: View {
         importStop = .one(id)
     }
 
-    private var showStopAlert: Binding<Bool> {
+    private var showStopImport: Binding<Bool> {
         Binding(get: { importStop != nil }, set: { if !$0 { importStop = nil } })
     }
 
@@ -1313,9 +1299,7 @@ struct GameLibraryView: View {
     }
 
     private func showDeleteFailure(title: String, message: String) {
-        errorTitle = title
-        errorMessage = message
-        showErrorAlert = true
+        deleteFailure = DeleteFailure(title: title, message: message)
     }
 
     private func enqueueSaveRescueFailure(_ game: GameEntry) {
@@ -1345,41 +1329,36 @@ struct GameLibraryView: View {
         )
     }
 
-    private var importReplaceAlertBinding: Binding<ImportReplacePrompt?> {
+    private var importReplacePromptBinding: Binding<ImportReplacePrompt?> {
         Binding(
             get: { importPipeline.activeReplacePrompt },
             set: { newValue in
                 if newValue == nil {
-                    importPipeline.dismissReplacePrompt()
+                    importPipeline.cancelReplace()
                 }
             }
         )
     }
 }
 
-/// Alert wrapper for the bulk-delete confirmation. Inlining the
-/// alert directly into `GameLibraryView.body` pushes the body
-/// builder over SwiftUI's type-checker budget (every additional
-/// modifier on the same `.NavigationStack { ZStack { ... } ... }`
-/// chain widens the inferred type by one envelope, and the body
-/// is already thick with sheets / alerts / overlays). Extracting
-/// to a ViewModifier keeps `body` lean.
-private struct BulkDeleteAlert: ViewModifier {
+/// Outside `GameLibraryView.body`, because every modifier in that body
+/// counts against SwiftUI's type-checker budget.
+private struct BulkDeleteDialog: ViewModifier {
     @Binding var isPresented: Bool
     let count: Int
     let onConfirm: () -> Void
 
     func body(content: Content) -> some View {
-        content.alert("Delete \(count) games?", isPresented: $isPresented) {
-            Button("Delete", role: .destructive) {
-                onConfirm()
+        content.empoDialog(isPresented: $isPresented) {
+            EmpoDialog(
+                "Delete \(count) games?", emblem: "trash",
+                message: Text(
+                    "This deletes the selected games from your device. Empo moves the saves it recognizes to Rescued Saves. Saves it doesn't recognize are deleted with their game. You can't undo this."
+                )
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive, action: onConfirm)
             }
-            .keyboardShortcut(.defaultAction)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(
-                "This deletes the selected games from your device. Empo moves the saves it recognizes to Rescued Saves. Saves it doesn't recognize are deleted with their game. You can't undo this."
-            )
         }
     }
 }
@@ -1389,7 +1368,7 @@ private struct BulkDeleteAlert: ViewModifier {
 /// (one container per title - games locate their data by their INI
 /// title), and where the copies went, listing each moved folder.
 /// Extracted for the same type-checker-budget reason as
-/// `BulkDeleteAlert`.
+/// `BulkDeleteDialog`.
 private struct DuplicateGamesNotice: ViewModifier {
     @Binding var names: [String]
     let prompts: LaunchPrompts
@@ -1429,13 +1408,12 @@ private struct DuplicateGamesNotice: ViewModifier {
             .onChange(of: names.isEmpty, initial: true) { _, empty in
                 if !empty { prompts.wait(.duplicateGames) }
             }
-            .alert(
-                "Empo moved your duplicate games",
-                isPresented: isPresented
-            ) {
-                Button("Got it", action: acknowledge)
-            } message: {
-                Text(message)
+            .empoDialog(isPresented: isPresented) {
+                EmpoDialog(
+                    "Empo moved your duplicate games", emblem: "square.on.square", message: Text(message)
+                ) {
+                    Button("Got it") {}
+                }
             }
     }
 }
@@ -1488,118 +1466,113 @@ private struct LibrarySheetPresentation: ViewModifier {
 }
 
 /// A launch the game's core warned about. The user can play anyway.
-private struct WarnedLaunch {
+private struct WarnedLaunch: Identifiable {
     let game: GameEntry
     let warning: LaunchWarning
+
+    var id: String { game.id }
 }
 
-private struct LibraryAlertPresentation: ViewModifier {
+private struct DeleteFailure: Identifiable {
+    let id = UUID()
     let title: String
-    let errorMessage: String?
-    @Binding var showErrorAlert: Bool
+    let message: String
+}
+
+private struct LibraryDialogPresentation: ViewModifier {
+    @Binding var deleteFailure: DeleteFailure?
     @Binding var gameToDelete: GameEntry?
     @Binding var invalidReason: String?
-    @Binding var showCancelValidationAlert: Bool
-    @Binding var showPausedGameAlert: Bool
+    @Binding var showStopImport: Bool
     @Binding var gameWithNoCore: GameEntry?
     @Binding var warnedLaunch: WarnedLaunch?
     @Binding var importPipelineAlert: ImportPipelineAlert?
     @Binding var saveRescueFailures: [GameEntry]
     let pausedGame: GameEntry?
-    let pendingGame: GameEntry?
+    @Binding var pendingGame: GameEntry?
     let canClosePausedGame: Bool
     let onDeleteGame: (GameEntry) -> Void
     let onDeleteGameDiscardingSaves: (GameEntry) -> Void
-    let onDismissImportPipelineAlert: () -> Void
     let onCancelValidation: () -> Void
-    let onDismissPausedGameAlert: () -> Void
-    let onReplacePausedGame: () -> Void
+    let onReplacePausedGame: (GameEntry) -> Void
     let onContinueDespiteWarning: (GameEntry) -> Void
     @State private var showsRTPFiles = false
 
     func body(content: Content) -> some View {
         content
             .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
-            .alert(item: $importPipelineAlert) { alert in
-                Alert(
-                    title: Text(alert.title),
-                    message: Text(alert.message),
-                    dismissButton: .default(Text("Got it"), action: onDismissImportPipelineAlert)
-                )
+            .empoDialog(item: $importPipelineAlert) { alert in
+                EmpoDialog(alert.title, emblem: "exclamationmark.triangle", message: Text(alert.message)) {
+                    Button("Got it") {}
+                }
             }
-            .alert(title, isPresented: $showErrorAlert) {
-                Button("Got it") {}
-            } message: {
-                errorMessage.map { Text($0) } ?? Text("Empo couldn't finish this. Reopen Empo and try again.")
+            .empoDialog(item: $deleteFailure) { failure in
+                EmpoDialog(
+                    failure.title, emblem: "exclamationmark.triangle", message: Text(failure.message)
+                ) {
+                    Button("Got it") {}
+                }
             }
             .modifier(
-                DeleteGameAlerts(
-                    isPresented: Binding(
-                        get: { gameToDelete != nil },
-                        set: { if !$0 { gameToDelete = nil } }),
-                    game: gameToDelete,
+                DeleteGameDialogs(
+                    game: $gameToDelete,
                     saveRescueFailures: $saveRescueFailures,
                     onDelete: onDeleteGame,
                     onDeleteDiscardingSaves: onDeleteGameDiscardingSaves
                 )
             )
-            .alert(
-                "Empo can't run this game",
-                isPresented: Binding(
-                    get: { gameWithNoCore != nil },
-                    set: { presented in if !presented { gameWithNoCore = nil } }
-                ),
-                presenting: gameWithNoCore
-            ) { _ in
-                Button("Got it") { gameWithNoCore = nil }
-            } message: { game in
-                if let container = game.container, let core = AppState.missingCore(for: container) {
-                    Text(core.notInThisBuildMessage)
+            .empoDialog(item: $gameWithNoCore) { game in
+                EmpoDialog(
+                    "Empo can't run this game", emblem: "exclamationmark.triangle",
+                    message: game.container.flatMap(AppState.missingCore).map {
+                        Text($0.notInThisBuildMessage)
+                    }
+                ) {
+                    Button("Got it") {}
                 }
             }
-            .modifier(InvalidGameAlert(reason: $invalidReason))
-            .alert(
-                warnedLaunch?.warning.title ?? "",
-                isPresented: Binding(
-                    get: { warnedLaunch != nil },
-                    set: { presented in if !presented { warnedLaunch = nil } }
-                ),
-                presenting: warnedLaunch
-            ) { launch in
-                Button("Cancel", role: .cancel) {}
-                if launch.warning.offersRTPFiles {
-                    Button("Add files") { showsRTPFiles = true }
+            .modifier(InvalidGameDialog(reason: $invalidReason))
+            .empoDialog(item: $warnedLaunch) { launch in
+                EmpoDialog(
+                    launch.warning.title, emblem: "puzzlepiece.extension",
+                    message: Text(launch.warning.message)
+                ) {
+                    Button("Cancel", role: .cancel) {}
+                    if launch.warning.offersRTPFiles {
+                        Button(launch.warning.confirm) { onContinueDespiteWarning(launch.game) }
+                            .secondDialogAnswer()
+                        Button("Add files") { showsRTPFiles = true }
+                    } else {
+                        Button(launch.warning.confirm) { onContinueDespiteWarning(launch.game) }
+                    }
                 }
-                Button(launch.warning.confirm) {
-                    onContinueDespiteWarning(launch.game)
-                }
-            } message: { launch in
-                Text(launch.warning.message)
             }
             .modifier(
-                StopValidationAlert(isPresented: $showCancelValidationAlert, onStop: onCancelValidation)
+                StopValidationDialog(isPresented: $showStopImport, onStop: onCancelValidation)
             )
-            .alert(
-                canClosePausedGame ? "Play \"\(pendingGame?.title ?? "")\"?" : "A game is paused",
-                isPresented: $showPausedGameAlert
-            ) {
-                if canClosePausedGame {
-                    Button("Cancel", role: .cancel, action: onDismissPausedGameAlert)
-                    Button("Close and play", role: .destructive, action: onReplacePausedGame)
-                } else {
-                    // To play another game the user resumes the paused
-                    // one from its card, or force-closes the app. See
-                    // `ios/Empo/docs/multi-session.md`.
-                    Button("Got it", role: .cancel, action: onDismissPausedGameAlert)
-                }
-            } message: {
-                if canClosePausedGame, let pausedGame {
-                    Text("\"\(pausedGame.title)\" will close. Progress you haven't saved will be lost.")
-                } else if let pausedGame {
-                    Text(
-                        "\"\(pausedGame.title)\" is still running. Resume it from its card. To play a different game, close Empo from the app switcher and reopen it."
-                    )
-                }
+            .empoDialog(item: $pendingGame, content: pausedGameDialog)
+    }
+
+    /// To play another game while `canClosePausedGame` is false, the user
+    /// resumes the paused one from its card, or force-closes the app. See
+    /// `ios/Empo/docs/multi-session.md`.
+    private func pausedGameDialog(for game: GameEntry) -> EmpoDialog<some View> {
+        let paused = pausedGame?.title ?? ""
+        return EmpoDialog(
+            canClosePausedGame ? "Play \"\(game.title)\"?" : "A game is paused",
+            emblem: "pause.circle",
+            message: canClosePausedGame
+                ? Text("\"\(paused)\" will close. Progress you haven't saved will be lost.")
+                : Text(
+                    "\"\(paused)\" is still running. Resume it from its card. To play a different game, close Empo from the app switcher and reopen it."
+                )
+        ) {
+            if canClosePausedGame {
+                Button("Cancel", role: .cancel) {}
+                Button("Close and play", role: .destructive) { onReplacePausedGame(game) }
+            } else {
+                Button("Got it") {}
             }
+        }
     }
 }

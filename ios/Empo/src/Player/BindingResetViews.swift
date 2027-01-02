@@ -24,34 +24,41 @@ struct RemoveOverrideButton: View {
 }
 
 extension View {
-    func resetBindingsAlert(
+    func resetBindingsDialog(
         isPresented: Binding<Bool>,
         scope: BindingsCatalog.Scope,
         gameTitle: String?,
         refusal: Binding<UserControlsFile.SaveRefusal?>
     ) -> some View {
-        alert(BindingsCatalog.resetTitle(scope: scope), isPresented: isPresented) {
-            Button("Reset", role: .destructive) {
-                do throws(UserControlsFile.SaveRefusal) {
-                    try scope.deleteOverrides()
-                } catch {
-                    refusal.wrappedValue = error
+        empoDialog(isPresented: isPresented) {
+            EmpoDialog(
+                BindingsCatalog.resetTitle(scope: scope), emblem: "arrow.counterclockwise",
+                message: Text(BindingsCatalog.resetMessage(scope: scope, gameTitle: gameTitle))
+            ) {
+                Button("Cancel", role: .cancel) {}
+                Button("Reset", role: .destructive) {
+                    do throws(UserControlsFile.SaveRefusal) {
+                        try scope.deleteOverrides()
+                    } catch {
+                        refusal.wrappedValue = error
+                    }
                 }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(BindingsCatalog.resetMessage(scope: scope, gameTitle: gameTitle))
         }
     }
 
-    func bindingsSaveRefusalAlert(_ refusal: Binding<UserControlsFile.SaveRefusal?>) -> some View {
-        alert(
-            Text(BindingsCatalog.refusalMessage(refusal.wrappedValue ?? .fileHasErrors)),
+    func bindingsSaveRefusalDialog(_ refusal: Binding<UserControlsFile.SaveRefusal?>) -> some View {
+        empoDialog(
             isPresented: Binding(
                 get: { refusal.wrappedValue != nil },
                 set: { if !$0 { refusal.wrappedValue = nil } })
         ) {
-            Button("Got it") {}
+            EmpoDialog(
+                "Couldn't save your buttons", emblem: "exclamationmark.triangle",
+                message: refusal.wrappedValue.map { Text(BindingsCatalog.refusalMessage($0)) }
+            ) {
+                Button("Got it") {}
+            }
         }
     }
 }

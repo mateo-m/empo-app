@@ -74,17 +74,17 @@ final class GameProcessUITests: XCTestCase {
             }
         }
 
-        // After a quit, a game starts at once, with no alert.
+        // After a quit, a game starts at once, with no dialog.
         let again = games[0]
         scrollToTop(app)
         card(named: again, in: app).tap()
         sleep(2)
-        let playAnyway = app.alerts.buttons["Play anyway"]
+        let playAnyway = app.buttons["Play anyway"]
         if playAnyway.exists {
             playAnyway.tap()
             sleep(1)
         }
-        XCTAssertFalse(app.alerts.firstMatch.exists, "an alert after a quit")
+        XCTAssertFalse(dialogAnswer(in: app).exists, "a dialog after a quit")
         print("GP start \(again)")
         sleep(wait)
         if stopped(app, game: again) { return }
@@ -356,26 +356,30 @@ final class GameProcessUITests: XCTestCase {
     @discardableResult
     private func start(_ app: XCUIApplication, game: String) -> Bool {
         card(named: game, in: app).tap()
-        while app.alerts.firstMatch.waitForExistence(timeout: 5) {
-            let alert = app.alerts.firstMatch
-            print("GP alert: \(alert.label)")
+        while dialogAnswer(in: app).waitForExistence(timeout: 5) {
+            let answer = dialogAnswer(in: app)
+            print("GP dialog: \(answer.label)")
             if stopped(app, game: game) { return false }
             // The test runner ended the app during an earlier run.
-            if alert.label == "Last session ended early" {
-                alert.buttons["Got it"].tap()
+            if app.staticTexts["Last session ended early"].exists {
+                answer.tap()
                 sleep(1)
                 card(named: game, in: app).tap()
                 continue
             }
-            let play = alert.buttons.matching(
-                NSPredicate(format: "label IN %@", ["Close and play", "Play anyway"])
-            ).firstMatch
-            XCTAssertTrue(play.exists, "\(game): unknown alert \(alert.label)")
-            play.tap()
+            XCTAssertNotEqual(answer.label, "Got it", "\(game): unknown dialog")
+            answer.tap()
             sleep(1)
         }
         print("GP start \(game)")
         return true
+    }
+
+    /// The answer that goes ahead in a dialog of the library.
+    private func dialogAnswer(in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "label IN %@", ["Close and play", "Play anyway", "Got it"])
+        ).firstMatch
     }
 
     private enum Outcome { case played, closed, stopped }
@@ -413,28 +417,25 @@ final class GameProcessUITests: XCTestCase {
         if !quit.waitForExistence(timeout: 3) { app.buttons["Sheet Grabber"].firstMatch.swipeUp() }
         XCTAssertTrue(quit.waitForExistence(timeout: 5), "\(game): no Quit row")
         quit.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "\(game): no quit alert")
-        alert.buttons["Quit"].tap()
+        let confirm = app.buttons["Quit"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "\(game): no quit question")
+        confirm.tap()
         print("GP quit \(game)")
         sleep(4)
     }
 
     /// The game process died, or the game raised an error: the player
-    /// shows "<game> stopped", or an alert "The game stopped". It records
+    /// shows "<game> stopped", or a dialog "The game stopped". It records
     /// the error and goes back to the library for the next game.
     private func stopped(_ app: XCUIApplication, game: String) -> Bool {
         let title = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' stopped'")).firstMatch
-        let alert = app.alerts["The game stopped"]
-        guard title.exists || alert.exists else { return false }
+        guard title.exists else { return false }
         shot("stopped-\(game)")
-        let text =
-            alert.exists
-            ? alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " / ") : title.label
-        print("GP stopped \(game): \(text)")
-        XCTFail("\(game) stopped: \(text)")
-        if alert.exists {
-            alert.buttons.firstMatch.tap()
+        print("GP stopped \(game): \(title.label)")
+        XCTFail("\(game) stopped: \(title.label)")
+        let gotIt = app.buttons["Got it"]
+        if gotIt.exists {
+            gotIt.tap()
             sleep(2)
         }
         let back = app.buttons["Back to Library"]

@@ -27,12 +27,13 @@ private final class ControllerFocusMoreAction {
 }
 
 extension EnvironmentValues {
-    @Entry fileprivate var controllerFocusScope: ControllerFocusScopeID?
+    @Entry var controllerFocusScope: ControllerFocusScopeID?
     /// Set on content that is drawn but never shown, such as a copy that
     /// only measures.
     @Entry fileprivate var controllerFocusExcluded = false
     @Entry fileprivate var controllerFocusMore: ControllerFocusMoreAction?
     @Entry fileprivate var controllerFocusPriority = ControllerFocusPriority.normal
+    @Entry fileprivate var controllerFocusIsBack = false
     @Entry fileprivate var controllerFocusRingColor = Color.brand
     @Entry fileprivate var controllerFocusRingOutset = ControllerFocusRing.outset
 }
@@ -91,6 +92,11 @@ extension View {
     /// Whether the controls inside get the first focus of their page.
     func controllerFocusPriority(_ priority: ControllerFocusPriority) -> some View {
         environment(\.controllerFocusPriority, priority)
+    }
+
+    /// B presses the control inside.
+    func controllerFocusBack(_ isBack: Bool) -> some View {
+        environment(\.controllerFocusIsBack, isBack)
     }
 
     /// For text with one link in it. A opens `url`.
@@ -204,6 +210,7 @@ private struct ControllerFocusTargetModifier: ViewModifier {
     @Environment(\.controllerFocusExcluded) private var excluded
     @Environment(\.controllerFocusMore) private var more
     @Environment(\.controllerFocusPriority) private var priority
+    @Environment(\.controllerFocusIsBack) private var isBack
     @Environment(\.isEnabled) private var isEnabled
     @State private var target = ControllerFocusTarget()
 
@@ -221,6 +228,7 @@ private struct ControllerFocusTargetModifier: ViewModifier {
         target.more = more.map { more in { more.run?() } }
         target.adjust = adjust
         target.priority = priority
+        target.isBack = isBack
         return
             content
             // A control inside this one has its own Y action.

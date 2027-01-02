@@ -459,7 +459,7 @@ struct DPadEditSheet: View {
     }
 }
 
-/// SwiftUI shows one sheet or alert at a time, and two fingers can tap
+/// SwiftUI shows one sheet at a time, and two fingers can tap
 /// two controls in one frame.
 enum ControlsEditDialog: Hashable {
     case sheet(ControlsEditSheet)
@@ -494,19 +494,17 @@ struct ControlsEditDialogs: ViewModifier {
                 case .actionButton(let id): ActionButtonEditSheet(layout: layout, buttonID: id)
                 }
             }
-            .alert(
-                resetTitle,
+            .empoDialog(
                 isPresented: Binding(
                     get: { dialog == .resetConfirm },
                     set: { if !$0, dialog == .resetConfirm { dialog = nil } })
             ) {
-                Button(resetActionTitle, role: .destructive) {
-                    layout.resetToResolvedDefault()
+                EmpoDialog(
+                    resetTitle, emblem: "arrow.counterclockwise", message: Text(resetMessage())
+                ) {
+                    Button("Cancel", role: .cancel) {}
+                    Button(resetActionTitle, role: resetActionRole) { layout.resetToResolvedDefault() }
                 }
-                .keyboardShortcut(.defaultAction)
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(resetMessage())
             }
     }
 
@@ -522,6 +520,11 @@ struct ControlsEditDialogs: ViewModifier {
             return "Stop using"
         }
         return "Reset"
+    }
+
+    /// The profile stays, so the user can pick it again.
+    private var resetActionRole: ButtonRole? {
+        if case .pinnedProfile = layout.provenance { nil } else { .destructive }
     }
 
     private func resetMessage() -> LocalizedStringResource {
