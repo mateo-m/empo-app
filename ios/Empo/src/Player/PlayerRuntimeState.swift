@@ -129,10 +129,12 @@ final class PlayerActionRegistry {
         runtime = PlayerRuntimeState(engine: engine)
     }
 
-    /// Empo Player on the Mac has no touch controls.
+    /// Empo Player on the Mac has no touch controls and no More menu.
     static let actionIDs: Set<String> = {
         #if os(macOS)
-        EmpoActionCatalog.allIDs.subtracting([EmpoActionCatalog.toggleTouchControls])
+        EmpoActionCatalog.allIDs.subtracting([
+            EmpoActionCatalog.toggleTouchControls, EmpoActionCatalog.moreMenu,
+        ])
         #else
         EmpoActionCatalog.allIDs
         #endif
@@ -140,6 +142,7 @@ final class PlayerActionRegistry {
     static let actions = EmpoActionCatalog.all.filter { actionIDs.contains($0.id) }
 
     var pauseMenu: () -> Void = {}
+    var moreMenu: () -> Void = {}
     var toggleTouchControls: () -> Void = {}
     var log: (String) -> Void = { _ in }
 
@@ -155,8 +158,9 @@ final class PlayerActionRegistry {
         }
     }
 
-    /// Lazy: `pauseMenu` and `toggleTouchControls` capture self, so the
-    /// closures read the wiring the player scene sets after init.
+    /// Lazy: `pauseMenu`, `moreMenu` and `toggleTouchControls` capture
+    /// self, so the closures read the wiring the player scene sets after
+    /// init.
     private lazy var behaviors: [String: ActionBehavior] = [
         EmpoActionCatalog.fastForwardHold: ActionBehavior(
             handle: { [runtime] pressed in
@@ -167,6 +171,8 @@ final class PlayerActionRegistry {
             handle: Self.pressOnly { [runtime] in runtime.fastForwardToggled() }),
         EmpoActionCatalog.pauseMenu: ActionBehavior(
             handle: Self.pressOnly { [weak self] in self?.pauseMenu() }),
+        EmpoActionCatalog.moreMenu: ActionBehavior(
+            handle: Self.pressOnly { [weak self] in self?.moreMenu() }),
         EmpoActionCatalog.toggleCheats: ActionBehavior(
             handle: Self.pressOnly { [engine] in
                 // The cheat scripts of the engine open their menu on HOME

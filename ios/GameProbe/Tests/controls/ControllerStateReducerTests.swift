@@ -105,7 +105,7 @@ final class ControllerStateReducerTests: XCTestCase {
         XCTAssertEqual(map["b"], .key(41))
         XCTAssertEqual(map["x"], .key(225))
         XCTAssertEqual(map["start"], .action("$pauseMenu"))
-        XCTAssertEqual(map["back"], .action("$toggleTouchControls"))
+        XCTAssertEqual(map["back"], .action("$moreMenu"))
         XCTAssertNil(map["guide"])
     }
 

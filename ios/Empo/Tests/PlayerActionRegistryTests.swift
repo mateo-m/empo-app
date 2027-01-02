@@ -36,6 +36,17 @@ final class PlayerActionRegistryTests: XCTestCase {
         XCTAssertTrue(registry.handle(EmpoActionCatalog.fastForwardHold, pressed: true))
     }
 
+    func testMoreOptionsOpensOnThePressAlone() {
+        let registry = PlayerActionRegistry(engine: .none)
+        var opened = 0
+        registry.moreMenu = { opened += 1 }
+
+        registry.handle(EmpoActionCatalog.moreMenu, pressed: true)
+        registry.handle(EmpoActionCatalog.moreMenu, pressed: false)
+
+        XCTAssertEqual(opened, 1)
+    }
+
     func testUnavailableNoteNamesTheReason() {
         XCTAssertEqual(
             PlayerActionRegistry.requirement(of: EmpoActionCatalog.toggleCheats)?.editModeNote,

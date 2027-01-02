@@ -50,6 +50,7 @@ public enum EmpoActionCatalog {
     public static let fastForwardHold = "$fastForward"
     public static let fastForwardToggle = "$toggleFastForward"
     public static let pauseMenu = "$pauseMenu"
+    public static let moreMenu = "$moreMenu"
     public static let toggleCheats = "$toggleCheats"
     public static let toggleTouchControls = "$toggleTouchControls"
 
@@ -77,6 +78,14 @@ public enum EmpoActionCatalog {
             symbolName: "pause.circle",
             kind: .instant,
             touchValid: true
+        ),
+        EmpoAction(
+            id: moreMenu,
+            displayName: "More options",
+            blurb: "Opens the More menu.",
+            symbolName: "ellipsis.circle",
+            kind: .instant,
+            touchValid: false
         ),
         EmpoAction(
             id: toggleCheats,

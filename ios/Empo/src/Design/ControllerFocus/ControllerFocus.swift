@@ -116,6 +116,9 @@ final class ControllerFocus {
     /// A target of the top scope, or nil.
     private(set) var focusedID: ControllerFocusTargetID?
     private(set) var isActive = false
+    /// The SF Symbol of Y on the controller that pressed last. It is a
+    /// triangle on a PlayStation controller.
+    var moreSymbolName = "y.circle"
     /// True while a game has the controller of a user who was navigating.
     @ObservationIgnored private var isYielded = false
 

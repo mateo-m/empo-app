@@ -35,7 +35,7 @@ function extractKeyCodes(swift: string): string[] {
 }
 
 function extractControllerElements(swift: string): string[] {
-  const block = swift.match(/allElements: \[String\] = \[([\s\S]*?)\]/);
+  const block = swift.match(/allElements: \[String\] =\s*\[([\s\S]*?)\]/);
   if (!block) {
     throw new Error("controller element list not found in ControlsManifest.swift");
   }
@@ -43,7 +43,11 @@ function extractControllerElements(swift: string): string[] {
   if (elements.length === 0) {
     throw new Error("no controller elements found");
   }
-  return elements;
+  // The Swift list builds the stick directions with `halfAxis`.
+  const stickDirections = ["left", "right"].flatMap((stick) =>
+    ["x", "y"].flatMap((axis) => [`-${stick}${axis}`, `+${stick}${axis}`]),
+  );
+  return [...elements, ...stickDirections];
 }
 
 function extractActions(swift: string): EmpoActionEntry[] {
@@ -119,13 +123,13 @@ const schema = {
     action: {
       description:
         "Host action string (SPEC section 8). Valid in the bindings map. " +
-        "the touch-valid subset also works in actionButtons.",
+        "The touch-valid subset also works in actionButtons.",
       type: "string",
       enum: actions
     },
     touchAction: {
       description:
-        "Actions a touch actionButton can bind. $toggleTouchControls is controller-only.",
+        "Actions a touch actionButton can bind. $moreMenu and $toggleTouchControls are controller-only.",
       type: "string",
       enum: touchActions
     },

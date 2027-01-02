@@ -26,6 +26,7 @@ final class EmpoActionTests: XCTestCase {
 
     func testTouchIDsExcludeControllerOnlyActions() {
         XCTAssertFalse(EmpoActionCatalog.touchIDs.contains(EmpoActionCatalog.toggleTouchControls))
+        XCTAssertFalse(EmpoActionCatalog.touchIDs.contains(EmpoActionCatalog.moreMenu))
         XCTAssertEqual(
             EmpoActionCatalog.touchIDs,
             Set([

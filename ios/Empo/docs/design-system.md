@@ -344,6 +344,18 @@ SwiftLint refuses `.alert` and `.confirmationDialog`. Build a dialog with `EmpoD
 - A does nothing until the dialog is open, so a held A cannot answer it.
 - After the dialog closes, the focus goes back to the control that opened it.
 
+## Controller
+
+Some people use Empo with a controller alone, so each control must take the controller
+focus. The engine is in `ios/Empo/src/Design/ControllerFocus`.
+
+- An orange ring shows the focused control, from the first controller press to the next
+  touch.
+- A presses, B goes back, and Y opens the actions that a touch finds with a long press.
+- The ring has a small Y only when the control has more actions. The glyph follows the
+  controller, so it is a triangle on a PlayStation controller.
+- Give a long press menu to a control with `.empoContextMenu`, which adds Y.
+
 ## Voice
 
 The interface text is short. It uses the first person where the author speaks, and it
