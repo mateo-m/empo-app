@@ -26,6 +26,22 @@ final class ControllerFocusRingFadeTests: ControllerFocusTestCase {
         XCTAssertEqual(try ringTop(), 500, accuracy: 2)
     }
 
+    func testARingHiddenOnItsWayComesBackOnTheControl() async throws {
+        try await show(
+            VStack(spacing: 300) {
+                Button(String("Top")) {}
+                Button(String("Bottom")) {}
+            })
+        focus.handle(.move(.down))
+        try await Task.sleep(for: .milliseconds(30))
+        focus.deactivate()
+        focus.handle(.move(.down))
+        let back = try XCTUnwrap(focus.ring.value).outline
+        try await Task.sleep(for: .seconds(1))
+        focus.tick()
+        XCTAssertEqual(focus.ring.value?.outline, back)
+    }
+
     private func look(in scope: ControllerFocusScopeID, y: CGFloat) -> ControllerFocusRingLook {
         ControllerFocusRingLook(
             scope: scope,

@@ -541,6 +541,7 @@ final class ControllerFocus {
         isActive = false
         isYielded = false
         pendingMove = nil
+        glide = ControllerFocusRingGlide()
         updateRing()
     }
 
