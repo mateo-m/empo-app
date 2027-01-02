@@ -265,9 +265,12 @@ struct PlayerControlsOverlay: View {
             // control. `.none` also turns off the gestures of the
             // subviews.
             .gesture(
+                // swiftlint:disable:next controller_focus_control
                 TapGesture().onEnded { onTapEdit() },
                 including: editMode ? .all : .subviews
             )
+            .controllerFocusable(ring: .circle, action: onTapEdit)
+            .controllerFocusExcluded(!editMode)
             .overlay(alignment: .topTrailing) {
                 if editMode && !isDragging, let onDelete {
                     Button {

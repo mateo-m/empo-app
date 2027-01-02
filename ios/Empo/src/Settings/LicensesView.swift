@@ -8,7 +8,7 @@ struct LicensesView: View {
 
     var body: some View {
         List(licenses) { license in
-            NavigationLink {
+            EmpoNavigationLink {
                 ScrollView {
                     Text(linkingURLs(in: license.text))
                         .font(.caption)

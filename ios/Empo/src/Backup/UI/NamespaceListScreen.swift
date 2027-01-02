@@ -62,7 +62,7 @@ struct NamespaceListScreen: View {
             List {
                 ForEach(rows, id: \.namespaceId) { row in
                     Section {
-                        NavigationLink {
+                        EmpoNavigationLink {
                             NamespaceGamesScreen(model: model, targetId: targetId, row: row)
                         } label: {
                             VStack(alignment: .leading, spacing: Spacing.xs) {

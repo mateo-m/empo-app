@@ -32,7 +32,9 @@ extension EnvironmentValues {
     /// only measures.
     @Entry fileprivate var controllerFocusExcluded = false
     @Entry fileprivate var controllerFocusMore: ControllerFocusMoreAction?
+    @Entry fileprivate var controllerFocusPriority = ControllerFocusPriority.normal
     @Entry fileprivate var controllerFocusRingColor = Color.brand
+    @Entry fileprivate var controllerFocusRingOutset = ControllerFocusRing.outset
 }
 
 extension View {
@@ -47,7 +49,53 @@ extension View {
     /// Makes a custom tap target reachable with a controller: A runs
     /// `action`. Buttons and toggles register through their styles.
     func controllerFocusable(ring: ControllerFocusRing = .card, action: @escaping () -> Void) -> some View {
-        modifier(ControllerFocusTargetModifier(ring: ring, activate: action))
+        modifier(ControllerFocusTargetModifier(ring: ring, activate: { _ in action() }))
+    }
+
+    /// Makes a row of a `List` or a `Form` reachable whose press only the
+    /// list itself can handle, such as a navigation link.
+    func controllerFocusListRow() -> some View {
+        modifier(ControllerFocusTargetModifier(ring: .card, activate: ControllerFocusUIKit.selectRow))
+    }
+
+    /// Right and left change `value` by one step while this has the focus.
+    /// `onEditingChanged` gets true at the first change and false when the
+    /// focus leaves.
+    func controllerFocusAdjustable(
+        _ value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) -> some View {
+        modifier(
+            ControllerFocusValueModifier(
+                value: value, range: range, step: step, onEditingChanged: onEditingChanged))
+    }
+
+    /// Right and left select the next and previous option while this has
+    /// the focus. A selects the next one, and after the last the first.
+    func controllerFocusAdjustable<Value: Equatable>(
+        _ selection: Binding<Value>, options: [Value]
+    ) -> some View {
+        // Reads the selection on each press, because two presses can come
+        // before the next body pass.
+        func select(_ next: (_ index: Int) -> Int) {
+            guard !options.isEmpty else { return }
+            selection.wrappedValue = options[next(options.firstIndex(of: selection.wrappedValue) ?? 0)]
+        }
+        return modifier(
+            ControllerFocusTargetModifier(
+                ring: .card,
+                activate: { _ in select { ($0 + 1) % options.count } },
+                adjust: { steps in select { min(max($0 + steps, 0), options.count - 1) } }))
+    }
+
+    /// Whether the controls inside get the first focus of their page.
+    func controllerFocusPriority(_ priority: ControllerFocusPriority) -> some View {
+        environment(\.controllerFocusPriority, priority)
+    }
+
+    /// For text with one link in it. A opens `url`.
+    func controllerFocusLink(_ url: URL?) -> some View {
+        modifier(ControllerFocusLinkModifier(url: url))
     }
 
     /// What Y does on the control inside.
@@ -65,6 +113,12 @@ extension View {
     func controllerFocusRingColor(_ color: Color) -> some View {
         environment(\.controllerFocusRingColor, color)
     }
+
+    /// For controls that fill a clipped container, which would cut off a
+    /// ring around them.
+    func controllerFocusRingInside() -> some View {
+        environment(\.controllerFocusRingOutset, 0)
+    }
 }
 
 private struct ControllerFocusMoreModifier: ViewModifier {
@@ -74,6 +128,48 @@ private struct ControllerFocusMoreModifier: ViewModifier {
     func body(content: Content) -> some View {
         action.run = run
         return content.environment(\.controllerFocusMore, action)
+    }
+}
+
+private struct ControllerFocusLinkModifier: ViewModifier {
+    let url: URL?
+    @Environment(\.openURL) private var openURL
+
+    func body(content: Content) -> some View {
+        content
+            .controllerFocusable { if let url { openURL(url) } }
+            .controllerFocusPriority(.last)
+    }
+}
+
+private struct ControllerFocusValueModifier: ViewModifier {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let onEditingChanged: (Bool) -> Void
+    @State private var isEditing = false
+
+    func body(content: Content) -> some View {
+        content.modifier(
+            ControllerFocusTargetModifier(
+                ring: .card, activate: { _ in }, adjust: adjust,
+                onBlur: {
+                    guard isEditing else { return }
+                    isEditing = false
+                    onEditingChanged(false)
+                }))
+    }
+
+    private func adjust(by steps: Int) {
+        let current = ((value - range.lowerBound) / step).rounded()
+        let stepped = range.lowerBound + (current + Double(steps)) * step
+        let next = min(max(stepped, range.lowerBound), range.upperBound)
+        guard next != value else { return }
+        if !isEditing {
+            isEditing = true
+            onEditingChanged(true)
+        }
+        value = next
     }
 }
 
@@ -87,8 +183,12 @@ private struct ControllerFocusScopeModifier: ViewModifier {
             .buttonStyle(ControllerFocusButtonStyle())
             .toggleStyle(ControllerFocusToggleStyle())
             .environment(\.controllerFocusScope, id)
-            // A sheet inherits the environment of the content under it.
+            // A sheet inherits the environment of the control that opened it.
             .environment(\.controllerFocusExcluded, false)
+            .environment(\.controllerFocusMore, nil)
+            .environment(\.controllerFocusPriority, .normal)
+            .environment(\.controllerFocusRingColor, .brand)
+            .environment(\.controllerFocusRingOutset, ControllerFocusRing.outset)
             .background(ControllerFocusAnchor { root.view = $0 })
             .onAppear { ControllerFocus.shared.openScope(id, root: root, dismiss: dismiss) }
             .onDisappear { ControllerFocus.shared.closeScope(id) }
@@ -97,10 +197,13 @@ private struct ControllerFocusScopeModifier: ViewModifier {
 
 private struct ControllerFocusTargetModifier: ViewModifier {
     let ring: ControllerFocusRing
-    let activate: () -> Void
+    let activate: (UIView) -> Void
+    var adjust: ((Int) -> Void)?
+    var onBlur: () -> Void = {}
     @Environment(\.controllerFocusScope) private var scope
     @Environment(\.controllerFocusExcluded) private var excluded
     @Environment(\.controllerFocusMore) private var more
+    @Environment(\.controllerFocusPriority) private var priority
     @Environment(\.isEnabled) private var isEnabled
     @State private var target = ControllerFocusTarget()
 
@@ -114,8 +217,10 @@ private struct ControllerFocusTargetModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        target.activate = activate
+        target.activate = { [weak target, activate] in target?.anchor.map(activate) }
         target.more = more.map { more in { more.run?() } }
+        target.adjust = adjust
+        target.priority = priority
         return
             content
             // A control inside this one has its own Y action.
@@ -134,7 +239,11 @@ private struct ControllerFocusTargetModifier: ViewModifier {
             }
             .onAppear(perform: register)
             .onChange(of: registration) { register() }
-            .onDisappear { ControllerFocus.shared.unregister(target) }
+            .onChange(of: isFocused) { if !isFocused { onBlur() } }
+            .onDisappear {
+                ControllerFocus.shared.unregister(target)
+                onBlur()
+            }
     }
 
     private func register() {
@@ -166,10 +275,11 @@ private struct ControllerFocusAnchor: UIViewRepresentable {
 private struct ControllerFocusRingView: View {
     let ring: ControllerFocusRing
     @Environment(\.controllerFocusRingColor) private var color
+    @Environment(\.controllerFocusRingOutset) private var outset
 
     var body: some View {
         shape
-            .padding(-ControllerFocusRing.outset)
+            .padding(-outset)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -181,18 +291,20 @@ private struct ControllerFocusRingView: View {
         case .circle:
             Circle().strokeBorder(color, lineWidth: ControllerFocusRing.lineWidth)
         case .rounded(let radius):
-            RoundedRectangle(cornerRadius: radius + ControllerFocusRing.outset)
+            RoundedRectangle(cornerRadius: radius + outset)
                 .strokeBorder(color, lineWidth: ControllerFocusRing.lineWidth)
         }
     }
 }
 
-/// The style a scope gives the buttons with no style of their own.
-/// `Button(configuration)` keeps the look the context gives a button
-/// with the automatic style, in a list row or a toolbar.
+/// The style a scope gives the buttons with no style of their own. The
+/// automatic style keeps the look the context gives a button, in a list
+/// row or a toolbar. Without it, a button in a sheet would also take the
+/// style of the scope under the sheet, and register twice.
 private struct ControllerFocusButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(configuration)
+            .buttonStyle(.automatic)
             .controllerFocusable(action: configuration.trigger)
     }
 }
@@ -200,6 +312,7 @@ private struct ControllerFocusButtonStyle: PrimitiveButtonStyle {
 private struct ControllerFocusToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Toggle(configuration)
+            .toggleStyle(.automatic)
             .controllerFocusable { configuration.isOn.toggle() }
     }
 }

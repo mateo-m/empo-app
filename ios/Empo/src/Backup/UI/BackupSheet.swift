@@ -117,7 +117,7 @@ struct BackupSheet: View {
 
     private var backupSetSection: some View {
         Section {
-            NavigationLink {
+            EmpoNavigationLink {
                 ModePickerScreen(model: model)
             } label: {
                 HStack {
@@ -129,7 +129,7 @@ struct BackupSheet: View {
             }
             .disabled(!model.locks.canChangeMode)
 
-            NavigationLink {
+            EmpoNavigationLink {
                 if let editor = model.editor {
                     SaveFileEditorView(
                         container: model.container,
@@ -193,7 +193,7 @@ struct BackupSheet: View {
                     .disabled(!model.locks.canBackUpNow)
             }
 
-            NavigationLink {
+            EmpoNavigationLink {
                 GameRestoreScreen(model: model)
             } label: {
                 Text("Restore from backup")
@@ -263,7 +263,7 @@ struct BackupSheet: View {
                 Text("Your games aren't backed up yet.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                NavigationLink("Set up backups") { BackupsScreen() }
+                EmpoNavigationLink("Set up backups") { BackupsScreen() }
             }
             .padding(.vertical, Spacing.md)
         }

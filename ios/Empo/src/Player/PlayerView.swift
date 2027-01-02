@@ -99,6 +99,8 @@ struct PlayerView: View {
                         .contentShape(Rectangle())
                         .ignoresSafeArea()
                         .chromeHitRegion()
+                        // The controller drives the game here.
+                        // swiftlint:disable:next controller_focus_control
                         .onTapGesture {
                             toggleKeyboard()
                         }

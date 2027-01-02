@@ -27,6 +27,10 @@ struct SheetBarButton: View {
     }
 
     var body: some View {
+        button.controllerFocusPriority(.last)
+    }
+
+    @ViewBuilder private var button: some View {
         if #available(iOS 27.1, macOS 27.1, *) {
             VerticalBarButton(title: title, systemImage: systemImage, action: action)
         } else {

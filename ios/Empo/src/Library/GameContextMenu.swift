@@ -23,7 +23,7 @@ struct GameContextMenuModifier: ViewModifier {
     private var isPaused: Bool { pauseManager.pausedGame?.id == game.id }
 
     func body(content: Content) -> some View {
-        content.contextMenu {
+        content.empoContextMenu(game.title) {
             if game.isImporting, let onCancelImport {
                 Button(role: .destructive, action: onCancelImport) {
                     Label("Stop import", systemImage: "xmark.circle")
@@ -70,9 +70,6 @@ struct GameContextMenuModifier: ViewModifier {
             }
         }
         .tint(nil)
-        // A controller can't open a context menu, so Y opens the game's
-        // settings until the menu actions get a controller list of their own.
-        .controllerFocusMore(game.status == .ready ? { gameForSettings = game } : nil)
     }
 }
 

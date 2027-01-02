@@ -336,6 +336,8 @@ struct GameInfoView: View {
         ZStack(alignment: .bottomLeading) {
             bannerBackground
                 .contentShape(Rectangle())
+                // The clear view below takes the controller's focus.
+                // swiftlint:disable:next controller_focus_control
                 .onTapGesture {
                     if isEditingTitle { finishEditingTitle() } else { showBannerPicker = true }
                 }
@@ -353,48 +355,57 @@ struct GameInfoView: View {
                     )
                 )
 
-            HStack(spacing: Spacing.lg) {
-                artworkView
-                    .elevatedShadow()
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        if isEditingTitle { finishEditingTitle() } else { showArtworkPicker = true }
-                    }
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Change game artwork")
+            // The ring goes in the free part of the banner, clear of the bar
+            // and the artwork.
+            Color.clear
+                .allowsHitTesting(false)
+                .controllerFocusable { showBannerPicker = true }
+                .padding(.leading, Spacing._2xl + insets.leading)
+                .padding(.trailing, Spacing._2xl + insets.trailing)
+                .padding(.top, 72)
+                .padding(.bottom, AppSize.infoArtwork + Spacing._2xl * 2)
 
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    HStack(spacing: Spacing.sm) {
-                        if isEditingTitle {
-                            TextField(originalTitle, text: $editingTitle)
-                                .font(.title2.weight(.bold))
-                                .focused($isTitleFocused)
-                                .onSubmit { finishEditingTitle() }
-                                .onChange(of: isTitleFocused) { _, focused in
-                                    if !focused { finishEditingTitle() }
-                                }
-                                .onAppear { isTitleFocused = true }
-                        } else {
+            HStack(spacing: Spacing.lg) {
+                Button {
+                    if isEditingTitle { finishEditingTitle() } else { showArtworkPicker = true }
+                } label: {
+                    artworkView
+                        .elevatedShadow()
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.empoPlain)
+                .accessibilityLabel("Change game artwork")
+
+                if isEditingTitle {
+                    TextField(originalTitle, text: $editingTitle)
+                        .font(.title2.weight(.bold))
+                        .focused($isTitleFocused)
+                        .onSubmit { finishEditingTitle() }
+                        .onChange(of: isTitleFocused) { _, focused in
+                            if !focused { finishEditingTitle() }
+                        }
+                        .onAppear { isTitleFocused = true }
+                } else {
+                    Button {
+                        editingTitle = metadata.customTitle ?? ""
+                        isEditingTitle = true
+                    } label: {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text(displayTitle)
                                 .font(.title2.weight(.bold))
                                 .lineLimit(1)
+                            if metadata.customTitle != nil {
+                                Text(originalTitle)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
                         }
+                        .contentShape(Rectangle())
                     }
-
-                    if metadata.customTitle != nil, !isEditingTitle {
-                        Text(originalTitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+                    .buttonStyle(.empoPlain)
+                    .accessibilityLabel("Edit game title")
                 }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    editingTitle = metadata.customTitle ?? ""
-                    isEditingTitle = true
-                }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityLabel("Edit game title")
 
                 Spacer(minLength: 0)
             }
@@ -535,8 +546,7 @@ private struct GroupedSection<Content: View>: View {
             VStack(spacing: 0) {
                 content
             }
-            .background(Color(.secondarySystemGroupedBackground))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.xl))
             .padding(.horizontal, Spacing._2xl)
         }
         .padding(.top, Spacing._2xl)

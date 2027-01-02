@@ -185,7 +185,7 @@ struct BackupsScreen: View {
                 }
             }
             .disabled(!isRunning && !model.canBackUpNow)
-            NavigationLink("Backup history") {
+            EmpoNavigationLink("Backup history") {
                 BackupHistoryScreen(model: model)
             }
         }
@@ -301,7 +301,7 @@ struct BackupsScreen: View {
     private func locations(_ items: [BackupTargetItem]) -> some View {
         Section {
             ForEach(items) { item in
-                NavigationLink {
+                EmpoNavigationLink {
                     TargetDetailScreen(model: model, targetId: item.id)
                 } label: {
                     HStack(spacing: Spacing.lg) {
@@ -364,11 +364,10 @@ struct BackupsScreen: View {
             SettingsPicker(
                 title: "Keep old backups",
                 selection: $retention,
+                options: Array(RetentionPreset.allCases),
                 description: Text(verbatim: retention.line)
             ) {
-                ForEach(RetentionPreset.allCases, id: \.self) { preset in
-                    Text(preset.label).tag(preset)
-                }
+                Text($0.label)
             }
             .onChange(of: retention) { _, preset in BackupSettings.retention = preset }
 

@@ -95,23 +95,7 @@ struct LayoutProfilePickerSheet: View {
     }
 
     private func row(label: String, detail: String?, target: LayoutPin) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                if let detail, !detail.isEmpty {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if pin == target {
-                Image(systemName: "checkmark")
-                    .foregroundStyle(.brand)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
+        Button {
             guard pin != target else { return }
             do {
                 try LayoutProfilesManager.writePin(target, for: container, from: nil)
@@ -119,7 +103,26 @@ struct LayoutProfilePickerSheet: View {
             } catch {
                 NSLog("layout pin: write failed for \(container.id): \(error)")
             }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label)
+                    if let detail, !detail.isEmpty {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if pin == target {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.brand)
+                }
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.empoPlain)
+        .controllerFocusPriority(pin == target ? .first : .normal)
     }
 }
 
@@ -152,7 +155,7 @@ struct LayoutProfilesSettingsView: View {
 
             if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                 Section {
-                    NavigationLink {
+                    EmpoNavigationLink {
                         BuiltinLayoutViewerView(keys: playerLayout.gameKeys)
                     } label: {
                         HStack {
@@ -186,12 +189,7 @@ struct LayoutProfilesSettingsView: View {
         .animation(.default, value: visibleProfiles)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showCreateDialog = true
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("Create profile")
+                Button("Create profile", systemImage: "plus") { showCreateDialog = true }
             }
         }
         .onAppear(perform: reload)
@@ -247,7 +245,7 @@ struct LayoutProfilesSettingsView: View {
     }
 
     private func profileRow(_ name: String) -> some View {
-        NavigationLink {
+        EmpoNavigationLink {
             LayoutProfileEditorView(profileName: name, keys: playerLayout.gameKeys)
         } label: {
             HStack {
@@ -260,7 +258,7 @@ struct LayoutProfilesSettingsView: View {
                 }
             }
         }
-        .contextMenu {
+        .empoContextMenu(name) {
             if defaultName != name {
                 Button("Set as default") {
                     LayoutProfilesManager.defaultProfileName = name
@@ -448,20 +446,14 @@ struct LayoutProfileEditorView: View {
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button(action: leave) {
-                    Image(systemName: "chevron.backward")
-                }
-                .tint(.primary)
-                .accessibilityLabel("Back")
+                Button("Back", systemImage: "chevron.backward", action: leave)
+                    .tint(.primary)
             }
             ToolbarItem(placement: .primaryAction) {
-                Button {
+                Button("Rename profile", systemImage: "pencil") {
                     renameText = currentName
                     showRename = true
-                } label: {
-                    Image(systemName: "pencil")
                 }
-                .accessibilityLabel("Rename profile")
             }
         }
         .alert("Rename profile", isPresented: $showRename) {
@@ -517,34 +509,37 @@ struct LayoutProfileEditorView: View {
         }
     }
 
-    private var positionMenu: some View {
-        Menu {
-            Picker(
-                "Screen position",
-                selection: Binding(
-                    get: { positionChoice },
-                    set: { choice in
-                        withAnimation(ScreenRegionGizmo.moveAnimation) {
-                            switch choice {
-                            case .automatic:
-                                layout.resetScreenEdit()
-                            case .preset(let preset):
-                                layout.recordScreenEdit(.preset(preset))
-                            case .custom:
-                                break
-                            }
-                        }
-                    })
-            ) {
-                Text("Automatic").tag(PositionChoice.automatic)
-                Text("Top").tag(PositionChoice.preset(.top))
-                Text("Top-center").tag(PositionChoice.preset(.topCenter))
-                Text("Center").tag(PositionChoice.preset(.center))
-                if positionChoice == .custom {
-                    Text("Custom").tag(PositionChoice.custom)
+    private var positionSelection: Binding<PositionChoice> {
+        Binding(
+            get: { positionChoice },
+            set: { choice in
+                withAnimation(ScreenRegionGizmo.moveAnimation) {
+                    switch choice {
+                    case .automatic:
+                        layout.resetScreenEdit()
+                    case .preset(let preset):
+                        layout.recordScreenEdit(.preset(preset))
+                    case .custom:
+                        break
+                    }
                 }
+            })
+    }
+
+    private var positionMenu: some View {
+        EmpoPicker(
+            "Screen position", selection: positionSelection,
+            options: [.automatic, .preset(.top), .preset(.topCenter), .preset(.center)]
+                + (positionChoice == .custom ? [.custom] : [])
+        ) { choice in
+            switch choice {
+            case .automatic: Text("Automatic")
+            case .preset(.top): Text("Top")
+            case .preset(.topCenter): Text("Top-center")
+            case .preset(.center): Text("Center")
+            case .custom: Text("Custom")
             }
-        } label: {
+        } menuLabel: {
             HStack(spacing: Spacing.xs) {
                 Text("Screen position")
                 Image(systemName: "chevron.up.chevron.down")
@@ -684,11 +679,9 @@ struct EditorOrientationPicker: View {
     @Binding var selection: ControlsOrientation
 
     var body: some View {
-        Picker("Orientation", selection: $selection) {
-            Text("Portrait").tag(ControlsOrientation.portrait)
-            Text("Landscape").tag(ControlsOrientation.landscape)
+        EmpoSegmentedPicker("Orientation", selection: $selection, options: [.portrait, .landscape]) {
+            $0 == .landscape ? Text("Landscape") : Text("Portrait")
         }
-        .pickerStyle(.segmented)
         .padding(.horizontal, Spacing.xl)
     }
 }

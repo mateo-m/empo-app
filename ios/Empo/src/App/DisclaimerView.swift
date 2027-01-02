@@ -51,6 +51,8 @@ struct DisclaimerView: View {
                 // someone builds.
                 Text(githubReportLine)
                     .tint(.white)
+                    .controllerFocusLink(URL(string: GitInfo.issuesURL))
+                    .controllerFocusRingColor(.white)
                 Text("Enjoy!")
                     .padding(.top, Spacing.md)
                 Text(verbatim: "Mateo.")
