@@ -35,8 +35,8 @@ extension Data {
     }
 
     /// Decodes bytes as text: UTF-8 first, then Shift-JIS, GB 18030
-    /// or Windows-1252, then Latin-1. This applies to
-    /// Game.ini, loose `.rb` scripts, and similar files.
+    /// or Windows-1252, then Latin-1. This applies to Game.ini, loose
+    /// `.rb` scripts, and similar files.
     ///
     /// UTF-8 is strict, so valid UTF-8 (including pure ASCII) never
     /// reaches the fallbacks. The hard case is a file that is valid
@@ -63,8 +63,9 @@ extension Data {
     ///      into a GB 2312 letter and two such letters stand
     ///      together, and Shift-JIS fails or gives half-width kana.
     ///      Shift-JIS reads GB 2312 lead bytes below 0xE0 as
-    ///      half-width kana, and a Western title has no such pairs
-    ///      in a row ("…", "—" and the no-break space are below 0xA1).
+    ///      half-width kana, and a Western title rarely has such pairs
+    ///      in a row ("…", "—" and the no-break space are below 0xA1;
+    ///      "Ñáéí" is one that reads as Chinese).
     ///   3. Otherwise, prefer Windows-1252 when every non-ASCII
     ///      character it yields is plausible in Western text: a
     ///      letter, a combining mark, a space, or common
@@ -94,7 +95,7 @@ extension Data {
         }
 
         if let cp1252 = String(data: self, encoding: .windowsCP1252),
-            Self.hasOnlyWesternCharacters(cp1252)
+            Self.looksWestern(cp1252)
         {
             return cp1252
         }
@@ -109,7 +110,7 @@ extension Data {
         let shiftJIS = String(data: self, encoding: .shiftJIS)
         if let shiftJIS, Self.looksJapanese(shiftJIS) { return shiftJIS }
         if let cp1252 = String(data: self, encoding: .windowsCP1252),
-            Self.hasOnlyWesternCharacters(cp1252)
+            Self.looksWestern(cp1252)
         {
             return cp1252
         }
@@ -120,7 +121,7 @@ extension Data {
     /// and two such letters stand together at least once. 0x80-0xA0 never
     /// appear, so "…", "—", "’", "™" and the no-break space keep a title
     /// Western.
-    var looksChinese: Bool {
+    private var looksChinese: Bool {
         var index = startIndex
         var pairRun = 0
         var sawRun = false
@@ -176,7 +177,7 @@ extension Data {
         "’–—…€°©®™«»¡¿·±¢£¥§¶".unicodeScalars
     )
 
-    static func hasOnlyWesternCharacters(_ text: String) -> Bool {
+    private static func looksWestern(_ text: String) -> Bool {
         text.unicodeScalars.allSatisfy { scalar in
             if scalar.isASCII { return true }
             switch scalar.properties.generalCategory {
