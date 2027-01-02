@@ -232,9 +232,14 @@ final class BackupTransferSession: NSObject {
         giveUp(on: task, because: "got no answer in \(starts - 1) tries")
     }
 
-    private func giveUp(on task: URLSessionTask, because reason: String) {
+    /// With `sign`, it does nothing when the transfer moved after it.
+    private func giveUp(
+        on task: URLSessionTask, because reason: String, silentSince sign: ContinuousClock.Instant? = nil
+    ) {
         let isFirst = lock.withLock {
-            guard let transfer = pending[task.taskIdentifier], !transfer.gaveUp else { return false }
+            guard let transfer = pending[task.taskIdentifier], !transfer.gaveUp,
+                sign == nil || transfer.lastSign == sign
+            else { return false }
             transfer.gaveUp = true
             return true
         }
@@ -248,9 +253,17 @@ final class BackupTransferSession: NSObject {
         lock.withLock { pending[taskIdentifier]?.lastSign = .now }
     }
 
+    /// Nil once the transfer ended or was given up.
+    private func lastSign(ofRunning taskIdentifier: Int) -> ContinuousClock.Instant? {
+        lock.withLock {
+            guard let transfer = pending[taskIdentifier], !transfer.gaveUp else { return nil }
+            return transfer.lastSign
+        }
+    }
+
     private func watch(_ task: URLSessionTask) {
         Task {
-            while let sign = lock.withLock({ pending[task.taskIdentifier]?.lastSign }) {
+            while let sign = lastSign(ofRunning: task.taskIdentifier) {
                 let asksAt = sign + silenceBeforeAskingTheServer
                 guard asksAt <= .now else {
                     try? await Task.sleep(until: asksAt)
@@ -260,10 +273,11 @@ final class BackupTransferSession: NSObject {
                 // first request of a server that is up.
                 var isDown = await serverIsDown(task)
                 if isDown { isDown = await serverIsDown(task) }
-                let isSilent = lock.withLock { pending[task.taskIdentifier]?.lastSign == sign }
-                guard isSilent else { continue }
-                if isDown { return giveUp(on: task, because: "has a server that is down") }
-                noteSign(ofTask: task.taskIdentifier)
+                if isDown {
+                    giveUp(on: task, because: "has a server that is down", silentSince: sign)
+                } else {
+                    noteSign(ofTask: task.taskIdentifier)
+                }
             }
         }
     }
