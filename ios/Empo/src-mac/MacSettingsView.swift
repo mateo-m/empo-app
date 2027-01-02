@@ -47,6 +47,7 @@ struct MacSettingsView: View {
         .controllerFocusShortcuts(
             ControllerFocusShortcuts(previous: { select(offset: -1) }, next: { select(offset: 1) })
         )
+        .onChange(of: tab) { ControllerFocus.shared.forgetPlaces() }
         .frame(width: 540)
         .tint(.brand)
     }

@@ -200,11 +200,25 @@ extension EmpoDisclosureGroup where Label == EmpoDisclosureTitle {
 struct EmpoDisclosureTitle: View {
     let title: Text
     let toggle: () -> Void
+    #if os(macOS)
+    private let arrowWidth = Spacing.lg
+    #endif
 
     var body: some View {
+        #if os(iOS)
         title
             .frame(maxWidth: .infinity, alignment: .leading)
             .controllerFocusable(action: toggle)
+            // A wider ring touches the arrow beside the title.
+            .controllerFocusRingTight()
+        #else
+        // The ring goes around the arrow too.
+        title
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, arrowWidth)
+            .controllerFocusable(action: toggle)
+            .padding(.leading, -arrowWidth)
+        #endif
     }
 }
 
@@ -216,5 +230,19 @@ extension View {
     ) -> some View {
         contextMenu(menuItems: items)
             .controllerFocusMoreMenu(title, isEnabled: isEnabled, items: items)
+    }
+}
+
+extension View {
+    /// Opens a list at its selected row, and again when its rows load. Only
+    /// a row near the screen exists, so a controller could not start on one
+    /// that is further down.
+    func scrollsToSelection<Row: Hashable>(_ row: Row?, rowCount: Int) -> some View {
+        ScrollViewReader { proxy in
+            onChange(of: rowCount, initial: true) {
+                // An optional is never equal to the ID of a row.
+                if let row { proxy.scrollTo(row, anchor: .center) }
+            }
+        }
     }
 }

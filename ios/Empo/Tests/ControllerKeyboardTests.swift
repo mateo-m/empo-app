@@ -102,8 +102,31 @@ final class ControllerKeyboardTests: ControllerFocusTestCase {
         XCTAssertEqual(field.text, "al")
     }
 
-    private func openKeyboard(on field: Typed) async throws {
-        try await show(TypedField(field: field))
+    func testTheCaretStaysInViewWhenALongPasswordShows() async throws {
+        let field = Typed()
+        field.text = String(repeating: "W", count: 80)
+        try await openKeyboard(on: field, kind: .secret)
+        let sheet = try XCTUnwrap(window.rootViewController?.presentedViewController?.view)
+        let line = try XCTUnwrap(scrollViews(in: sheet).first { $0.contentSize.width > $0.bounds.width })
+        let hiddenWidth = line.contentSize.width
+        func showsEnd() -> Bool {
+            line.contentOffset.x + line.bounds.width > line.contentSize.width - 8
+        }
+        try await waitUntil(showsEnd)
+
+        for _ in 0..<3 { focus.handle(.move(.up)) }
+        focus.handle(.activate)
+
+        try await waitUntil { line.contentSize.width > hiddenWidth * 1.2 }
+        try await waitUntil(showsEnd)
+    }
+
+    private func scrollViews(in view: UIView) -> [UIScrollView] {
+        view.subviews.flatMap { [$0 as? UIScrollView].compactMap { $0 } + scrollViews(in: $0) }
+    }
+
+    private func openKeyboard(on field: Typed, kind: ControllerKeyboardKind = .text) async throws {
+        try await show(TypedField(field: field, kind: kind))
         focus.handle(.activate)
         let before = focus.focusedID
         try await waitUntil {
@@ -123,9 +146,10 @@ private final class Typed {
 
 private struct TypedField: View {
     @Bindable var field: Typed
+    let kind: ControllerKeyboardKind
 
     var body: some View {
         TextField("Name" as String, text: $field.text)
-            .controllerKeyboard("Name", text: $field.text)
+            .controllerKeyboard("Name", text: $field.text, kind: kind)
     }
 }

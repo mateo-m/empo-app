@@ -99,6 +99,7 @@ struct ImportButton: View {
                 importButtonLabel(collapsed: collapsed)
             }
             .buttonStyle(EmpoPlainButtonStyle(ring: .capsule))
+            .controllerFocusPriority(showEmpty ? .first : .normal)
             // Label text is either hidden ("+" only, collapsed state)
             // or localised to "Import game". Either way VoiceOver
             // needs a stable announcement that doesn't flip between

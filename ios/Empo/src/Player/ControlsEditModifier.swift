@@ -264,7 +264,10 @@ struct ButtonEditSheet: View {
                         }
 
                         EmpoNavigationLink {
-                            keyPickerList(current: button.scancode)
+                            KeyPickerList(scancode: button.scancode) { scancode in
+                                layout.recordEditSnapshot()
+                                layout.updateButton(id: buttonID, scancode: scancode)
+                            }
                         } label: {
                             LabeledContent("Key", value: keyName(button.scancode))
                         }
@@ -316,15 +319,18 @@ struct ButtonEditSheet: View {
                 localized: "Unknown key",
                 comment: "Shown as the key of an on-screen button when Empo does not know its key.")
     }
+}
 
-    private func keyPickerList(current scancode: Int32) -> some View {
+struct KeyPickerList: View {
+    let scancode: Int32
+    let pick: (Int32) -> Void
+
+    var body: some View {
         List {
             ForEach(EditorKeys.all) { key in
                 let keyScancode = KeyCodeTable.scancode(for: key.code)
                 Button {
-                    guard let keyScancode else { return }
-                    layout.recordEditSnapshot()
-                    layout.updateButton(id: buttonID, scancode: keyScancode)
+                    if let keyScancode { pick(keyScancode) }
                 } label: {
                     KeyCodeLabel(key: key)
                         .overlay(alignment: .trailing) {
@@ -339,6 +345,10 @@ struct ButtonEditSheet: View {
                 .controllerFocusPriority(keyScancode == scancode ? .first : .normal)
             }
         }
+        .scrollsToSelection(
+            EditorKeys.all.first { KeyCodeTable.scancode(for: $0.code) == scancode }?.id,
+            rowCount: EditorKeys.all.count
+        )
         .navigationTitle("Key")
         .navigationBarTitleDisplayMode(.inline)
     }

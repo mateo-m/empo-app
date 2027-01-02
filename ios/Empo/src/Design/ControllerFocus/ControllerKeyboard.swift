@@ -165,6 +165,8 @@ private struct ControllerKeyboardField: View {
                 }
                 .scrollIndicators(.hidden)
                 .onChange(of: typed.caret, initial: true) { scroll.scrollTo("caret") }
+                // Letters are wider than the dots of a hidden password.
+                .onChange(of: isHidden) { scroll.scrollTo("caret") }
             }
             hint(.rightShoulder)
         }

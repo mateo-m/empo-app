@@ -240,7 +240,8 @@ From top to bottom. Each part is optional, except the action.
 
 ### Metrics
 
-- Outer padding: `Spacing.xl` on all sides.
+- Outer padding: `Spacing.xl` on all sides, but `Spacing.sm` above the home indicator,
+  whose safe area already adds space. A floating iPad sheet has no such area.
 - Between parts: `Spacing.xl`.
 - In a text column: `Spacing.xxs` to `Spacing.md`.
 - Row padding: `Spacing.lg` horizontal, `Spacing.md` vertical.
@@ -355,9 +356,18 @@ SwiftLint refuses `.alert`, `.confirmationDialog` and `NSAlert`. Build a dialog 
 Some people use Empo with a controller alone, so each control must take the controller
 focus. The engine is in `ios/Empo/src/Design/ControllerFocus`.
 
-- An orange ring shows the focused control, from the first controller press to the next
-  touch.
-- A presses, B goes back, and Y opens the actions that a touch finds with a long press.
+- A ring shows the focused control, from the first controller press to the next touch. It has
+  the shape and the color of the control, and it slides and changes both on the way to the
+  next one.
+- The ring of a game has the main color of its cover. `CoverColor` makes the color lighter or
+  darker where the page would hide it. A cover with no clear color gets an orange ring.
+- The ring of a tinted button has the tint, and the ring of a destructive control is red. Each
+  other control has an orange ring. Use `.controllerFocusRingColor(.white)` on an orange
+  surface.
+- An orange ring is `Color.focusRing`, not `Color.brand`. It is darker on a light page. Each
+  ring color needs a contrast of 3 to 1 or more with the page.
+- A presses, B goes back or ends a selection, and Y opens the actions that a touch finds
+  with a long press.
 - The ring has a small Y only when the control has more actions. The glyph follows the
   controller, so it is a triangle on a PlayStation controller.
 - iOS's keyboard takes no controller input. Give each text field `.controllerKeyboard`, so
@@ -365,8 +375,24 @@ focus. The engine is in `ios/Empo/src/Design/ControllerFocus`.
   focus a field that UIKit draws.
 - The keyboard changes the text with each key, and the text stays when it closes, as with
   the iOS keyboard. The screen under it does not open the iOS keyboard on its own while a
-  controller is in use.
+  controller is in use. When it is already open, the first press closes it and puts the focus
+  on its field.
 - Give a long press menu to a control with `.empoContextMenu`, which adds Y.
+- In a list, the ring fills the whole row, and the Y sits at the right edge. Only the corners
+  that the row shares with its card are round. A card that is not a system list needs
+  `.controllerFocusCard(cornerRadius:)` on the container of its rows.
+- The ring has the same gap to the content on all sides, and it covers no text. Set the gap
+  with `.controllerFocusRingOutset`.
+- Give the first focus of a screen or a list to its selected option with
+  `.controllerFocusPriority(.first)`. The library starts on a game, or on Import game when it
+  is empty.
+- Left and right stay in their row, and a toolbar is a row of its own. Up and down stay in
+  their list when another list is next to it. A move to the side into a list goes to its
+  selected option.
+- The focus stays on a control that is off while it works. When a row goes away, the focus
+  goes to a row near it.
+- The system's own screens take no controller input, so B closes a share screen or a file
+  window. Under a permission prompt or a web sign-in, the controller does nothing.
 
 On the Mac, the engine and the rules are the same. These points differ:
 
@@ -378,7 +404,7 @@ On the Mac, the engine and the rules are the same. These points differ:
 - Each sheet is a window of its own, and only the key window takes the controller.
 - The title bar cuts off a ring that is outside a toolbar control. Add
   `.controllerFocusRingInside()` there.
-- Put rows in a grouped `Form` and not in a plain `List`, which cuts off the ring.
+- A button inside a row has a ring of its own, and the row has none.
 
 ## Voice
 

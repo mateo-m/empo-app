@@ -10,6 +10,7 @@ struct LibraryWindow: View {
     @State private var isDropTargeted = false
     @State private var showsControllerMenu = false
     @State private var showsControllerSearch = false
+    @State private var showsAbout = false
     @Environment(\.appSettings) private var settings
     @Environment(\.openURL) private var openURL
 
@@ -52,9 +53,19 @@ struct LibraryWindow: View {
             }
             .controllerFocusShortcuts(ControllerFocusShortcuts(menu: { showsControllerMenu = true }))
             .controllerMenuSheet(String(localized: "Menu"), isPresented: $showsControllerMenu) {
-                ControllerMenuItems { showsControllerSearch = true }
+                ControllerMenuItems(
+                    onSearch: { showsControllerSearch = true }, onAbout: { showsAbout = true })
             }
             .controllerKeyboard("Search games", isPresented: $showsControllerSearch, text: $model.search)
+            // A controller cannot close the About window of the menu bar.
+            .empoDialog(isPresented: $showsAbout) {
+                EmpoDialog(
+                    "About \(AppInfo.name)", emblem: "info.circle",
+                    message: Text("Version \(AppInfo.version)")
+                ) {
+                    Button("Got it") {}
+                }
+            }
             .focusedSceneValue(\.libraryWindow, model)
             .tint(.brand)
             .onChange(of: settings.librarySortOption, initial: true) { model.refreshSizesIfNeeded() }
@@ -173,6 +184,7 @@ extension View {
 /// controller cannot reach the menu bar.
 private struct ControllerMenuItems: View {
     let onSearch: () -> Void
+    let onAbout: () -> Void
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -180,6 +192,7 @@ private struct ControllerMenuItems: View {
         Button("Settings…") { openSettings() }
         if UpdateChecker.isSideloadBuild { CheckForUpdatesButton() }
         HelpMenuItems()
+        Button("About \(AppInfo.name)", action: onAbout)
         Button("Quit \(AppInfo.name)") {
             // A controller press runs in the timer that reads the
             // controller. The quit question would block that timer.
@@ -236,8 +249,9 @@ private struct LibraryDialogs: ViewModifier {
         content
             .modifier(
                 DeleteGameDialogs(
-                    game: $model.gameToDelete,
+                    deletion: $model.gameToDelete,
                     saveRescueFailures: $model.saveRescueFailures,
+                    onStopImport: model.library.stopImport,
                     onDelete: { model.delete($0) },
                     onDeleteDiscardingSaves: { model.delete($0, discardingSaves: true) }
                 )
@@ -277,7 +291,11 @@ private struct LibraryDialogs: ViewModifier {
                     Button("Got it") {}
                 }
             }
-            .empoDialog(item: $launcher.lastFailure) { failure in
+            .empoDialog(
+                item: Binding(
+                    get: { launcher.failures.first },
+                    set: { if $0 == nil { launcher.failures.removeFirst() } })
+            ) { failure in
                 EmpoDialog(
                     failure.title, emblem: "exclamationmark.triangle",
                     message: failure.logURL == nil

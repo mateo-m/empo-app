@@ -18,7 +18,7 @@ final class LibraryWindowModel {
     /// The game to play when the info sheet is gone. A dialog of the
     /// library can't open over the sheet.
     @ObservationIgnored private var gameAfterInfoSheet: GameEntry?
-    var gameToDelete: GameEntry?
+    var gameToDelete: GameDeletion?
     var importToStop: String?
     var invalidReason: String?
     var launchFailure: LaunchFailure?
@@ -114,7 +114,7 @@ final class LibraryWindowModel {
         if library.pendingImports[game.id] != nil {
             importToStop = game.id
         } else {
-            gameToDelete = game
+            gameToDelete = GameDeletion(game)
         }
     }
 

@@ -395,7 +395,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .buttonStyle(.empoPlain)
+        .buttonStyle(EmpoPlainButtonStyle(ring: .capsule))
         .accessibilityLabel("Version \(AppInfo.version)")
         .accessibilityHint("Shows build details")
     }

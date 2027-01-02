@@ -55,72 +55,78 @@ struct PlayerMoreSheet: View {
                 }
                 .transition(.sheetStep(.later))
             } else {
-                // A card fill on the material of the sheet shows as a
-                // flat white panel.
                 Group {
-                    gameRows
-                    sessionRows
+                    ClearCard { gameRows }
+                    ClearCard { sessionRows }
                 }
-                .controllerFocusRingInside()
-                .clipShape(.rect(cornerRadius: Radius.md))
                 .transition(.sheetStep(.first))
             }
         }
     }
 
     private var gameRows: some View {
-        VStack(spacing: 0) {
-            InterleavedRows {
-                if let onCheats {
-                    SheetRow(icon: "wand.and.stars", label: "Show cheats") {
-                        onCheats()
-                        dismiss()
-                    }
-                }
-                if let multiplier = FastForwardArbiter.usableMultiplier(fastForwardMultiplier) {
-                    MenuToggleRow(
-                        icon: "hare.fill",
-                        label: "Fast forward (\(multiplier)x)",
-                        isOn: $fastForwardActive
-                    )
-                }
-                if settings.diagnosticsOverlay {
-                    MenuToggleRow(
-                        icon: "ladybug.fill",
-                        label: "Diagnostics overlay",
-                        isOn: $showDebugOverlay
-                    )
-                }
-                if showControllerRemap {
-                    SheetRow(icon: "gamecontroller.fill", label: "Controller buttons") {
-                        onControllerRemap()
-                        dismiss()
-                    }
-                }
-                SheetRow(icon: "square.on.square", label: "Layout profile") {
-                    onLayoutProfile()
+        InterleavedRows {
+            if let onCheats {
+                SheetRow(icon: "wand.and.stars", label: "Show cheats") {
+                    onCheats()
                     dismiss()
                 }
+            }
+            if let multiplier = FastForwardArbiter.usableMultiplier(fastForwardMultiplier) {
+                MenuToggleRow(
+                    icon: "hare.fill",
+                    label: "Fast forward (\(multiplier)x)",
+                    isOn: $fastForwardActive
+                )
+            }
+            if settings.diagnosticsOverlay {
+                MenuToggleRow(
+                    icon: "ladybug.fill",
+                    label: "Diagnostics overlay",
+                    isOn: $showDebugOverlay
+                )
+            }
+            if showControllerRemap {
+                SheetRow(icon: "gamecontroller.fill", label: "Controller buttons") {
+                    onControllerRemap()
+                    dismiss()
+                }
+            }
+            SheetRow(icon: "square.on.square", label: "Layout profile") {
+                onLayoutProfile()
+                dismiss()
             }
         }
     }
 
     private var sessionRows: some View {
-        VStack(spacing: 0) {
-            InterleavedRows {
-                SheetRow(icon: "pause.fill", label: pauseLabel) {
-                    onPause()
-                    dismiss()
-                }
-                if onQuit != nil {
-                    SheetRow(icon: "xmark", label: quitLabel, role: .destructive) { showQuitStep(true) }
-                }
+        InterleavedRows {
+            SheetRow(icon: "pause.fill", label: pauseLabel) {
+                onPause()
+                dismiss()
+            }
+            if onQuit != nil {
+                SheetRow(icon: "xmark", label: quitLabel, role: .destructive) { showQuitStep(true) }
             }
         }
     }
 
     private func showQuitStep(_ shows: Bool) {
         withAnimation(Motion.gentle) { confirmsQuit = shows }
+    }
+}
+
+/// A `SheetCard` with no fill, which shows as a flat white panel on the
+/// material of the sheet.
+private struct ClearCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .clipShape(.rect(cornerRadius: Radius.md))
+        .controllerFocusCard(cornerRadius: Radius.md)
     }
 }
 

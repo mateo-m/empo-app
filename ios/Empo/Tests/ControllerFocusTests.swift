@@ -103,6 +103,20 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, close.id)
     }
 
+    func testSidewaysFromAToolbarButtonDoesNotGoToTheRowsUnderIt() {
+        let button = addTarget("button", CGRect(x: 200, y: 0, width: 50, height: 50), in: root)
+        button.assignedPriority = .last
+        addTarget("left", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        addTarget("right", CGRect(x: 300, y: 100, width: 100, height: 50), in: root)
+        focus.handle(.activate)
+        focus.handle(.move(.up))
+        XCTAssertEqual(focus.focusedID, button.id)
+        focus.handle(.move(.left))
+        XCTAssertEqual(focus.focusedID, button.id)
+        focus.handle(.move(.right))
+        XCTAssertEqual(focus.focusedID, button.id)
+    }
+
     func testAMoveNeverLandsOnACardAroundTheOrigin() {
         let card = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let stopButton = CGRect(x: 20, y: 20, width: 40, height: 40)
@@ -130,6 +144,31 @@ final class ControllerFocusTests: XCTestCase {
                 from: origin, to: destination, direction: .down, candidates: [left, right]), right.id)
     }
 
+    func testDownFromAWideControlGoesToTheStartOfTheRowUnderIt() {
+        _ = addTarget("wide", CGRect(x: 0, y: 0, width: 400, height: 50), in: root)
+        let first = addTarget("first", CGRect(x: 0, y: 100, width: 120, height: 50), in: root)
+        let middle = addTarget("middle", CGRect(x: 140, y: 100, width: 120, height: 50), in: root)
+        _ = addTarget("last", CGRect(x: 280, y: 100, width: 120, height: 50), in: root)
+        let under = addTarget("under", CGRect(x: 140, y: 200, width: 120, height: 50), in: root)
+        focus.handle(.activate)
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, first.id)
+        focus.handle(.move(.right))
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, under.id, "a control no wider than the row keeps its column")
+        focus.handle(.move(.up))
+        XCTAssertEqual(focus.focusedID, middle.id)
+    }
+
+    func testDownInsideACardGoesToItsNextControlAndNotToTheCard() {
+        let card = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        let top = CGRect(x: 0, y: 0, width: 400, height: 50)
+        let next = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 100, width: 400, height: 50))
+        XCTAssertEqual(
+            ControllerFocus.rowStart(from: top, to: next.frame, direction: .down, candidates: [card, next]),
+            next.id)
+    }
+
     func testRightEntersAButtonInsideARowAndLeftGoesBackToTheRow() {
         let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 60))
         let button = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 10, width: 40, height: 40))
@@ -155,6 +194,27 @@ final class ControllerFocusTests: XCTestCase {
             first.id)
         XCTAssertEqual(
             ControllerFocus.nestedTarget(from: first.frame, direction: .left, candidates: [row, last]), row.id
+        )
+    }
+
+    func testSidewaysGoesThroughARowWithAButtonAtEachEnd() {
+        let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 60))
+        let left = (id: ControllerFocusTargetID(), frame: CGRect(x: 20, y: 10, width: 40, height: 40))
+        let right = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 10, width: 40, height: 40))
+
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: left.frame, direction: .right, candidates: [row, right]),
+            row.id
+        )
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: row.frame, direction: .right, candidates: [left, right]),
+            right.id)
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: right.frame, direction: .left, candidates: [row, left]), row.id
+        )
+        XCTAssertEqual(
+            ControllerFocus.nestedTarget(from: row.frame, direction: .left, candidates: [left, right]),
+            left.id
         )
     }
 
@@ -269,6 +329,49 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, near.id)
     }
 
+    func testFocusStaysInTheListWhenItsRowGoesAway() {
+        let list = scrollView(height: 800, content: 800)
+        let other = addTarget("other", CGRect(x: 0, y: 0, width: 300, height: 50), in: root, on: list)
+        let gone = addTarget("gone", CGRect(x: 0, y: 300, width: 300, height: 50), in: root, on: list)
+        addTarget("beside", CGRect(x: 340, y: 300, width: 40, height: 40), in: root)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, gone.id)
+
+        focus.unregister(gone)
+        focus.tick()
+
+        XCTAssertEqual(focus.focusedID, other.id)
+    }
+
+    func testAButtonThatTurnsOffWhileItWorksKeepsTheFocus() {
+        addTarget("import", CGRect(x: 0, y: 0, width: 400, height: 40), in: root)
+        let sync = addTarget("sync", CGRect(x: 0, y: 100, width: 400, height: 40), in: root)
+        addTarget("help", CGRect(x: 0, y: 200, width: 400, height: 40), in: root)
+        for _ in 0..<2 { focus.handle(.move(.down)) }
+
+        sync.isEnabled = false
+        focus.tick()
+        focus.handle(.activate)
+        XCTAssertEqual(focus.focusedID, sync.id)
+        XCTAssertEqual(activated, [])
+
+        sync.isEnabled = true
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["sync"])
+    }
+
+    func testAMoveSkipsAButtonThatIsOff() {
+        let top = addTarget("top", CGRect(x: 0, y: 0, width: 400, height: 40), in: root)
+        addTarget("off", CGRect(x: 0, y: 100, width: 400, height: 40), in: root).isEnabled = false
+        let bottom = addTarget("bottom", CGRect(x: 0, y: 200, width: 400, height: 40), in: root)
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, top.id)
+
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, bottom.id)
+    }
+
     func testDownDoesNotSkipARowWhoseControlIsAtItsFarEnd() {
         let list = UIScrollView(frame: content.bounds)
         content.addSubview(list)
@@ -296,6 +399,37 @@ final class ControllerFocusTests: XCTestCase {
         focus.handle(.move(.right))
 
         XCTAssertEqual(focus.focusedID, button.id)
+    }
+
+    func testSidewaysIntoAListGoesToItsSelectedOption() {
+        let list = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 400))
+        content.addSubview(list)
+        let selected = addTarget("selected", CGRect(x: 0, y: 0, width: 200, height: 50), in: root, on: list)
+        selected.assignedPriority = .first
+        let beside = addTarget("beside", CGRect(x: 0, y: 200, width: 200, height: 50), in: root, on: list)
+        let detail = addTarget("detail", CGRect(x: 250, y: 200, width: 100, height: 50), in: root)
+        focus.handle(.activate)
+        focus.handle(.move(.right))
+        XCTAssertEqual(focus.focusedID, detail.id)
+        focus.handle(.move(.left))
+        XCTAssertEqual(focus.focusedID, selected.id)
+
+        selected.assignedPriority = .normal
+        focus.handle(.move(.right))
+        focus.handle(.move(.left))
+        XCTAssertEqual(focus.focusedID, beside.id)
+    }
+
+    func testDownAtTheEndOfAListDoesNotGoToTheListBesideIt() {
+        let list = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 400))
+        let details = UIScrollView(frame: CGRect(x: 200, y: 0, width: 200, height: 400))
+        content.addSubview(list)
+        content.addSubview(details)
+        let row = addTarget("row", CGRect(x: 0, y: 0, width: 200, height: 50), in: root, on: list)
+        addTarget("detail", CGRect(x: 0, y: 200, width: 200, height: 50), in: root, on: details)
+        focus.handle(.activate)
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, row.id)
     }
 
     func testYRunsTheMoreActionOfTheFocusedTarget() {
@@ -330,6 +464,34 @@ final class ControllerFocusTests: XCTestCase {
         focus.handle(.move(.down))
 
         XCTAssertEqual(focus.focusedID, selected.id)
+    }
+
+    func testAPageStartsOnItsMainContentInViewBeforeTheOneScrolledAway() {
+        let list = scrollView(height: 800, content: 2000)
+        list.contentOffset.y = 400
+        addTarget("away", CGRect(x: 0, y: 0, width: 300, height: 50), in: root, on: list)
+            .assignedPriority = .first
+        let inView = addTarget("in view", CGRect(x: 0, y: 600, width: 300, height: 50), in: root, on: list)
+        inView.assignedPriority = .first
+
+        focus.handle(.move(.down))
+
+        XCTAssertEqual(focus.focusedID, inView.id)
+    }
+
+    func testTheFirstPressAfterTouchTypingFocusesTheEditedField() {
+        addTarget("first", CGRect(x: 0, y: 0, width: 400, height: 40), in: root)
+        let edited = addTarget("edited", CGRect(x: 0, y: 100, width: 400, height: 40), in: root)
+        let field = UITextField(frame: CGRect(x: 10, y: 105, width: 380, height: 30))
+        content.addSubview(field)
+        window.rootViewController = screen
+        window.makeKeyAndVisible()
+        focus.window = window
+        XCTAssertTrue(field.becomeFirstResponder())
+
+        focus.handle(.move(.down))
+
+        XCTAssertEqual(focus.focusedID, edited.id)
     }
 
     func testACloseButtonGivesTheFocusToContentThatComesLater() {
@@ -436,6 +598,22 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertTrue(isClosed)
     }
 
+    func testBEndsAModeOfAScreenThatNothingCloses() {
+        addTarget("game", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        var ended = 0
+        focus.setShortcuts(ControllerFocusShortcuts(back: { ended += 1 }), in: root)
+        let sheet = ControllerFocusScopeID()
+        open(sheet) {}
+        addTarget("in sheet", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
+
+        focus.handle(.back)
+        XCTAssertEqual(ended, 0)
+
+        focus.closeScope(sheet)
+        focus.handle(.back)
+        XCTAssertEqual(ended, 1)
+    }
+
     func testBPressesThePagesOwnBackButton() {
         var dismissals = 0
         let first = page()
@@ -480,6 +658,27 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(activated, ["row"])
     }
 
+    func testBClosesAShareSheetAndNotTheScreenUnderIt() async {
+        let controller = page()
+        window.rootViewController = controller
+        window.isHidden = false
+        let scope = ControllerFocusScopeID()
+        var isClosed = false
+        open(scope, view: controller.view) { isClosed = true }
+        focus.window = window
+        let share = UIActivityViewController(activityItems: ["report"], applicationActivities: nil)
+        share.popoverPresentationController?.sourceView = controller.view
+        await withCheckedContinuation { shown in
+            controller.present(share, animated: false) { shown.resume() }
+        }
+        XCTAssertIdentical(controller.presentedViewController, share)
+
+        focus.handle(.back)
+
+        XCTAssertTrue(share.isBeingDismissed || controller.presentedViewController == nil)
+        XCTAssertFalse(isClosed)
+    }
+
     // MARK: - Scrolling
 
     func testAMoveScrollsTheListToItsEndBeforeItLeavesForAPinnedButton() {
@@ -489,6 +688,32 @@ final class ControllerFocusTests: XCTestCase {
         focus.handle(.move(.up))
         focus.handle(.move(.down))
         XCTAssertNotEqual(focus.focusedID, pinned.id)
+
+        scrollView.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, pinned.id)
+    }
+
+    func testAMoveDownLeavesAListThatRestsPastItsEnd() {
+        let scrollView = scrollView(height: 600, content: 700)
+        addTarget("row", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: scrollView)
+        let pinned = addTarget("pinned", CGRect(x: 0, y: 650, width: 100, height: 50), in: root)
+        focus.handle(.move(.up))
+        scrollView.setContentOffset(CGPoint(x: 0, y: 200), animated: false)
+
+        focus.handle(.move(.down))
+
+        XCTAssertEqual(focus.focusedID, pinned.id)
+        XCTAssertEqual(scrollView.contentOffset.y, 200)
+    }
+
+    func testAButtonThatOnlyTypesDoesNotStopAMoveThatWaitsForAScroll() {
+        let scrollView = scrollView(height: 600, content: 700)
+        addTarget("row", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: scrollView)
+        let pinned = addTarget("pinned", CGRect(x: 0, y: 650, width: 100, height: 50), in: root)
+        focus.handle(.move(.up))
+        focus.handle(.move(.down))
+        focus.handle(.type(.delete))
 
         scrollView.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
         focus.tick()
@@ -553,7 +778,7 @@ final class ControllerFocusTests: XCTestCase {
     func testAHeldDirectionTakesOverWhenTheOtherArmOfADiagonalLetsGo() throws {
         let slider = addTarget("slider", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         let beside = addTarget("beside", CGRect(x: 200, y: 0, width: 100, height: 50), in: root)
-        let pad = GCController.withExtendedGamepad()
+        let pad = makePad()
         let dpad = try XCTUnwrap(pad.extendedGamepad?.dpad)
         let input = ControllerFocusInput(focus: focus) { true }
         input.start()
@@ -576,7 +801,7 @@ final class ControllerFocusTests: XCTestCase {
         addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         let second = addTarget("second", CGRect(x: 120, y: 0, width: 100, height: 50), in: root)
         addTarget("third", CGRect(x: 240, y: 0, width: 100, height: 50), in: root)
-        let pad = GCController.withExtendedGamepad()
+        let pad = makePad()
         let gamepad = try XCTUnwrap(pad.extendedGamepad)
         let input = ControllerFocusInput(focus: focus) { true }
         input.start()
@@ -598,7 +823,7 @@ final class ControllerFocusTests: XCTestCase {
         addTarget("key", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         var typed: [ControllerKeyboardShortcut] = []
         focus.setKeyboard({ typed.append($0) }, in: root)
-        let pad = GCController.withExtendedGamepad()
+        let pad = makePad()
         let gamepad = try XCTUnwrap(pad.extendedGamepad)
         let input = ControllerFocusInput(focus: focus) { true }
         input.start()
@@ -619,7 +844,7 @@ final class ControllerFocusTests: XCTestCase {
         addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         let second = addTarget("second", CGRect(x: 120, y: 0, width: 100, height: 50), in: root)
         let third = addTarget("third", CGRect(x: 240, y: 0, width: 100, height: 50), in: root)
-        let pad = GCController.withExtendedGamepad()
+        let pad = makePad()
         let gamepad = try XCTUnwrap(pad.extendedGamepad)
         let input = ControllerFocusInput(focus: focus) { true }
         input.start()
@@ -635,6 +860,19 @@ final class ControllerFocusTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// A pad stays in `GCController.controllers()` after its test, so it
+    /// must not hold a button then.
+    private func makePad() -> GCController {
+        let pad = GCController.withExtendedGamepad()
+        addTeardownBlock { @MainActor in
+            guard let gamepad = pad.extendedGamepad else { return }
+            gamepad.dpad.setValueForXAxis(0, yAxis: 0)
+            gamepad.leftThumbstick.setValueForXAxis(0, yAxis: 0)
+            for button in [gamepad.leftShoulder, gamepad.buttonX] { button.setValue(0) }
+        }
+        return pad
+    }
 
     /// A predicate expectation looks once a second, and by then a held
     /// button has repeated.

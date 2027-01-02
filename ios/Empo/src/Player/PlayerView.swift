@@ -290,6 +290,11 @@ struct PlayerView: View {
             input.actionHandler = { id, pressed in
                 actions.handle(id, pressed: pressed)
             }
+            input.controller.actionHandler = { id, pressed in
+                let isHandled = actions.handle(id, pressed: pressed)
+                if pressed, showMoreSheet { ControllerFocus.shared.activate() }
+                return isHandled
+            }
             input.deviceLogHandler = { line in
                 layout.currentContainer?.appendLogLine(
                     line, fileName: UserControlsFile.logFileName)

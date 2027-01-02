@@ -66,7 +66,10 @@ private struct ControllerMenuSheetModifier<Items: View>: ViewModifier {
             chosen = nil
             action?()
         } content: {
-            StandardSheet(title: title, barAction: SheetBarAction("Close") { isOpen = false }) {
+            StandardSheet(
+                title: LocalizedStringResource(verbatim: title),
+                barAction: SheetBarAction("Close") { isOpen = false }
+            ) {
                 SheetCard { items() }
                     // A sheet inherits the font of the control under it.
                     .font(.body)
@@ -84,7 +87,7 @@ private struct ControllerMenuButtonStyle: PrimitiveButtonStyle {
     let choose: (@escaping () -> Void) -> Void
 
     func makeBody(configuration: Configuration) -> some View {
-        Button {
+        Button(role: configuration.role) {
             choose(configuration.trigger)
         } label: {
             configuration.label

@@ -38,6 +38,38 @@ final class DialogTests: ControllerFocusTestCase {
         XCTAssertEqual(model.answers, [])
     }
 
+    func testStopImportDoesNotDeleteAGameWhoseImportEnded() async throws {
+        let game = GameEntry(
+            id: "game", container: nil, title: "Game", artworkPath: nil, status: .importing)
+        let model = DeletionModel()
+        try await show(DeletionHost(model: model))
+        model.deletion = GameDeletion(game)
+        try await waitUntil { isOpen }
+        game.status = .ready
+        window.layoutIfNeeded()
+
+        focus.tick()
+        focus.handle(.move(.right))
+        focus.handle(.activate)
+        try await waitUntil { model.deletion == nil }
+        XCTAssertEqual(model.stopped, ["game"])
+        XCTAssertEqual(model.deleted, [])
+    }
+
+    func testDeleteRemovesTheGame() async throws {
+        let game = GameEntry(id: "game", container: nil, title: "Game", artworkPath: nil)
+        let model = DeletionModel()
+        try await show(DeletionHost(model: model))
+        model.deletion = GameDeletion(game)
+        try await waitUntil { isOpen }
+
+        focus.tick()
+        focus.handle(.move(.right))
+        focus.handle(.activate)
+        try await waitUntil { model.deletion == nil }
+        XCTAssertEqual(model.deleted, ["game"])
+    }
+
     func testTheNextQuestionComesAfterTheFirstOne() async throws {
         let model = Model()
         model.next = ["Play again"]
@@ -63,8 +95,11 @@ final class DialogTests: ControllerFocusTestCase {
     func testADoublePressDoesNotAnswerTheDialogItOpens() async throws {
         let model = Model()
         try await show(DialogHost(model: model))
-        model.item = Question(id: "Play")
-        try await waitUntil { presented?.isBeingPresented == true }
+        try await duringTransition {
+            model.item = Question(id: "Play")
+        } until: {
+            presented?.isBeingPresented == true
+        }
 
         focus.handle(.activate)
         focus.handle(.activate)
@@ -112,8 +147,11 @@ final class DialogTests: ControllerFocusTestCase {
         let model = Model()
         try await open("Play", model)
 
-        focus.handle(.back)
-        try await waitUntil { presented?.isBeingDismissed == true }
+        try await duringTransition {
+            focus.handle(.back)
+        } until: {
+            presented?.isBeingDismissed == true
+        }
         model.item = Question(id: "Play again")
         // A press between the two dialogs answers neither of them.
         try await press { model.item == nil }
@@ -151,6 +189,14 @@ final class DialogTests: ControllerFocusTestCase {
     func testAPercentSignInATitleStaysAsItIs() {
         let dialog = EmpoDialog("100% Orange %@" as String, emblem: "trash") {}
         XCTAssertEqual(String(localized: dialog.title), "100% Orange %@")
+    }
+
+    func testAGameNameInATitleIsNotTranslated() {
+        let german = Locale(identifier: "de")
+        XCTAssertEqual(String(localized: LocalizedStringResource("More", locale: german)), "Mehr")
+        var title = EmpoDialog("More" as String, emblem: "trash") {}.title
+        title.locale = german
+        XCTAssertEqual(String(localized: title), "More")
     }
 
     func testBGoesBackOneStepAndThenClosesTheSheet() async throws {
@@ -202,6 +248,15 @@ final class DialogTests: ControllerFocusTestCase {
             }
             return isDone()
         }
+    }
+
+    /// A busy Mac can skip a whole transition between two looks at it, so it
+    /// runs slowly until `isSeen`.
+    private func duringTransition(_ start: () -> Void, until isSeen: () -> Bool) async throws {
+        window.layer.speed = 0.1
+        defer { window.layer.speed = 1 }
+        start()
+        try await waitUntil(isSeen)
     }
 
     private func open(_ id: String, _ model: Model) async throws {
@@ -281,6 +336,27 @@ extension View {
                 }
             }
         }
+    }
+}
+
+@MainActor
+@Observable
+private final class DeletionModel {
+    var deletion: GameDeletion?
+    @ObservationIgnored var stopped: [String] = []
+    @ObservationIgnored var deleted: [String] = []
+}
+
+private struct DeletionHost: View {
+    @Bindable var model: DeletionModel
+
+    var body: some View {
+        Button("Under the dialog") {}
+            .modifier(
+                DeleteGameDialogs(
+                    deletion: $model.deletion, saveRescueFailures: .constant([]),
+                    onStopImport: { model.stopped.append($0.id) },
+                    onDelete: { model.deleted.append($0.id) }, onDeleteDiscardingSaves: { _ in }))
     }
 }
 

@@ -13,7 +13,9 @@
 #   DisclosureGroup(title) {           ->  EmpoDisclosureGroup(title) {
 #
 # A picker, a context menu and a tap gesture need a change by hand,
-# because their Empo versions take the options, a title or an action.
+# because their Empo versions take the options, a title or an action. So
+# does a slider with a label or a trailing closure, because EmpoSlider has
+# no label.
 #
 # The Design folder holds the wrappers, so the script skips it, also when
 # you name one of its files. A second run changes nothing.
@@ -36,6 +38,6 @@ printf '%s\n' "$FILES" | xargs perl -0pi -e '
     s/\.fullScreenCover\((\s*)isPresented(\s*):/.empoFullScreenCover($1isPresented$2:/g,
     s/\.buttonStyle\(\s*\.plain\s*\)/.buttonStyle(.empoPlain)/g,
     s/\bNavigationLink(?=\s*\{|\(\s*"(?:[^"\\]|\\.)*"\s*\)\s*\{)/EmpoNavigationLink/g,
-    s/\bSlider(?=\(\s*value\s*:)/EmpoSlider/g,
+    s/\bSlider(?=\(\s*value\s*:)(?=(\((?:"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?!\blabel\s*:|\/[\/*])[^()"]|(?1))*+\))(?!(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*\{))/EmpoSlider/g,
     s/\bDisclosureGroup(?=\(\s*(?:\w+|"(?:[^"\\]|\\.)*")\s*\)\s*\{)/EmpoDisclosureGroup/g
 '

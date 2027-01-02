@@ -6312,6 +6312,64 @@
         }
       }
     },
+    "A backup is running. Wait for it to finish, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es läuft gerade ein Backup. Warte, bis es fertig ist, und versuch es dann noch mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una copia de seguridad en curso. Espera a que termine e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une copie de secours est en cours. Attends qu'elle se termine, puis réessaie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È in corso un backup. Aspetta che finisca, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップを実行中です。終わってから、もう一度試してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백업이 진행 중이에요. 끝나면 다시 시도해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um backup está em andamento. Espere terminar e tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идёт резервное копирование. Дождитесь его окончания и попробуйте ещё раз."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在备份。请等它完成后再试。"
+          }
+        }
+      }
+    },
     "A backup of this game is running." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15255,6 +15313,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先选择要添加的新游戏，下一步再看看你已经有的那些。"
+          }
+        }
+      }
+    },
+    "Choose what gets backed up first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst, was gesichert wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero elige qué se copia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis d'abord le contenu de la copie de secours."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli prima cosa include il backup."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にバックアップの対象を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 백업할 항목을 골라 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiro, escolha o que entra no backup."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сначала выберите, что копировать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先选择备份内容。"
           }
         }
       }
@@ -27354,6 +27471,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empo 还在检查这个游戏。现在停止的话，Empo 就不会导入它。"
+          }
+        }
+      }
+    },
+    "Empo is still deleting this game. Wait for it to leave your library, then import it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo löscht dieses Spiel noch. Warte, bis es nicht mehr in deiner Bibliothek ist, und importiere es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo aún está eliminando este juego. Espera a que desaparezca de tu biblioteca y vuelve a importarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo est encore en train de supprimer ce jeu. Attends qu'il disparaisse de ta bibliothèque, puis importe-le à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo sta ancora eliminando questo gioco. Aspetta che sparisca dalla libreria, poi importalo di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このゲームはまだ削除中です。ライブラリから消えてから、もう一度インポートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 게임을 아직 삭제하는 중이에요. 라이브러리에서 사라지면 다시 가져와 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Empo ainda está apagando este jogo. Espere ele sumir da sua biblioteca e importe de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo ещё удаляет эту игру. Дождитесь, пока она исчезнет из библиотеки, и импортируйте её снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo 仍在删除这个游戏。请等它从游戏库中消失后，再重新导入。"
           }
         }
       }
@@ -42294,6 +42469,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无"
+          }
+        }
+      }
+    },
+    "None of your locations can back up right now. Check them in Backups, in Empo's settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keiner deiner Speicherorte kann gerade sichern. Prüfe sie in den Empo-Einstellungen unter „Backups“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna de tus ubicaciones puede hacer copias ahora. Revísalas en “Copias de seguridad”, en los ajustes de Empo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun de tes emplacements ne peut faire de copie pour le moment. Vérifie-les dans « Copies de secours », dans les réglages d'Empo."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna delle tue posizioni può fare backup in questo momento. Controllale in «Backup», nelle impostazioni di Empo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今バックアップできる保存先がありません。Empoの設定の「バックアップ」で確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 백업할 수 있는 저장 위치가 없어요. Empo 설정의 “백업”에서 확인해 주세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dos seus locais pode fazer backup agora. Confira em “Backups”, nos ajustes do Empo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас ни одно хранилище не может сохранить копию. Проверьте их в разделе «Резервные копии» в настройках Empo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前没有可用的备份位置。请在 Empo 设置的“备份”中检查。"
           }
         }
       }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
+import GameProbe
 import SwiftUI
 import XCTest
 
@@ -105,6 +106,37 @@ final class ControllerFocusControlsTests: ControllerFocusTestCase {
 
         focus.handle(.activate)
         try await waitUntil { model.option == "opened" }
+    }
+
+    func testTheKeyListStartsAtTheKeyOfTheButton() async throws {
+        for code in ["KeyZ", "Digit4", "Backspace"] {
+            let scancode = try XCTUnwrap(KeyCodeTable.scancode(for: code))
+            var picked: [Int32] = []
+            try await show(KeyPickerList(scancode: scancode) { picked.append($0) })
+            focus.handle(.activate)
+            XCTAssertEqual(picked, [scancode], code)
+        }
+    }
+
+    func testTheLayoutListStartsAtTheLayoutOfTheGame() async throws {
+        let store = LayoutProfilesManager.store
+        let tag = UUID().uuidString
+        let names = (10..<50).map { "\(tag) \($0)" }
+        let game = GameContainer(folderName: "layout-list-\(tag)")
+        defer {
+            for name in names { try? store.deleteProfile(name) }
+            try? FileManager.default.removeItem(at: game.url)
+        }
+        try FileManager.default.createDirectory(at: game.gameURL, withIntermediateDirectories: true)
+        for name in names {
+            try LayoutProfilesManager.createProfileFromBuiltins(rawName: name, keys: GameKey.standard)
+        }
+        try store.writePin(.profile(names[30]), forGameFolder: game.url)
+
+        try await show(LayoutProfilePickerSheet(container: game))
+        focus.handle(.move(.down))
+        focus.handle(.activate)
+        XCTAssertEqual(store.loadPin(forGameFolder: game.url).pin, .profile(names[31]))
     }
 
     func testAMenuRunsTheChosenItemOnceItsSheetIsGoneAndBRunsNone() async throws {

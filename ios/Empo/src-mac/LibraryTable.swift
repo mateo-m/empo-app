@@ -41,9 +41,8 @@ struct LibraryTable: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .controllerFocusable(onFocus: { model.selection = game.id }, action: { model.play(game) })
                 .controllerFocusMoreMenu(game.title) { GameContextMenu(game: game, model: model) }
-                .controllerFocusRingInside()
-                // The focused row is selected, which fills it with the brand color.
-                .controllerFocusRingColor(.white)
+                .controllerFocusPriority(model.selection == game.id ? .first : .normal)
+                .modifier(RowAccentModifier())
             }
             .width(min: 200, ideal: 320)
 
@@ -126,6 +125,17 @@ struct LibraryTable: View {
                     }
             }
         )
+    }
+}
+
+/// The selected row is filled with the brand color, but only while the table
+/// has the keyboard.
+private struct RowAccentModifier: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        let isFilled = prominence == .increased
+        content.tint(isFilled ? .white : .brand).controllerFocusRingColor(isFilled ? .white : .focusRing)
     }
 }
 

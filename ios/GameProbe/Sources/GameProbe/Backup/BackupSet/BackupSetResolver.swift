@@ -291,6 +291,13 @@ public enum BackupSetResolver {
         walk(under: root, fm: fm).files
     }
 
+    /// The bytes of a file, or of all files in a directory.
+    public static func size(of url: URL) -> Int64 {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+        guard values?.isDirectory == true else { return Int64(values?.fileSize ?? 0) }
+        return files(under: url).reduce(0) { $0 + $1.size }
+    }
+
     private struct WalkedTree {
         var files: [WalkedFile] = []
         var directories: [String] = []

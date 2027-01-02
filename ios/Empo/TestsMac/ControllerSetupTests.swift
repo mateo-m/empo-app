@@ -58,11 +58,34 @@ final class ControllerSetupTests: XCTestCase {
         XCTAssertEqual(setup.stepIndex, step + 1)
     }
 
+    func testAHoldDoesNotSkipTheStepAfterAClickOnSkip() async throws {
+        let step = setup.stepIndex
+        pad.apply(.buttonA(pressed: true))
+        try await settle()
+        setup.skip()
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(setup.stepIndex, step + 1)
+    }
+
     func testAHoldThatEndsInAnotherAppDoesNotSkip() async throws {
         let step = setup.stepIndex
         pad.apply(.buttonA(pressed: true))
         try await settle()
         SDLControllers.shared.isAppActive = { false }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(setup.stepIndex, step)
+    }
+
+    func testAPressInAnotherAppDoesNotGoOnWithTheHold() async throws {
+        let step = setup.stepIndex
+        pad.apply(.buttonA(pressed: true))
+        try await settle()
+        SDLControllers.shared.isAppActive = { false }
+        pad.apply(.buttonA(pressed: false))
+        try await settle()
+        pad.apply(.buttonA(pressed: true))
+        try await settle()
+        SDLControllers.shared.isAppActive = { true }
         try await Task.sleep(for: .seconds(1))
         XCTAssertEqual(setup.stepIndex, step)
     }

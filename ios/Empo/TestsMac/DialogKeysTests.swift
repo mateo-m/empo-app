@@ -43,7 +43,37 @@ final class DialogKeysTests: XCTestCase {
         XCTAssertEqual(pressed, [])
     }
 
+    func testReturnDoesNotAnswerADestructiveQuestion() async throws {
+        let answers = Group {
+            Button("Cancel", role: .cancel) { self.pressed.append("Cancel") }
+            Button("Delete", role: .destructive) { self.pressed.append("Delete") }
+        }
+        let window = open(answers)
+        let returnPress = try event(Self.returnKey, in: window)
+        for _ in 0..<5 {
+            _ = window.performKeyEquivalent(with: returnPress)
+            try await settle()
+        }
+        XCTAssertEqual(closed, 0)
+
+        try await press(Self.escape, in: window)
+        XCTAssertEqual(pressed, ["Cancel"])
+    }
+
     private func press(_ key: String, in answers: some View) async throws {
+        try await press(key, in: open(answers))
+    }
+
+    private func press(_ key: String, in window: NSWindow) async throws {
+        let event = try event(key, in: window)
+        let before = closed
+        try await waitUntil {
+            self.closed > before || window.performKeyEquivalent(with: event)
+        }
+        try await waitUntil { self.closed > before }
+    }
+
+    private func open(_ answers: some View) -> NSWindow {
         let window = NSWindow(
             contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
             backing: .buffered, defer: true)
@@ -56,16 +86,15 @@ final class DialogKeysTests: XCTestCase {
                 answer()
             })
         window.contentView?.layoutSubtreeIfNeeded()
-        let event = try XCTUnwrap(
+        return window
+    }
+
+    private func event(_ key: String, in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(
             NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                 windowNumber: window.windowNumber, context: nil, characters: key,
                 charactersIgnoringModifiers: key, isARepeat: false,
                 keyCode: key == Self.escape ? 53 : 36))
-        let before = closed
-        try await waitUntil {
-            self.closed > before || window.performKeyEquivalent(with: event)
-        }
-        try await waitUntil { self.closed > before }
     }
 }

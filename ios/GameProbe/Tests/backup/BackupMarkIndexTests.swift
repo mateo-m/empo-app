@@ -11,14 +11,24 @@ final class BackupMarkIndexTests: XCTestCase {
         marks.contains { BackupSetRules.mark($0, covers: path) }
     }
 
+    /// `String` finds the composed and the decomposed form of a mark equal.
+    private func bytes(of marks: [String]) -> [[UInt8]] {
+        marks.map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) }
+    }
+
     private func assertSameAnswer(
         _ marks: [String], _ paths: [String], file: StaticString = #filePath, line: UInt = #line
     ) {
         let index = BackupMarkIndex(marks)
-        for path in paths where index.covers(path) != ruleCovers(marks, path) {
-            XCTFail(
-                "\(marks.debugDescription) on \(path.debugDescription): the rule says "
-                    + "\(ruleCovers(marks, path))", file: file, line: line)
+        for path in paths {
+            let covering = marks.filter { BackupSetRules.mark($0, covers: path) }
+            if index.covers(path) != !covering.isEmpty
+                || bytes(of: index.marks(covering: path)) != bytes(of: covering)
+            {
+                XCTFail(
+                    "\(marks.debugDescription) on \(path.debugDescription): the rule says "
+                        + covering.debugDescription, file: file, line: line)
+            }
         }
     }
 

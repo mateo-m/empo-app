@@ -3,18 +3,46 @@
 
 import SwiftUI
 
+/// An import can end while its dialog is open. The dialog still asks what
+/// it asked first, so "Stop import" never turns into "Delete" under a press.
+struct GameDeletion: Identifiable {
+    let game: GameEntry
+    let stopsImport: Bool
+    var id: String { game.id }
+
+    init(_ game: GameEntry) {
+        self.game = game
+        stopsImport = game.isImporting
+    }
+}
+
 struct DeleteGameDialogs: ViewModifier {
-    @Binding var game: GameEntry?
+    @Binding var deletion: GameDeletion?
     @Binding var saveRescueFailures: [GameEntry]
+    let onStopImport: (GameEntry) -> Void
     let onDelete: (GameEntry) -> Void
     let onDeleteDiscardingSaves: (GameEntry) -> Void
 
     func body(content: Content) -> some View {
         content
-            .empoDialog(item: $game) { game in
-                EmpoDialog("Delete this game?", emblem: "trash", message: message(for: game)) {
-                    Button("Cancel", role: .cancel) {}
-                    Button("Delete", role: .destructive) { onDelete(game) }
+            .empoDialog(item: $deletion) { deletion in
+                if deletion.stopsImport {
+                    // For an update, the installed game stays, so the text
+                    // must not promise to remove files.
+                    EmpoDialog(
+                        "Stop import?", emblem: "stop.circle",
+                        message: Text(
+                            "This stops importing \"\(deletion.game.title)\". If you were updating a game you already have, that copy stays as it is."
+                        )
+                    ) {
+                        Button("Keep importing", role: .cancel) {}
+                        Button("Stop import", role: .destructive) { onStopImport(deletion.game) }
+                    }
+                } else {
+                    EmpoDialog("Delete this game?", emblem: "trash", message: message(for: deletion.game)) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Delete", role: .destructive) { onDelete(deletion.game) }
+                    }
                 }
             }
             .empoDialog(
@@ -39,13 +67,6 @@ struct DeleteGameDialogs: ViewModifier {
     }
 
     private func message(for game: GameEntry) -> Text {
-        if game.isImporting {
-            // For an update, the installed game stays, so the text must
-            // not promise to remove files.
-            return Text(
-                "This stops importing \"\(game.title)\". If you were updating a game you already have, that copy stays as it is."
-            )
-        }
         #if os(macOS)
         return Text(
             "This deletes \"\(game.title)\" from this Mac. Empo moves the saves it recognizes to Rescued Saves. Saves it doesn't recognize are deleted with the game. You can't undo this."

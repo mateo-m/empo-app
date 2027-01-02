@@ -169,14 +169,14 @@ final class RuntimeWatchTests: XCTestCase {
         XCTAssertEqual(
             model.entries.map(\.path),
             [
-                "Game/Data/Scripts.rxdata",
+                "Game/Data",
                 "Game/Game.rxdata",
                 "Game/Save Data/slot1.bin",
                 "Game/autosave.sav",
                 "Game/save1.dat",
             ])
         XCTAssertEqual(
-            model.entries.first { $0.path == "Game/Data/Scripts.rxdata" }?.source, .manualMark)
+            model.entries.first { $0.path == "Game/Data" }?.source, .manualMark)
         XCTAssertEqual(
             model.entries.first { $0.path == "Game/Game.rxdata" }?.source, .classifier)
     }
@@ -209,6 +209,62 @@ final class RuntimeWatchTests: XCTestCase {
         XCTAssertTrue(model.remove(path: "Game/Data"))
         XCTAssertFalse(model.remove(path: "Game/Game.rxdata"))
         XCTAssertTrue(model.entries.contains { $0.path == "Game/Game.rxdata" })
+    }
+
+    func testEveryRowWithAMarkComesOutAgain() {
+        for entry in editorModel.entries where entry.isRemovable {
+            var model = editorModel
+
+            XCTAssertTrue(model.remove(path: entry.path), entry.path)
+            XCTAssertFalse(model.entries.contains(entry), entry.path)
+        }
+    }
+
+    func testEveryMarkHasARowWithTheSizeOfAllItsFiles() {
+        let marks = ["Game/Data", "Game/Data/Scripts.rxdata", "Game/gone.sav"]
+        let set = BackupSetResolver.resolve(
+            GameBackupSetRequest(
+                containerURL: BackupFixtures.url("container"), mode: .slim, manualMarks: marks))
+        let rows = SaveFileEditorModel.from(set, manualMarks: marks).entries
+            .filter { $0.source == .manualMark }
+        let folder = BackupSetResolver.size(
+            of: BackupFixtures.url("container").appendingPathComponent("Game/Data"))
+
+        XCTAssertEqual(rows.map(\.path), marks)
+        XCTAssertEqual(rows[0].sizeBytes, folder)
+        XCTAssertGreaterThan(rows[1].sizeBytes, 0)
+        XCTAssertEqual(rows[2].sizeBytes, 0)
+    }
+
+    func testTwoSpellingsOfOneMarkShareARowThatComesOut() throws {
+        // `String` finds each pair equal. On Apple platforms only the
+        // decomposed form of the second pair covers its file.
+        for (marks, file) in [
+            (["Game/\u{e9}", "Game/e\u{301}"], "Game/\u{e9}/a.bin"),
+            (["Game/\u{1FB3}", "Game/\u{3B1}\u{345}"], "Game/\u{3B1}\u{399}/a.bin"),
+        ] {
+            let container = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: container) }
+            let url = container.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(count: 5).write(to: url)
+
+            for marks in [marks, marks.reversed()] {
+                let set = BackupSetResolver.resolve(
+                    GameBackupSetRequest(containerURL: container, mode: .slim, manualMarks: marks))
+                let marked = set.members(under: .container)
+                    .filter { $0.detectionSource == .manualMark }
+                var model = SaveFileEditorModel.from(set, manualMarks: marks)
+
+                XCTAssertEqual(model.entries.map(\.path), [marks[0]])
+                XCTAssertEqual(model.entries.first?.sizeBytes, marked.map(\.size).reduce(0, +))
+                XCTAssertTrue(model.remove(path: marks[0]))
+                XCTAssertEqual(model.entries, [])
+                XCTAssertEqual(model.manualMarks, [])
+            }
+        }
     }
 
     func testOnlyAMarkIsRemovable() {

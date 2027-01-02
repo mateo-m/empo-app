@@ -33,7 +33,7 @@ struct GameHeroCard: View {
     let heroNamespace: Namespace.ID
     let appState: AppState
     let onTap: () -> Void
-    @Binding var gameToDelete: GameEntry?
+    @Binding var gameToDelete: GameDeletion?
     @Binding var gameForSettings: GameEntry?
     @Binding var gameForInfo: GameEntry?
 
@@ -132,7 +132,8 @@ struct GameHeroCard: View {
                 )
                 .cardShadow()
         }
-        .buttonStyle(CardPressStyle())
+        .buttonStyle(CardPressStyle(cornerRadius: Radius.lg))
+        .controllerFocusRingColor(ofCoverOf: game)
         .gameContextMenu(
             game: game, appState: appState, onPlay: onTap, gameToDelete: $gameToDelete,
             gameForSettings: $gameForSettings,

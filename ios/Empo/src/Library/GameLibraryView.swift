@@ -38,7 +38,7 @@ struct GameLibraryView: View {
     @State private var deleteFailure: DeleteFailure?
     /// What the open "Stop import" dialog stops, or nil when it is closed.
     @State private var importStop: ImportStop?
-    @State private var gameToDelete: GameEntry?
+    @State private var gameToDelete: GameDeletion?
     /// Games whose delete aborted because their saves could not
     /// move into `Data/`. A queue, not a slot: a bulk delete can
     /// fail several rescues, and each game gets its own "Delete
@@ -169,6 +169,8 @@ struct GameLibraryView: View {
         // animation, and an opacity keyed on it would fade in over
         // the root background `AppWindow` paints.
         .opacity(dormant ? 0 : 1)
+        .controllerFocusShortcuts(
+            ControllerFocusShortcuts(back: { if selectionMode { exitSelectionMode() } }))
     }
 
     private var navigationContent: some View {
@@ -686,6 +688,7 @@ struct GameLibraryView: View {
                     .transition(.viewModeSwitch)
             }
         }
+        .controllerFocusPriority(.first)
         .overlay {
             if !debouncedSearch.isEmpty && games.isEmpty {
                 ContentUnavailableView.search(text: debouncedSearch)
@@ -771,6 +774,8 @@ struct GameLibraryView: View {
                     .transition(.cardAppear)
 
                 librarySectionHeader
+                    .padding(.top, Spacing.sm)
+                    .padding(.bottom, Spacing.xs)
             }
 
             ForEach(pending, id: \.id) { pendingEntry in
@@ -841,12 +846,12 @@ struct GameLibraryView: View {
                 .staggered(index: index, trigger: staggerTrigger, initialDelay: entranceDelay)
         } else if game.isImporting {
             // Not a button, so its stop button is the only control.
-            GameListRow(game: game, onStopImport: { gameToDelete = game })
+            GameListRow(game: game, onStopImport: { gameToDelete = GameDeletion(game) })
                 .gameContextMenu(
                     game: game,
                     appState: appState,
                     onPlay: {},
-                    onCancelImport: { gameToDelete = game },
+                    onCancelImport: { gameToDelete = GameDeletion(game) },
                     gameToDelete: $gameToDelete,
                     gameForSettings: $gameForSettings,
                     gameForInfo: $gameForInfo
@@ -882,7 +887,9 @@ struct GameLibraryView: View {
                 }
             }
         }
-        .buttonStyle(ListRowPressStyle())
+        .buttonStyle(ListRowPressStyle(cornerRadius: Radius.sm))
+        .controllerFocusRingOutset(GameListRow.ringOutset)
+        .controllerFocusRingColor(ofCoverOf: game)
         .gameContextMenu(
             game: game,
             appState: appState,
@@ -903,7 +910,7 @@ struct GameLibraryView: View {
             GameCard(
                 game: game,
                 onStopImport: {
-                    gameToDelete = game
+                    gameToDelete = GameDeletion(game)
                 }
             )
             .cardShadow()
@@ -912,7 +919,7 @@ struct GameLibraryView: View {
                 appState: appState,
                 onPlay: {},
                 onCancelImport: {
-                    gameToDelete = game
+                    gameToDelete = GameDeletion(game)
                 },
                 gameToDelete: $gameToDelete,
                 gameForSettings: $gameForSettings,
@@ -942,6 +949,7 @@ struct GameLibraryView: View {
             }
             .id("\(game.id)-invalid")
             .buttonStyle(CardPressStyle())
+            .controllerFocusRingColor(ofCoverOf: game)
             .transition(.cardAppear)
             .gameContextMenu(
                 game: game,
@@ -990,6 +998,7 @@ struct GameLibraryView: View {
         // internal .animation(Motion.gentle, value: …),
         // so no remount is needed.
         .buttonStyle(CardPressStyle())
+        .controllerFocusRingColor(ofCoverOf: game)
         .transition(.cardAppear)
         .gameContextMenu(
             game: game,
@@ -1467,7 +1476,7 @@ private struct LibrarySheetPresentation: ViewModifier {
 
 private struct LibraryDialogPresentation: ViewModifier {
     @Binding var deleteFailure: DeleteFailure?
-    @Binding var gameToDelete: GameEntry?
+    @Binding var gameToDelete: GameDeletion?
     @Binding var invalidReason: String?
     @Binding var showStopImport: Bool
     @Binding var gameWithNoCore: GameEntry?
@@ -1490,8 +1499,9 @@ private struct LibraryDialogPresentation: ViewModifier {
             )
             .modifier(
                 DeleteGameDialogs(
-                    game: $gameToDelete,
+                    deletion: $gameToDelete,
                     saveRescueFailures: $saveRescueFailures,
+                    onStopImport: GameLibrary.shared.stopImport,
                     onDelete: onDeleteGame,
                     onDeleteDiscardingSaves: onDeleteGameDiscardingSaves
                 )

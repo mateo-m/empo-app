@@ -44,8 +44,18 @@ struct EmpoDialog<Answers: View> {
         @ViewBuilder answers: () -> Answers
     ) {
         self.init(
-            LocalizedStringResource(String.LocalizationValue(title)), emblem: emblem, message: message,
-            answers: answers)
+            LocalizedStringResource(verbatim: title), emblem: emblem, message: message, answers: answers)
+    }
+}
+
+extension LocalizedStringResource {
+    /// For a name, such as of a game called "More", which a lookup in the
+    /// translations would change.
+    init(verbatim text: String) {
+        // Xcode would add the literal "\(text)" to the string catalog.
+        var value = String.LocalizationValue.StringInterpolation(literalCapacity: 0, interpolationCount: 1)
+        value.appendInterpolation(text)
+        self.init(String.LocalizationValue(stringInterpolation: value))
     }
 }
 

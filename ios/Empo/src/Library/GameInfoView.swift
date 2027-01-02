@@ -220,6 +220,7 @@ struct GameInfoView: View {
                             }
                         }
                     }
+                    .padding(.bottom, Spacing._2xl)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -466,7 +467,9 @@ struct GameInfoView: View {
                 placeholderIconSize: 64,
                 shimmer: false
             )
-            .frame(height: bannerHeight)
+            // Puts the mark between the bar and the artwork.
+            .frame(height: bannerHeight + Spacing._4xl)
+            .frame(height: bannerHeight, alignment: .bottom)
         }
     }
 
@@ -565,6 +568,7 @@ private struct GroupedSection<Content: View>: View {
                 content
             }
             .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Radius.xl))
+            .controllerFocusCard(cornerRadius: Radius.xl)
             .padding(.horizontal, Spacing._2xl)
         }
         .padding(.top, Spacing._2xl)

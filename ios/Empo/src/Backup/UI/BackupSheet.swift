@@ -57,6 +57,15 @@ struct BackupSheet: View {
                 dismiss()
             }
             .task { await model.load() }
+            // Empo Plus and iCloud can change while the sheet is open, and
+            // both decide if a location can back up. `scenePhase` stays
+            // `.inactive` under the UIHostingController.
+            .onChange(of: EmpoPlus.shared.hasPlus) { Task { await model.load() } }
+            .onReceive(
+                NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            ) { _ in
+                Task { await model.load() }
+            }
             .onChange(of: model.pendingAsk?.id, initial: true) {
                 if let ask = model.pendingAsk { sheets.show(.ask(ask)) }
             }

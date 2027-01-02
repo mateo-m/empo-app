@@ -35,7 +35,8 @@ final class BackupTransferSession: NSObject {
         let resume: (Result<HTTPAnswer, BackupProviderError>) -> Void
         var body = Data()
         var bodyStarts = 0
-        var gaveUp: Bool { bodyStarts > BackupTransferSession.bodyStartsBeforeGivingUp }
+        var lastSign = ContinuousClock.now
+        var gaveUp = false
         /// Where a download lands. A successful download moves its
         /// file here before it completes, and the body stays empty.
         var localFile: URL?
@@ -57,6 +58,14 @@ final class BackupTransferSession: NSObject {
     /// and tells the app nothing. Each retry sends the body from zero,
     /// so the count of body starts is the only signal.
     static let bodyStartsBeforeGivingUp = 3
+
+    /// A background session also retries a refused connection for 7 days.
+    /// It starts no body then and calls no delegate method, so only a
+    /// request of the app's own can tell a server that is down from a
+    /// slow one. 7.4 wants the system to hold the task while the device
+    /// has no network, so that case keeps waiting.
+    private let silenceBeforeAskingTheServer: Duration
+
     /// The bytes sent that the monitor last heard about, per task.
     private var reportedBytes: [Int: Int64] = [:]
     private let lock = NSLock()
@@ -67,7 +76,7 @@ final class BackupTransferSession: NSObject {
 
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.background(
-            withIdentifier: Self.identifier)
+            withIdentifier: sessionIdentifier)
         configuration.sessionSendsLaunchEvents = true
         // The system decides when a suspended app's transfers run.
         // Empo does not ask for discretionary scheduling on top,
@@ -83,7 +92,14 @@ final class BackupTransferSession: NSObject {
             configuration: configuration, delegate: self, delegateQueue: nil)
     }()
 
-    private override init() {
+    private let sessionIdentifier: String
+
+    init(
+        identifier: String = BackupTransferSession.identifier,
+        silenceBeforeAskingTheServer: Duration = .seconds(20)
+    ) {
+        sessionIdentifier = identifier
+        self.silenceBeforeAskingTheServer = silenceBeforeAskingTheServer
         super.init()
     }
 
@@ -122,6 +138,7 @@ final class BackupTransferSession: NSObject {
             }
             lock.unlock()
             task.resume()
+            watch(task)
         }
         return try result.get()
     }
@@ -157,6 +174,7 @@ final class BackupTransferSession: NSObject {
                 pending[task.taskIdentifier] = transfer
                 lock.unlock()
                 task.resume()
+                watch(task)
             }
         } onCancel: {
             task.cancel()
@@ -210,12 +228,76 @@ final class BackupTransferSession: NSObject {
         transfer?.bodyStarts += 1
         let starts = transfer?.bodyStarts ?? 0
         lock.unlock()
-        let giveUp = starts == Self.bodyStartsBeforeGivingUp + 1
-        guard giveUp else { return }
+        guard starts > Self.bodyStartsBeforeGivingUp else { return }
+        giveUp(on: task, because: "got no answer in \(starts - 1) tries")
+    }
+
+    /// With `sign`, it does nothing when the transfer moved after it.
+    private func giveUp(
+        on task: URLSessionTask, because reason: String, silentSince sign: ContinuousClock.Instant? = nil
+    ) {
+        let isFirst = lock.withLock {
+            guard let transfer = pending[task.taskIdentifier], !transfer.gaveUp,
+                sign == nil || transfer.lastSign == sign
+            else { return false }
+            transfer.gaveUp = true
+            return true
+        }
+        guard isFirst else { return }
         BackupLog.line(
-            "BackupTransferSession",
-            "\(task.taskDescription ?? "?") got no answer in \(starts - 1) tries, gives up")
+            "BackupTransferSession", "\(task.taskDescription ?? "?") \(reason), gives up")
         task.cancel()
+    }
+
+    private func noteSign(ofTask taskIdentifier: Int) {
+        lock.withLock { pending[taskIdentifier]?.lastSign = .now }
+    }
+
+    /// Nil once the transfer ended or was given up.
+    private func lastSign(ofRunning taskIdentifier: Int) -> ContinuousClock.Instant? {
+        lock.withLock {
+            guard let transfer = pending[taskIdentifier], !transfer.gaveUp else { return nil }
+            return transfer.lastSign
+        }
+    }
+
+    private func watch(_ task: URLSessionTask) {
+        Task {
+            while let sign = lastSign(ofRunning: task.taskIdentifier) {
+                let asksAt = sign + silenceBeforeAskingTheServer
+                guard asksAt <= .now else {
+                    try? await Task.sleep(until: asksAt)
+                    continue
+                }
+                // A switch to another network or a suspended app breaks the
+                // first request of a server that is up.
+                var isDown = await serverIsDown(task)
+                if isDown { isDown = await serverIsDown(task) }
+                if isDown {
+                    giveUp(on: task, because: "has a server that is down", silentSince: sign)
+                } else {
+                    noteSign(ofTask: task.taskIdentifier)
+                }
+            }
+        }
+    }
+
+    /// Any answer, also an error status, comes from a server that is up.
+    private func serverIsDown(_ task: URLSessionTask) async -> Bool {
+        guard let url = task.originalRequest?.url, let root = URL(string: "/", relativeTo: url) else {
+            return false
+        }
+        var request = URLRequest(url: root.absoluteURL)
+        request.httpMethod = "HEAD"
+        do {
+            _ = try await BackupAPISession.shared.answer(for: request)
+            return false
+        } catch let error as URLError {
+            return ![.notConnectedToInternet, .cancelled].contains(error.code)
+                && error.networkUnavailableReason == nil
+        } catch {
+            return false
+        }
     }
 
     private func collect(_ data: Data, taskIdentifier: Int) {
@@ -311,6 +393,13 @@ extension BackupTransferSession: URLSessionDataDelegate, URLSessionDownloadDeleg
         }
     }
 
+    func urlSession(
+        _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64
+    ) {
+        noteSign(ofTask: downloadTask.taskIdentifier)
+    }
+
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         collect(data, taskIdentifier: dataTask.taskIdentifier)
     }
@@ -319,6 +408,7 @@ extension BackupTransferSession: URLSessionDataDelegate, URLSessionDownloadDeleg
         _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
         totalBytesSent: Int64, totalBytesExpectedToSend: Int64
     ) {
+        noteSign(ofTask: task.taskIdentifier)
         if totalBytesSent == bytesSent {
             BackupLog.line(
                 "BackupTransferSession",
