@@ -16,6 +16,9 @@ final class SDLControllerFocusInput {
     /// The same for a flick of the stick or a tap on a trigger.
     private var furthestSinceTick: [SDL_JoystickID: [SDL_GamepadAxis: Int16]] = [:]
     private var timer: Timer?
+    private var listener: UUID?
+    private var eventMonitor: Any?
+    private var observers: [NSObjectProtocol] = []
     /// SDL also reads a pad while the app is in the background. A press
     /// there is for the game or for another app.
     private var isAppActive = SDLControllers.shared.isAppActive()
@@ -26,21 +29,33 @@ final class SDLControllerFocusInput {
     }
 
     func start() {
-        _ = SDLControllers.shared.addListener { [weak self] event in self?.handle(event) }
+        listener = SDLControllers.shared.addListener { [weak self] event in self?.handle(event) }
         SDLControllers.connected(gamepadsOnly: true).forEach(open)
-        NSEvent.addLocalMonitorForEvents(
+        eventMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .keyDown]
         ) { [focus] event in
             MainActor.assumeIsolated { focus.deactivate() }
             return event
         }
-        observe(NSApplication.didResignActiveNotification) { $0.appResignedActive() }
-        observe(NSApplication.didBecomeActiveNotification) { $0.appBecameActive() }
+        observers = [
+            observe(NSApplication.didResignActiveNotification) { $0.appResignedActive() },
+            observe(NSApplication.didBecomeActiveNotification) { $0.appBecameActive() },
+        ]
+    }
+
+    func stop() {
+        listener.map(SDLControllers.shared.removeListener)
+        listener = nil
+        eventMonitor.map(NSEvent.removeMonitor)
+        eventMonitor = nil
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        gamepads.keys.forEach(close)
     }
 
     private func observe(
         _ name: Notification.Name, then run: @escaping @MainActor (SDLControllerFocusInput) -> Void
-    ) {
+    ) -> NSObjectProtocol {
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { if let self { run(self) } }
         }

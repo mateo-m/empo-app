@@ -138,7 +138,7 @@ final class ControllerSetup {
     /// The controls that are pressed now. A step waits until the user
     /// lets go of the control of the step before.
     @ObservationIgnored private var held: Set<String> = []
-    @ObservationIgnored private var hold: Task<Void, Never>?
+    @ObservationIgnored private var hold: (control: String, task: Task<Void, Never>)?
 
     init(controller: ConnectedControllers.Controller) {
         self.controller = controller
@@ -165,7 +165,7 @@ final class ControllerSetup {
             SDLControllers.shared.removeListener(listener)
         }
         listener = nil
-        hold?.cancel()
+        hold?.task.cancel()
         SDL_CloseJoystick(joystick)
         joystick = nil
     }
@@ -203,11 +203,11 @@ final class ControllerSetup {
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN.rawValue where event.jbutton.which == controller.id:
             press(.button(Int32(event.jbutton.button)))
         case SDL_EVENT_JOYSTICK_BUTTON_UP.rawValue where event.jbutton.which == controller.id:
-            held.remove(Input.button(Int32(event.jbutton.button)).control)
+            release(.button(Int32(event.jbutton.button)))
         case SDL_EVENT_JOYSTICK_HAT_MOTION.rawValue where event.jhat.which == controller.id:
             let hat = Int32(event.jhat.hat)
             for direction: UInt8 in [1, 2, 4, 8] where event.jhat.value & direction == 0 {
-                held.remove(Input.hat(hat, direction: direction).control)
+                release(.hat(hat, direction: direction))
             }
             // A diagonal is two directions at once. It can't tell the
             // step which one the user means.
@@ -226,8 +226,8 @@ final class ControllerSetup {
         _ = SDL_GetJoystickAxisInitialState(joystick, axis, &rest)
         let offset = Int(value) - Int(rest)
         if abs(offset) < Int(Int16.max) / 4 {
-            held.remove(Input.axis(axis, positive: true, rest: rest).control)
-            held.remove(Input.axis(axis, positive: false, rest: rest).control)
+            release(.axis(axis, positive: true, rest: rest))
+            release(.axis(axis, positive: false, rest: rest))
         } else if abs(offset) > Int(Int16.max) / 2 {
             press(.axis(axis, positive: offset > 0, rest: rest))
         }
@@ -252,17 +252,21 @@ final class ControllerSetup {
         }
     }
 
+    private func release(_ input: Input) {
+        held.remove(input.control)
+        if hold?.control == input.control { hold?.task.cancel() }
+    }
+
     /// During a step a short press is an answer, so the controller has only
     /// a hold left to skip the step or to cancel.
     private func wait(forHoldOf control: String, then action: @escaping () -> Void) {
-        hold?.cancel()
-        hold = Task {
+        hold?.task.cancel()
+        let task = Task {
             try? await Task.sleep(for: .seconds(0.8))
-            guard !Task.isCancelled, held.contains(control), SDLControllers.shared.isAppActive() else {
-                return
-            }
+            guard !Task.isCancelled, SDLControllers.shared.isAppActive() else { return }
             action()
         }
+        hold = (control, task)
     }
 }
 

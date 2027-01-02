@@ -67,6 +67,20 @@ final class ControllerSetupTests: XCTestCase {
         XCTAssertEqual(setup.stepIndex, step)
     }
 
+    func testAPressInAnotherAppDoesNotGoOnWithTheHold() async throws {
+        let step = setup.stepIndex
+        pad.apply(.buttonA(pressed: true))
+        try await settle()
+        SDLControllers.shared.isAppActive = { false }
+        pad.apply(.buttonA(pressed: false))
+        try await settle()
+        pad.apply(.buttonA(pressed: true))
+        try await settle()
+        SDLControllers.shared.isAppActive = { true }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(setup.stepIndex, step)
+    }
+
     func testAHoldOfBCancels() async throws {
         pad.apply(.buttonB(pressed: true))
         try await waitUntil { self.setup.isFinished }

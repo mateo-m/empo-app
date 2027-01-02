@@ -24,6 +24,7 @@ final class SDLControllerFocusInputTests: XCTestCase {
         let focus = ControllerFocus()
         let input = SDLControllerFocusInput(focus: focus)
         input.start()
+        defer { input.stop() }
         pad.apply(.buttonA(pressed: true))
         try await settle()
 
@@ -35,7 +36,6 @@ final class SDLControllerFocusInputTests: XCTestCase {
         try await settle()
         pad.apply(.buttonA(pressed: true))
         try await waitUntil { focus.isActive }
-        withExtendedLifetime(input) {}
     }
 
     private func assertCounts(
@@ -48,6 +48,7 @@ final class SDLControllerFocusInputTests: XCTestCase {
         let focus = ControllerFocus()
         let input = SDLControllerFocusInput(focus: focus)
         input.start()
+        defer { input.stop() }
         try await settle()
         XCTAssertFalse(focus.isActive)
 
@@ -56,6 +57,5 @@ final class SDLControllerFocusInputTests: XCTestCase {
         pad.apply(end)
         SDL_PumpEvents()
         try await waitUntil { focus.isActive }
-        withExtendedLifetime(input) {}
     }
 }
