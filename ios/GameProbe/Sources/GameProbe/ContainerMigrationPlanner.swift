@@ -104,8 +104,10 @@ public enum ContainerMigrationPlanner {
     /// reads it today.
     public static func mojibakeRenameTarget(folderName: String, title: String) -> String? {
         let target = GameFolderName.sanitize(title)
+        // The old folder name is the old reading of the whole title, cut
+        // to the folder name limit afterwards.
         guard target != folderName,
-            DirectoryNameMatch.legacyMojibakeRendering(of: target) == folderName
+            DirectoryNameMatch.legacyMojibakeRendering(of: title).map(GameFolderName.sanitize) == folderName
         else { return nil }
         return target
     }

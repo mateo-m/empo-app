@@ -253,6 +253,19 @@ final class ContainerMigrationPlannerTests: XCTestCase {
             "女神异闻录")
     }
 
+    // Cut to the folder name limit, the title ends in 黑暗 alone, which
+    // Shift-JIS reads as half-width kana.
+    func testLongChineseMojibakeFolderRenamesToCutTitle() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        let title = String(repeating: "黑暗", count: 30) + "魂"
+        let folder = GameFolderName.sanitize(String(repeating: "ºÚ°µ", count: 30) + "»ê")
+        XCTAssertEqual(
+            ContainerMigrationPlanner.mojibakeRenameTarget(folderName: folder, title: title),
+            GameFolderName.sanitize(title))
+    }
+
     func testCorrectlyNamedFolderIsNotARenameCandidate() {
         XCTAssertNil(
             ContainerMigrationPlanner.mojibakeRenameTarget(
