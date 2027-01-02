@@ -64,7 +64,7 @@ final class BackupTransferSession: NSObject {
     /// request of the app's own can tell a server that is down from a
     /// slow one. 7.4 wants the system to hold the task while the device
     /// has no network, so that case keeps waiting.
-    var silenceBeforeAskingTheServer = Duration.seconds(20)
+    private let silenceBeforeAskingTheServer: Duration
 
     /// The bytes sent that the monitor last heard about, per task.
     private var reportedBytes: [Int: Int64] = [:]
@@ -76,7 +76,7 @@ final class BackupTransferSession: NSObject {
 
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.background(
-            withIdentifier: Self.identifier)
+            withIdentifier: sessionIdentifier)
         configuration.sessionSendsLaunchEvents = true
         // The system decides when a suspended app's transfers run.
         // Empo does not ask for discretionary scheduling on top,
@@ -92,7 +92,14 @@ final class BackupTransferSession: NSObject {
             configuration: configuration, delegate: self, delegateQueue: nil)
     }()
 
-    private override init() {
+    private let sessionIdentifier: String
+
+    init(
+        identifier: String = BackupTransferSession.identifier,
+        silenceBeforeAskingTheServer: Duration = .seconds(20)
+    ) {
+        sessionIdentifier = identifier
+        self.silenceBeforeAskingTheServer = silenceBeforeAskingTheServer
         super.init()
     }
 
@@ -249,7 +256,10 @@ final class BackupTransferSession: NSObject {
                     try? await Task.sleep(until: asksAt)
                     continue
                 }
-                let isDown = await serverIsDown(task)
+                // A switch to another network or a suspended app breaks the
+                // first request of a server that is up.
+                var isDown = await serverIsDown(task)
+                if isDown { isDown = await serverIsDown(task) }
                 let isSilent = lock.withLock { pending[task.taskIdentifier]?.lastSign == sign }
                 guard isSilent else { continue }
                 if isDown { return giveUp(on: task, because: "has a server that is down") }
@@ -269,7 +279,8 @@ final class BackupTransferSession: NSObject {
             _ = try await BackupAPISession.shared.answer(for: request)
             return false
         } catch let error as URLError {
-            return error.code != .notConnectedToInternet && error.networkUnavailableReason == nil
+            return ![.notConnectedToInternet, .cancelled].contains(error.code)
+                && error.networkUnavailableReason == nil
         } catch {
             return false
         }

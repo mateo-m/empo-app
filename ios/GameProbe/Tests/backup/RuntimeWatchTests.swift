@@ -220,14 +220,20 @@ final class RuntimeWatchTests: XCTestCase {
         }
     }
 
-    func testAMarkInsideAMarkedFolderKeepsItsOwnRow() {
-        let marks = ["Game/Data", "Game/Data/Scripts.rxdata"]
+    func testEveryMarkHasARowWithTheSizeOfAllItsFiles() {
+        let marks = ["Game/Data", "Game/Data/Scripts.rxdata", "Game/gone.sav"]
         let set = BackupSetResolver.resolve(
             GameBackupSetRequest(
                 containerURL: BackupFixtures.url("container"), mode: .slim, manualMarks: marks))
-        let rows = SaveFileEditorModel.from(set, manualMarks: marks).entries.map(\.path)
+        let rows = SaveFileEditorModel.from(set, manualMarks: marks).entries
+            .filter { $0.source == .manualMark }
+        let folder = BackupSetResolver.size(
+            of: BackupFixtures.url("container").appendingPathComponent("Game/Data"))
 
-        XCTAssertTrue(rows.contains("Game/Data/Scripts.rxdata"))
+        XCTAssertEqual(rows.map(\.path), marks)
+        XCTAssertEqual(rows[0].sizeBytes, folder)
+        XCTAssertGreaterThan(rows[1].sizeBytes, 0)
+        XCTAssertEqual(rows[2].sizeBytes, 0)
     }
 
     func testOnlyAMarkIsRemovable() {

@@ -183,7 +183,11 @@ struct GameFilePicker: View {
         let root = container.url.standardizedFileURL.path + "/"
         let path = entry.standardizedFileURL.path
         guard path.hasPrefix(root) else { return }
-        mark(String(path.dropFirst(root.count)), BackupSetResolver.size(of: entry))
+        Task {
+            // A folder can hold thousands of files.
+            let size = await Task.detached { BackupSetResolver.size(of: entry) }.value
+            mark(String(path.dropFirst(root.count)), size)
+        }
     }
 
     private static func isDirectory(_ url: URL) -> Bool {

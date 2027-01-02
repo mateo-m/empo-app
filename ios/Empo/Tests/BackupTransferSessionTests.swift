@@ -7,20 +7,20 @@ import XCTest
 
 final class BackupTransferSessionTests: XCTestCase {
 
-    private let session = BackupTransferSession.shared
+    private static let session = BackupTransferSession(
+        identifier: "sh.mateo.empo.backup.transfers.tests",
+        silenceBeforeAskingTheServer: .milliseconds(500))
     /// Nothing listens on the discard port of the Simulator's Mac.
     private let request = URLRequest(url: URL(string: "https://localhost:9/folder/file")!)
     private var file: URL!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        session.silenceBeforeAskingTheServer = .milliseconds(500)
         file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try Data("save".utf8).write(to: file)
     }
 
     override func tearDown() {
-        session.silenceBeforeAskingTheServer = .seconds(20)
         try? FileManager.default.removeItem(at: file)
         super.tearDown()
     }
@@ -29,7 +29,7 @@ final class BackupTransferSessionTests: XCTestCase {
         var request = request
         request.httpMethod = "PUT"
         do {
-            _ = try await session.upload(file: file, request: request, path: "file")
+            _ = try await Self.session.upload(file: file, request: request, path: "file")
             XCTFail("the upload got an answer")
         } catch {
             XCTAssertEqual(error, .offline)
@@ -38,7 +38,7 @@ final class BackupTransferSessionTests: XCTestCase {
 
     func testADownloadFromAServerThatIsDownStopsAsOffline() async {
         do {
-            _ = try await session.download(request, to: file, path: "file")
+            _ = try await Self.session.download(request, to: file, path: "file")
             XCTFail("the download got an answer")
         } catch {
             XCTAssertEqual(error, .offline)

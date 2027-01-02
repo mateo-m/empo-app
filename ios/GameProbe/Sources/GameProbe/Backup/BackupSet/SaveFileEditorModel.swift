@@ -47,16 +47,16 @@ public struct SaveFileEditorModel: Equatable, Sendable {
     /// are settings, and the editor does not offer them.
     public static func from(_ set: GameBackupSet, manualMarks: [String]) -> SaveFileEditorModel {
         var entries: [SaveFileEntry] = []
-        var bytesByMark: [String: Int64] = [:]
+        // Every mark has a row, also one whose files are gone, because only
+        // the row can take the mark out.
+        var bytesByMark = Dictionary(manualMarks.map { ($0, Int64(0)) }, uniquingKeysWith: max)
         for member in set.members(under: .container) {
             guard let source = member.detectionSource else { continue }
+            let marks = bytesByMark.keys.filter { BackupSetRules.mark($0, covers: member.path) }
             // A mark comes out whole, so the files of a marked
             // directory share one row.
-            if source == .manualMark,
-                let mark = manualMarks.filter({ BackupSetRules.mark($0, covers: member.path) })
-                    .max(by: { $0.count < $1.count })
-            {
-                bytesByMark[mark, default: 0] += member.size
+            if source == .manualMark, !marks.isEmpty {
+                for mark in marks { bytesByMark[mark, default: 0] += member.size }
             } else {
                 entries.append(
                     SaveFileEntry(path: member.path, source: source, sizeBytes: member.size))
