@@ -284,19 +284,20 @@ actor WebDAVTarget: BackupProvider {
     ///
     /// `MKCOL` answers 405 when the collection is already there, so
     /// the call is idempotent and two devices cannot race each other
-    /// into a failure. Some servers, such as WsgiDAV, answer 500 to the
-    /// slower of two calls at the same moment, so another failure counts
-    /// only when the collection is not there.
+    /// into a failure.
     private func makeCollections(forPath path: String) async throws(BackupProviderError) {
         for collection in WebDAV.ancestorCollections(ofPath: path) {
             guard !knownCollections.contains(collection) else { continue }
             let answer = try await send(WebDAV.Method.makeCollection, path: collection + "/")
             if !answer.isSuccess, !WebDAV.collectionIsAlreadyThere(status: answer.status) {
+                guard WebDAV.collectionMayBeThere(status: answer.status) else { throw mapped(answer) }
                 let found = try await send(
                     WebDAV.Method.propfind, path: collection + "/",
                     headers: ["Depth": WebDAV.Depth.zero],
                     body: WebDAV.listPropertiesBody)
-                guard found.isSuccess else { throw mapped(answer) }
+                guard found.isSuccess else {
+                    throw mapped(found.status == WebDAV.Status.notFound ? answer : found)
+                }
             }
             knownCollections.insert(collection)
         }

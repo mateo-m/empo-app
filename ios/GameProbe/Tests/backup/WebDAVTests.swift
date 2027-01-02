@@ -354,6 +354,13 @@ final class WebDAVTests: XCTestCase {
         XCTAssertFalse(WebDAV.needsACollection(status: 403))
     }
 
+    func testOnlyAServerErrorAsksIfTheCollectionIsThere() {
+        XCTAssertTrue(WebDAV.collectionMayBeThere(status: 500))
+        for status in [401, 403, 409, 423, 429, 503, 507] {
+            XCTAssertFalse(WebDAV.collectionMayBeThere(status: status), "\(status)")
+        }
+    }
+
     func testAWalkStartsAtTheCollectionThatHoldsThePrefix() {
         XCTAssertEqual(WebDAV.collectionPath(ofPrefix: "Empo/devices/n1/blobs/"), "Empo/devices/n1/blobs")
         XCTAssertEqual(WebDAV.collectionPath(ofPrefix: "Empo/format.json"), "Empo")
