@@ -66,11 +66,11 @@ struct PlannedImport: Hashable, Sendable {
     let replacing: GameContainer?
 }
 
-/// Update-confirmation alert state. Only the single-choice import
+/// Update-confirmation dialog state. Only the single-choice import
 /// path reaches it (an archive or folder with exactly one game
 /// that matches an installed one) - multi-game sources confirm
 /// updates inside the root picker's "Already in Library" step instead.
-/// The alert also serves as the fallback when a game's installed
+/// The dialog also serves as the fallback when a game's installed
 /// status changed while the picker was open (`updatesApprovedFor`
 /// in `launchImports`).
 struct ImportReplacePrompt: Identifiable {
@@ -80,13 +80,8 @@ struct ImportReplacePrompt: Identifiable {
     var id: UUID { requestID }
 
     var title: String {
-        #if os(macOS)
-        if titles.count > 1 { return String(localized: "These games are already in your library.") }
-        return String(localized: "This game is already in your library.")
-        #else
         if titles.count > 1 { return String(localized: "These games are already in your library") }
         return String(localized: "This game is already in your library")
-        #endif
     }
 
     var message: String {
@@ -1586,7 +1581,7 @@ extension GameLibrary {
         }
     }
 
-    /// `skipSaveRescue` is the user's explicit "Delete Anyway"
+    /// `skipSaveRescue` is the user's explicit "Delete anyway"
     /// choice after a failed save rescue - the confirmed
     /// destructive path. Never pass true on a first attempt.
     func deleteGame(
@@ -1597,7 +1592,7 @@ extension GameLibrary {
     ) {
         // Re-resolve against live library state. The caller's entry
         // can be a snapshot from before an alert sat open (the
-        // Delete Anyway flow), and the game may have started an
+        // "Delete anyway" flow), and the game may have started an
         // update import since - deleting under a running swap
         // would tear the container the import owns.
         let live = games.first(where: { $0.id == entry.id }) ?? entry

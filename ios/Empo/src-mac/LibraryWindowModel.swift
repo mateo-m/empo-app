@@ -33,17 +33,6 @@ final class LibraryWindowModel {
         let message: String
     }
 
-    struct WarnedLaunch {
-        let game: GameEntry
-        let warning: LaunchWarning
-    }
-
-    struct DeleteFailure: Identifiable {
-        let id = UUID()
-        let title: String
-        let message: String
-    }
-
     init() {
         importPipeline.configure(library: library)
     }

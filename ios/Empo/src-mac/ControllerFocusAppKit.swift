@@ -26,6 +26,12 @@ struct ControllerFocusAnchor: NSViewRepresentable {
 
 private final class AnchorView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// An open SwiftUI sheet makes AppKit ignore quit, and nothing tells
+    /// the user why. Each sheet has a scope, so this reaches all of them.
+    override func viewDidMoveToWindow() {
+        window?.preventsApplicationTerminationWhenModal = false
+    }
 }
 
 /// An animated scroll of the engine, and where it ends.

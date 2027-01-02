@@ -42,7 +42,7 @@ The Mac app does not use `GameRunner`. Every game runs in its own process, also 
 - The helper writes `paused` and `resumed` to its stdout. `GameLauncher` stops and starts the play time with these lines. The engine writes its own output to stderr.
 - The helper ends with the Mac app. It watches the parent process, and ends the game when the parent ends, also after a crash or a force quit.
 - An exit status of 64 (bad launch data) or 70 (the core did not open), or a crash, makes the library show a dialog. A normal quit ends with 0, or with 143 when the Mac app sent `SIGTERM`.
-- When the person quits the Mac app with games open, the app asks first. The "Don't ask again" box turns the question off, and "Ask before closing games" in Settings turns it on again.
+- When the person quits the Mac app with games open, the app asks first. "Ask before closing games" in Settings turns the question off.
 
 ## Where the data lives
 

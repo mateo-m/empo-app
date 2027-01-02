@@ -73,26 +73,6 @@ private struct OpenDialog: Identifiable {
     let id = 0
 }
 
-#if os(macOS)
-private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier {
-    @Binding var item: Item?
-    let replacesSheet: Bool
-    let dialog: (Item) -> EmpoDialog<Answers>
-
-    func body(content: Content) -> some View {
-        let open = item.map(dialog)
-        content.alert(
-            open.map { Text($0.title) } ?? Text(verbatim: ""),
-            isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }),
-            presenting: open
-        ) {
-            $0.answers
-        } message: {
-            $0.message
-        }
-    }
-}
-#else
 /// An answer runs once the dialog is gone, because it may open a sheet
 /// or push a page. The binding keeps its item until then, so the text
 /// never changes while the dialog closes.
@@ -136,20 +116,63 @@ private struct DialogPresenter<Item: Identifiable, Answers: View>: ViewModifier 
     }
 }
 
-private struct DialogSheet<Answers: View>: View {
+struct DialogSheet<Answers: View>: View {
     let dialog: EmpoDialog<Answers>
     let choose: (@escaping () -> Void) -> Void
 
     var body: some View {
         StandardSheet(
-            title: dialog.title, emblem: dialog.emblem,
-            surface: AppState.shared.phase == .playing ? .material : .grouped
+            title: dialog.title, emblem: dialog.emblem, surface: surface
         ) {
             if let message = dialog.message { SheetBodyText(message) }
         } footer: {
             DialogAnswersLayout { dialog.answers }
                 .buttonStyle(DialogAnswerStyle(choose: choose))
         }
+        .backgroundPreferenceValue(DialogKeys.self, keys)
+    }
+
+    /// Return takes the action, Esc takes Cancel. A notice has one answer,
+    /// and both keys take it. Without a Cancel, Esc closes the question
+    /// unanswered, as B does.
+    private func keys(_ answers: DialogKeys.Answers) -> some View {
+        Group {
+            if let action = answers.action {
+                Button("", action: action).keyboardShortcut(.defaultAction)
+            }
+            if let escape = answers.cancel ?? (answers.isQuestion ? { choose {} } : answers.action) {
+                Button("", action: escape).keyboardShortcut(.cancelAction)
+            }
+        }
+        .buttonStyle(.plain)
+        .hidden()
+    }
+
+    private var surface: SheetSurface {
+        #if os(iOS)
+        AppState.shared.phase == .playing ? .material : .grouped
+        #else
+        .grouped
+        #endif
+    }
+}
+
+/// The answers of the keyboard keys. SwiftUI ignores a shortcut that a
+/// button style sets, so each answer hands its action to the dialog.
+private struct DialogKeys: PreferenceKey {
+    struct Answers {
+        var cancel: (@MainActor () -> Void)?
+        var action: (@MainActor () -> Void)?
+        var isQuestion = false
+    }
+
+    static let defaultValue = Answers()
+
+    static func reduce(value: inout Answers, nextValue: () -> Answers) {
+        let next = nextValue()
+        value.cancel = value.cancel ?? next.cancel
+        value.action = value.action ?? next.action
+        value.isQuestion = value.isQuestion || next.isQuestion
     }
 }
 
@@ -231,31 +254,36 @@ private struct DialogAnswer: View {
         switch configuration.role {
         case .cancel?:
             button
-                .keyboardShortcut(.cancelAction)
                 .buttonStyle(.secondary)
+                .preference(key: DialogKeys.self, value: .init(cancel: press))
         case .destructive?:
             button
                 .buttonStyle(.primary(tint: .destructive))
                 .controllerFocusPriority(.destructive)
+                .preference(key: DialogKeys.self, value: .init(isQuestion: true))
         default:
             if isSecond {
-                button.buttonStyle(.secondary)
+                button
+                    .buttonStyle(.secondary)
+                    .preference(key: DialogKeys.self, value: .init(isQuestion: true))
             } else {
                 button
-                    .keyboardShortcut(.defaultAction)
                     .buttonStyle(.primary)
                     .controllerFocusPriority(.first)
+                    .preference(key: DialogKeys.self, value: .init(action: press))
             }
         }
     }
 
     private var button: some View {
-        Button(role: configuration.role) {
-            if configuration.role == .destructive { Haptics.impact() }
-            choose(configuration.trigger)
-        } label: {
+        Button(role: configuration.role, action: press) {
             configuration.label.frame(maxWidth: .infinity)
         }
+    }
+
+    private func press() {
+        if configuration.role == .destructive { Haptics.impact() }
+        choose(configuration.trigger)
     }
 }
 
@@ -270,4 +298,3 @@ extension View {
         environment(\.isSecondDialogAnswer, true)
     }
 }
-#endif

@@ -1292,7 +1292,7 @@ struct GameLibraryView: View {
         }
     }
 
-    /// The user's explicit "Delete Anyway" after a failed save
+    /// The user's explicit "Delete anyway" after a failed save
     /// rescue: delete without rescuing again.
     private func deleteGameDiscardingSaves(_ game: GameEntry) {
         library.delete(game, discardingSaves: true) { showDeleteFailure(title: $0, message: $1) }
@@ -1465,20 +1465,6 @@ private struct LibrarySheetPresentation: ViewModifier {
     }
 }
 
-/// A launch the game's core warned about. The user can play anyway.
-private struct WarnedLaunch: Identifiable {
-    let game: GameEntry
-    let warning: LaunchWarning
-
-    var id: String { game.id }
-}
-
-private struct DeleteFailure: Identifiable {
-    let id = UUID()
-    let title: String
-    let message: String
-}
-
 private struct LibraryDialogPresentation: ViewModifier {
     @Binding var deleteFailure: DeleteFailure?
     @Binding var gameToDelete: GameEntry?
@@ -1496,23 +1482,12 @@ private struct LibraryDialogPresentation: ViewModifier {
     let onCancelValidation: () -> Void
     let onReplacePausedGame: (GameEntry) -> Void
     let onContinueDespiteWarning: (GameEntry) -> Void
-    @State private var showsRTPFiles = false
 
     func body(content: Content) -> some View {
         content
-            .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
-            .empoDialog(item: $importPipelineAlert) { alert in
-                EmpoDialog(alert.title, emblem: "exclamationmark.triangle", message: Text(alert.message)) {
-                    Button("Got it") {}
-                }
-            }
-            .empoDialog(item: $deleteFailure) { failure in
-                EmpoDialog(
-                    failure.title, emblem: "exclamationmark.triangle", message: Text(failure.message)
-                ) {
-                    Button("Got it") {}
-                }
-            }
+            .modifier(
+                LibraryFailureDialogs(importAlert: $importPipelineAlert, deleteFailure: $deleteFailure)
+            )
             .modifier(
                 DeleteGameDialogs(
                     game: $gameToDelete,
@@ -1532,21 +1507,7 @@ private struct LibraryDialogPresentation: ViewModifier {
                 }
             }
             .modifier(InvalidGameDialog(reason: $invalidReason))
-            .empoDialog(item: $warnedLaunch) { launch in
-                EmpoDialog(
-                    launch.warning.title, emblem: "puzzlepiece.extension",
-                    message: Text(launch.warning.message)
-                ) {
-                    Button("Cancel", role: .cancel) {}
-                    if launch.warning.offersRTPFiles {
-                        Button(launch.warning.confirm) { onContinueDespiteWarning(launch.game) }
-                            .secondDialogAnswer()
-                        Button("Add files") { showsRTPFiles = true }
-                    } else {
-                        Button(launch.warning.confirm) { onContinueDespiteWarning(launch.game) }
-                    }
-                }
-            }
+            .modifier(LaunchWarningDialog(launch: $warnedLaunch, onContinue: onContinueDespiteWarning))
             .modifier(
                 StopValidationDialog(isPresented: $showStopImport, onStop: onCancelValidation)
             )

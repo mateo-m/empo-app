@@ -14,11 +14,7 @@ struct DeleteGameDialogs: ViewModifier {
             .empoDialog(item: $game) { game in
                 EmpoDialog("Delete this game?", emblem: "trash", message: message(for: game)) {
                     Button("Cancel", role: .cancel) {}
-                    #if os(macOS)
-                    Button("Delete") { onDelete(game) }
-                    #else
                     Button("Delete", role: .destructive) { onDelete(game) }
-                    #endif
                 }
             }
             .empoDialog(
@@ -36,13 +32,8 @@ struct DeleteGameDialogs: ViewModifier {
                         "Empo couldn't move the saves for \"\(game.title)\" to Rescued Saves. Free up space and delete again, or delete now and lose those saves. You can't undo this."
                     )
                 ) {
-                    #if os(macOS)
-                    Button("Keep Game", role: .cancel) {}
-                    Button("Delete Anyway", role: .destructive) { onDeleteDiscardingSaves(game) }
-                    #else
                     Button("Keep game", role: .cancel) {}
                     Button("Delete anyway", role: .destructive) { onDeleteDiscardingSaves(game) }
-                    #endif
                 }
             }
     }
@@ -89,18 +80,13 @@ struct StopValidationDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.empoDialog(isPresented: $isPresented) {
-            let message = Text("Empo is still checking this game. If you stop now, Empo won't import it.")
-            #if os(macOS)
-            return EmpoDialog("Stop Import?", emblem: "stop.circle", message: message) {
-                Button("Keep Importing", role: .cancel) {}
-                Button("Stop Import", action: onStop)
-            }
-            #else
-            return EmpoDialog("Stop import?", emblem: "stop.circle", message: message) {
+            EmpoDialog(
+                "Stop import?", emblem: "stop.circle",
+                message: Text("Empo is still checking this game. If you stop now, Empo won't import it.")
+            ) {
                 Button("Keep importing", role: .cancel) {}
                 Button("Stop import", role: .destructive, action: onStop)
             }
-            #endif
         }
     }
 }
@@ -112,19 +98,72 @@ struct InvalidGameDialog: ViewModifier {
         content.empoDialog(
             isPresented: Binding(get: { reason != nil }, set: { if !$0 { reason = nil } })
         ) {
-            #if os(macOS)
-            EmpoDialog(
-                "This game won't open.", emblem: "exclamationmark.triangle", message: reason.map(Text.init)
-            ) {
-                Button("OK") {}
-            }
-            #else
             EmpoDialog(
                 "This game won't open", emblem: "exclamationmark.triangle", message: reason.map(Text.init)
             ) {
                 Button("Got it") {}
             }
-            #endif
         }
+    }
+}
+
+/// A launch the game's core warned about. The user can play anyway.
+struct WarnedLaunch: Identifiable {
+    let game: GameEntry
+    let warning: LaunchWarning
+
+    var id: String { game.id }
+}
+
+struct LaunchWarningDialog: ViewModifier {
+    @Binding var launch: WarnedLaunch?
+    let onContinue: (GameEntry) -> Void
+    @State private var showsRTPFiles = false
+
+    func body(content: Content) -> some View {
+        content
+            .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
+            .empoDialog(item: $launch) { launch in
+                EmpoDialog(
+                    launch.warning.title, emblem: "puzzlepiece.extension",
+                    message: Text(launch.warning.message)
+                ) {
+                    Button("Cancel", role: .cancel) {}
+                    if launch.warning.offersRTPFiles {
+                        Button(launch.warning.confirm) { onContinue(launch.game) }
+                            .secondDialogAnswer()
+                        Button("Add files") { showsRTPFiles = true }
+                    } else {
+                        Button(launch.warning.confirm) { onContinue(launch.game) }
+                    }
+                }
+            }
+    }
+}
+
+struct DeleteFailure: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
+struct LibraryFailureDialogs: ViewModifier {
+    @Binding var importAlert: ImportPipelineAlert?
+    @Binding var deleteFailure: DeleteFailure?
+
+    func body(content: Content) -> some View {
+        content
+            .empoDialog(item: $importAlert) { alert in
+                EmpoDialog(alert.title, emblem: "exclamationmark.triangle", message: Text(alert.message)) {
+                    Button("Got it") {}
+                }
+            }
+            .empoDialog(item: $deleteFailure) { failure in
+                EmpoDialog(
+                    failure.title, emblem: "exclamationmark.triangle", message: Text(failure.message)
+                ) {
+                    Button("Got it") {}
+                }
+            }
     }
 }
