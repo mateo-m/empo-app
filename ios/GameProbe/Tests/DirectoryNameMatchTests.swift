@@ -75,14 +75,18 @@ final class DirectoryNameMatchTests: XCTestCase {
         XCTAssertEqual(DirectoryNameMatch.preferringExisting(title, among: [folder]), folder)
     }
 
-    // Latin-1 reads 0x85 in these GBK bytes as a line break, where the
-    // old title ended.
-    func testLatin1ReadingOfAChineseTitleEndsAtALineBreak() throws {
+    // Cut to the folder name limit, the title ends in 黑暗 alone, which
+    // Shift-JIS reads as half-width kana. Only the whole title gives the
+    // old name of its save folder.
+    func testCutTitleFindsTheOldFolderOfTheWholeTitle() throws {
         guard Data.gb18030 != nil else {
             try skipOrFail("GB 18030 encoding is unavailable on this platform")
         }
-        let folder = GameFolderName.sanitize("¤É\u{82}·")
-        XCTAssertEqual(DirectoryNameMatch.preferringExisting("ど偡匼腜悼", among: [folder]), folder)
+        let title = String(repeating: "黑暗", count: 30) + "魂"
+        let folder = GameFolderName.sanitize(String(repeating: "ºÚ°µ", count: 30) + "»ê")
+        let name = GameFolderName.sanitize(title)
+        XCTAssertEqual(DirectoryNameMatch.preferringExisting(name, among: [folder], title: title), folder)
+        XCTAssertEqual(DirectoryNameMatch.preferringExisting(name, among: [folder]), name)
     }
 
     // GB 18030 reads these Big5 bytes, and GBK has the same two bytes.

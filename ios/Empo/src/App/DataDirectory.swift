@@ -284,9 +284,11 @@ enum DataDirectory {
 
         let fm = FileManager.default
         var url = sharedRootURL
+        let iniTitle = GameINI.gameTitle(at: container.gameURL)
         for component in components {
+            let title = iniTitle.flatMap { GameFolderName.sanitize($0) == component ? $0 : nil }
             var chosen = DirectoryNameMatch.preferringExisting(
-                component, among: fm.subdirectoryNames(at: url))
+                component, among: fm.subdirectoryNames(at: url), title: title)
             // Heal mojibake-era directory names in place. The
             // matcher keeps such a directory reachable even when
             // the rename fails (a concurrent session, an iCloud
@@ -295,6 +297,7 @@ enum DataDirectory {
             // the desktop save-sharing contract, not a defect.
             if chosen != component,
                 DirectoryNameMatch.legacyMojibakeRendering(of: component) == chosen
+                    || title.flatMap(DirectoryNameMatch.legacyFolderName(ofTitle:)) == chosen
             {
                 let legacyURL = url.appendingPathComponent(chosen, isDirectory: true)
                 let healedURL = url.appendingPathComponent(component, isDirectory: true)

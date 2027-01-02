@@ -105,6 +105,17 @@ final class DataLooseTextTests: XCTestCase {
         }
     }
 
+    // Shift-JIS cannot read 0xFC, and Windows-1252 gives "×", which is
+    // no letter. GB 18030 reads the bytes too, as 黮 and 譙.
+    func testWestern1252TitleThatShiftJISCannotReadStaysLatin1() throws {
+        for title in ["Müller×Schmidt", "Ürün×Über"] {
+            guard let cp1252 = title.data(using: .windowsCP1252) else {
+                try skipOrFail("Windows-1252 encoding is unavailable on this platform")
+            }
+            XCTAssertEqual(cp1252.decodeAsLooseText(), title)
+        }
+    }
+
     func testWindows1252INIWithADashCommentKeepsItsTitle() throws {
         let ini = "; ————————————\r\n[Game]\r\nTitle=Pokémon Empyrean\r\n"
         guard let cp1252 = ini.data(using: .windowsCP1252) else {

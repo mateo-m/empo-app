@@ -71,7 +71,7 @@ extension Data {
     ///      punctuation. Kanji-heavy input fails this test because
     ///      its lead bytes land on Windows-1252 symbols like "•"
     ///      and "†".
-    ///   4. Otherwise, keep the Shift-JIS decode, then GB 18030.
+    ///   4. Otherwise, keep the Shift-JIS decode.
     ///
     /// Latin-1 stays as the last resort: it maps every byte, so
     /// the function only returns nil for input no candidate can
@@ -99,9 +99,7 @@ extension Data {
             return cp1252
         }
 
-        return shiftJIS
-            ?? Self.gb18030.flatMap { String(data: self, encoding: $0) }
-            ?? String(data: self, encoding: .isoLatin1)
+        return shiftJIS ?? String(data: self, encoding: .isoLatin1)
     }
 
     /// The decode chain of v0.15 and before, kept so a folder named by

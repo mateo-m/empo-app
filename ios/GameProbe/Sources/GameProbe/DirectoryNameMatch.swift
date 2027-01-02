@@ -26,13 +26,19 @@ public enum DirectoryNameMatch {
     /// selectors. A title that carried one produced a directory
     /// with the selector in its name. The sanitizer now drops the
     /// selector, so the clean name must still find that directory.
-    public static func preferringExisting(_ name: String, among existing: [String]) -> String {
+    ///
+    /// `title` is the INI title `name` was made from, when it was.
+    public static func preferringExisting(
+        _ name: String, among existing: [String], title: String? = nil
+    ) -> String {
         if existing.contains(name) { return name }
         let key = name.lowercased()
         if let caseVariant = existing.sorted().first(where: { $0.lowercased() == key }) {
             return caseVariant
         }
-        if let legacy = legacyMojibakeRendering(of: name), existing.contains(legacy) {
+        if let legacy = [legacyMojibakeRendering(of: name), title.flatMap(legacyFolderName(ofTitle:))]
+            .compactMap({ $0 }).first(where: existing.contains)
+        {
             return legacy
         }
         if let invisible = existing.sorted().first(where: {
@@ -51,6 +57,15 @@ public enum DirectoryNameMatch {
         shiftJISRendering(of: name) ?? preGB18030Rendering(of: name)
     }
 
+    /// The folder name an old decode chain gave a game with this INI
+    /// title: the old reading of the whole title, cut to the folder name
+    /// limit afterwards. A cut title can read differently from the whole
+    /// one (黑暗 repeated reads as half-width kana), so only the whole
+    /// title finds the folder of a long title.
+    public static func legacyFolderName(ofTitle title: String) -> String? {
+        legacyMojibakeRendering(of: title).map(GameFolderName.sanitize)
+    }
+
     private static func shiftJISRendering(of name: String) -> String? {
         guard let bytes = name.data(using: .windowsCP1252),
             String(data: bytes, encoding: .utf8) == nil,
@@ -61,29 +76,13 @@ public enum DirectoryNameMatch {
     }
 
     /// The folder name that the decode chain of v0.15 and before gave
-    /// a title that the decoder reads as GB 18030 today. The bytes must
-    /// be GBK, the code page of a Chinese Game.ini: GB 18030 gives a
-    /// name outside it four bytes a letter, which no such file has. The
-    /// INI reader split lines on the next line character that Latin-1
-    /// reads in 0x85, so the old title ended there.
+    /// a title that the decoder reads as GB 18030 today.
     private static func preGB18030Rendering(of name: String) -> String? {
         guard let bytes = Data.gb18030.flatMap({ name.data(using: $0) }),
-            gbk.flatMap({ String(data: bytes, encoding: $0) }) != nil,
             bytes.decodeAsLooseText() == name,
-            let old = bytes.decodeAsLooseTextBeforeGB18030()?
-                .components(separatedBy: .newlines).first,
+            let old = bytes.decodeAsLooseTextBeforeGB18030(),
             case let folder = GameFolderName.sanitize(old), folder != name
         else { return nil }
         return folder
     }
-
-    private static let gbk: String.Encoding? = {
-        #if canImport(Darwin)
-        String.Encoding(
-            rawValue: CFStringConvertEncodingToNSStringEncoding(
-                CFStringEncoding(CFStringEncodings.GBK_95.rawValue)))
-        #else
-        nil
-        #endif
-    }()
 }
