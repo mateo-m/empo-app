@@ -1,5 +1,26 @@
 [
   {
+    "version": 7,
+    "appVersion": "0.15.1",
+    "items": [
+      {
+        "symbol": "gamecontroller",
+        "title": "Use Empo with a controller",
+        "detail": "You can now move through your library, menus, and settings with just a controller."
+      },
+      {
+        "symbol": "map",
+        "title": "RPG Maker 2000 and 2003",
+        "detail": "Empo now plays games made with RPG Maker 2000 and 2003. Import one the same way as any other game."
+      },
+      {
+        "symbol": "book",
+        "title": "Ren'Py games",
+        "detail": "Empo now plays visual novels made with Ren'Py. Import one the same way as any other game."
+      }
+    ]
+  },
+  {
     "version": 6,
     "appVersion": "0.12.6",
     "items": [

@@ -1440,6 +1440,366 @@
           }
         }
       }
+    },
+    "Use Empo with a controller" : {
+      "comment" : "Title of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo mit Controller bedienen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa Empo con un mando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise Empo avec une manette"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa Empo con un controller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントローラーでEmpoを操作"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컨트롤러로 Empo 사용하기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use o Empo com um controle"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo с геймпадом"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用手柄操作 Empo"
+          }
+        }
+      }
+    },
+    "You can now move through your library, menus, and settings with just a controller." : {
+      "comment" : "Text of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst dich jetzt nur mit einem Controller durch deine Bibliothek, Menüs und Einstellungen bewegen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora puedes moverte por tu biblioteca, los menús y los ajustes solo con un mando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peux maintenant parcourir ta bibliothèque, les menus et les réglages avec une simple manette."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora puoi muoverti nella libreria, nei menu e nelle impostazioni usando solo un controller."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリ、メニュー、設定をコントローラーだけで操作できるようになりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 컨트롤러만으로 보관함, 메뉴, 설정을 둘러볼 수 있어요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora você pode navegar pela biblioteca, pelos menus e pelos ajustes só com um controle."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Теперь по библиотеке, меню и настройкам можно перемещаться с одним только геймпадом."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在只用手柄就能浏览游戏库、菜单和设置。"
+          }
+        }
+      }
+    },
+    "RPG Maker 2000 and 2003" : {
+      "comment" : "Title of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 und 2003"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 y 2003"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 et 2003"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 e 2003"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000・2003"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 및 2003"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 e 2003"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 и 2003"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPG Maker 2000 和 2003"
+          }
+        }
+      }
+    },
+    "Empo now plays games made with RPG Maker 2000 and 2003. Import one the same way as any other game." : {
+      "comment" : "Text of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo spielt jetzt Spiele aus RPG Maker 2000 und 2003. Importiere sie wie jedes andere Spiel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes jugar en Empo a juegos hechos con RPG Maker 2000 y 2003. Impórtalos igual que cualquier otro juego."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo lance maintenant les jeux faits avec RPG Maker 2000 et 2003. Importe-les comme n'importe quel autre jeu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora Empo avvia i giochi creati con RPG Maker 2000 e 2003. Importali come qualsiasi altro gioco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EmpoでRPG Maker 2000と2003のゲームが遊べるようになりました。ほかのゲームと同じようにインポートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 Empo에서 RPG Maker 2000과 2003으로 만든 게임을 플레이할 수 있어요. 다른 게임과 똑같이 가져오면 돼요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora o Empo roda jogos feitos com RPG Maker 2000 e 2003. Importe do mesmo jeito que qualquer outro jogo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Теперь Empo запускает игры на RPG Maker 2000 и 2003. Импортируйте их так же, как любые другие игры."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo 现在可以玩 RPG Maker 2000 和 2003 制作的游戏了。导入方法和其他游戏一样。"
+          }
+        }
+      }
+    },
+    "Ren'Py games" : {
+      "comment" : "Title of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py-Spiele"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juegos de Ren'Py"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeux Ren'Py"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giochi Ren'Py"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Pyのゲーム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py 게임"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jogos de Ren'Py"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Игры на Ren'Py"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ren'Py 游戏"
+          }
+        }
+      }
+    },
+    "Empo now plays visual novels made with Ren'Py. Import one the same way as any other game." : {
+      "comment" : "Text of an item in the What's new sheet after an update.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo spielt jetzt Visual Novels aus Ren'Py. Importiere sie wie jedes andere Spiel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes jugar en Empo a novelas visuales hechas con Ren'Py. Impórtalas igual que cualquier otro juego."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo lance maintenant les visual novels faits avec Ren'Py. Importe-les comme n'importe quel autre jeu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora Empo avvia le visual novel create con Ren'Py. Importale come qualsiasi altro gioco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EmpoでRen'Pyのビジュアルノベルが遊べるようになりました。ほかのゲームと同じようにインポートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 Empo에서 Ren'Py로 만든 비주얼 노벨을 플레이할 수 있어요. 다른 게임과 똑같이 가져오면 돼요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora o Empo roda visual novels feitas com Ren'Py. Importe do mesmo jeito que qualquer outro jogo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Теперь Empo запускает визуальные новеллы на Ren'Py. Импортируйте их так же, как любые другие игры."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empo 现在可以玩 Ren'Py 制作的视觉小说了。导入方法和其他游戏一样。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
