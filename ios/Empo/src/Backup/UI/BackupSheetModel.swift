@@ -128,11 +128,15 @@ final class BackupSheetModel {
         let full = await resolve(.full, marks: marks ?? [])
         let slim = await resolve(.slim, marks: marks ?? [])
         let leftovers = await Self.leftovers(inside: container.url)
+        // A game can have thousands of save files.
+        let editor = await Task.detached {
+            marks.map { SaveFileEditorModel.from(slim, manualMarks: $0) }
+        }.value
         // A later read started meanwhile and holds newer marks.
         guard read == reads else { return }
         fullBytes = full.totalSize
         slimBytes = slim.totalSize
-        editor = marks.map { SaveFileEditorModel.from(slim, manualMarks: $0) }
+        self.editor = editor
         settingsUnread = marks == nil
         self.leftovers = leftovers
     }
