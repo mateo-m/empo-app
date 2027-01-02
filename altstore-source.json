@@ -23,6 +23,15 @@
       ],
       "versions": [
         {
+          "version": "0.15.1",
+          "buildVersion": "1038",
+          "date": "2027-01-02",
+          "localizedDescription": "New\n• Announce controller navigation, RPG Maker 2000 and 2003, and Ren'Py in what's new",
+          "downloadURL": "https://github.com/mateo-m/empo-app/releases/download/v0.15.1/Empo-ios.ipa",
+          "size": 165992450,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.15.0",
           "buildVersion": "1035",
           "date": "2027-01-02",
