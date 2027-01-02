@@ -205,11 +205,13 @@ enum ControllerFocusPlatform {
         case .right: offset.x += visible.width * stepFraction
         }
         let end = clamped(offset, in: scrollView)
-        // A move down must not pull back a scroll view that rests outside
-        // its limits.
-        switch direction {
-        case .up, .down: return CGPoint(x: scrollView.contentOffset.x, y: end.y)
-        case .left, .right: return CGPoint(x: end.x, y: scrollView.contentOffset.y)
+        // A scroll view can rest outside its limits, and a move must not
+        // pull it back.
+        return switch direction {
+        case .up: CGPoint(x: scrollView.contentOffset.x, y: min(end.y, scrollView.contentOffset.y))
+        case .down: CGPoint(x: scrollView.contentOffset.x, y: max(end.y, scrollView.contentOffset.y))
+        case .left: CGPoint(x: min(end.x, scrollView.contentOffset.x), y: scrollView.contentOffset.y)
+        case .right: CGPoint(x: max(end.x, scrollView.contentOffset.x), y: scrollView.contentOffset.y)
         }
     }
 

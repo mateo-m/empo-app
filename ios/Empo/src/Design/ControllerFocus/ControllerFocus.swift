@@ -424,6 +424,7 @@ final class ControllerFocus {
     /// The first input after a touch only shows the focus. B acts at once,
     /// because going back needs no focus.
     func handle(_ command: ControllerCommand) {
+        if isActive, doesNothing(command) { return }
         pendingMove = nil
         if command == .back, ControllerFocusPlatform.closeSystemScreen(in: window) { return }
         guard !isCovered else { return }
@@ -476,6 +477,13 @@ final class ControllerFocus {
         case .more: current.more?()
         case .back, .type: break
         }
+    }
+
+    /// A button that types does nothing on most screens. It must not stop a
+    /// move that waits for its scroll.
+    private func doesNothing(_ command: ControllerCommand) -> Bool {
+        guard case .type(let button) = command, let scope = topScope?.id else { return false }
+        return keyboards[scope] == nil && shortcuts[scope]?.action(of: button) == nil
     }
 
     /// Runs once a frame while a controller is connected. A new sheet's
@@ -874,9 +882,8 @@ final class ControllerFocus {
         .id
     }
 
-    /// A row can hold buttons of its own. Right or left goes from the row
-    /// to the nearest button on that side, then from button to button, and
-    /// from the last one back to the row.
+    /// A row can hold buttons of its own. Right or left goes through the
+    /// buttons and the row from side to side, with the row at its middle.
     static func nestedTarget(
         from origin: CGRect,
         direction: ControllerFocusDirection,
@@ -888,7 +895,7 @@ final class ControllerFocus {
         let inside = ahead.filter { origin.contains($0.frame) }
         if let nearest = inside.min(by: { middle($0.frame) < middle($1.frame) }) { return nearest.id }
         guard let row = ahead.first(where: { $0.frame.contains(origin) }) else { return nil }
-        let siblings = candidates.filter { $0.id != row.id && row.frame.contains($0.frame) }
+        let siblings = ahead.filter { row.frame.contains($0.frame) && middle($0.frame) < middle(row.frame) }
         return nextTarget(from: origin, direction: direction, candidates: siblings) ?? row.id
     }
 
