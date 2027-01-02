@@ -237,9 +237,12 @@ extension View {
     /// Opens a list at its selected row, and again when its rows load. Only
     /// a row near the screen exists, so a controller could not start on one
     /// that is further down.
-    func scrollsToSelection(_ row: some Hashable, rowCount: Int) -> some View {
+    func scrollsToSelection<Row: Hashable>(_ row: Row?, rowCount: Int) -> some View {
         ScrollViewReader { proxy in
-            onChange(of: rowCount, initial: true) { proxy.scrollTo(row, anchor: .center) }
+            onChange(of: rowCount, initial: true) {
+                // An optional is never equal to the ID of a row.
+                if let row { proxy.scrollTo(row, anchor: .center) }
+            }
         }
     }
 }

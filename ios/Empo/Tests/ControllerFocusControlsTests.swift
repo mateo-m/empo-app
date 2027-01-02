@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
 
+import GameProbe
 import SwiftUI
 import XCTest
 
@@ -107,18 +108,35 @@ final class ControllerFocusControlsTests: ControllerFocusTestCase {
         try await waitUntil { model.option == "opened" }
     }
 
-    func testALongListStartsAtItsSelectedRow() async throws {
-        let model = Model()
-        try await show(LongList(model: model, rowCount: 60))
-        focus.handle(.activate)
-        XCTAssertEqual(model.option, "50")
+    func testTheKeyListStartsAtTheKeyOfTheButton() async throws {
+        for code in ["KeyZ", "Digit4", "Backspace"] {
+            let scancode = try XCTUnwrap(KeyCodeTable.scancode(for: code))
+            var picked: [Int32] = []
+            try await show(KeyPickerList(scancode: scancode) { picked.append($0) })
+            focus.handle(.activate)
+            XCTAssertEqual(picked, [scancode], code)
+        }
     }
 
-    func testALongListWhoseRowsComeLaterStartsAtItsSelectedRow() async throws {
-        let model = Model()
-        try await show(LongList(model: model))
+    func testTheLayoutListStartsAtTheLayoutOfTheGame() async throws {
+        let store = LayoutProfilesManager.store
+        let tag = UUID().uuidString
+        let names = (10..<50).map { "\(tag) \($0)" }
+        let game = GameContainer(folderName: "layout-list-\(tag)")
+        defer {
+            for name in names { try? store.deleteProfile(name) }
+            try? FileManager.default.removeItem(at: game.url)
+        }
+        try FileManager.default.createDirectory(at: game.gameURL, withIntermediateDirectories: true)
+        for name in names {
+            try LayoutProfilesManager.createProfileFromBuiltins(rawName: name, keys: GameKey.standard)
+        }
+        try store.writePin(.profile(names[30]), forGameFolder: game.url)
+
+        try await show(LayoutProfilePickerSheet(container: game))
+        focus.handle(.move(.down))
         focus.handle(.activate)
-        XCTAssertEqual(model.option, "50")
+        XCTAssertEqual(store.loadPin(forGameFolder: game.url).pin, .profile(names[31]))
     }
 
     func testAMenuRunsTheChosenItemOnceItsSheetIsGoneAndBRunsNone() async throws {
@@ -256,23 +274,5 @@ private struct SegmentedHost: View {
         EmpoSegmentedPicker(
             "Option", selection: model.binding(\.option), options: ["a", "b", "c"]
         ) { Text(verbatim: $0) }
-    }
-}
-
-private struct LongList: View {
-    let model: Model
-    @State var rowCount = 0
-
-    var body: some View {
-        List {
-            Button(String("First")) { model.option = "first" }
-            ForEach(0..<rowCount, id: \.self) { row in
-                Button(String(row)) { model.option = String(row) }
-                    .buttonStyle(.empoPlain)
-                    .controllerFocusPriority(row == 50 ? .first : .normal)
-            }
-        }
-        .scrollsToSelection(50, rowCount: rowCount)
-        .onAppear { rowCount = 60 }
     }
 }
