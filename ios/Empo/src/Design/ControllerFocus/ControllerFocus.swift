@@ -801,13 +801,18 @@ final class ControllerFocus {
 
     // MARK: - Geometry
 
-    /// The target a move in `direction` reaches from `origin`. A candidate
-    /// must start past the middle of the origin and end past its far edge,
-    /// so a move never lands on a neighbor in the same row or on a card
-    /// around the origin. Among those, the one with the least distance
-    /// along the move wins, with three times the gap across the move
-    /// added, so a target in line beats a nearer one off to the side. Left
-    /// and right stay in the row while it has a target on that side.
+    /// Whether a move from `origin` may land on `target`. It must start past
+    /// the middle of the origin and end past its far edge, so a move never
+    /// lands on a neighbor in the same row or on a card around the origin.
+    private static func isAhead(_ target: AxisRect, of origin: AxisRect) -> Bool {
+        target.alongMin >= origin.alongMid && target.alongMax > origin.alongMax
+    }
+
+    /// The target a move in `direction` reaches from `origin`. Among the
+    /// ones ahead of it, the one with the least distance along the move
+    /// wins, with three times the gap across the move added, so a target in
+    /// line beats a nearer one off to the side. Left and right stay in the
+    /// row while it has a target on that side.
     static func nextTarget(
         from origin: CGRect,
         direction: ControllerFocusDirection,
@@ -817,7 +822,7 @@ final class ControllerFocus {
         return candidates.compactMap {
             candidate -> (id: ControllerFocusTargetID, score: CGFloat, frame: CGRect, leavesRow: Bool)? in
             let to = AxisRect(candidate.frame, direction)
-            guard to.alongMin >= from.alongMid, to.alongMax > from.alongMax else { return nil }
+            guard isAhead(to, of: from) else { return nil }
             let along = max(0, to.alongMin - from.alongMax)
             let across = max(0, max(from.crossMin, to.crossMin) - min(from.crossMax, to.crossMax))
             let offset = abs(from.crossMid - to.crossMid)
@@ -862,7 +867,8 @@ final class ControllerFocus {
         }
         guard direction == .down, isSpanned(destination) else { return nil }
         return candidates.filter {
-            isSpanned($0.frame) && $0.frame.minY < destination.midY && $0.frame.maxY > destination.midY
+            isSpanned($0.frame) && isAhead(AxisRect($0.frame, direction), of: AxisRect(origin, direction))
+                && $0.frame.minY < destination.midY && $0.frame.maxY > destination.midY
         }
         .min { readsBefore($0.frame, $1.frame) }?
         .id

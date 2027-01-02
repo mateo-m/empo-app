@@ -160,6 +160,15 @@ final class ControllerFocusTests: XCTestCase {
         XCTAssertEqual(focus.focusedID, middle.id)
     }
 
+    func testDownInsideACardGoesToItsNextControlAndNotToTheCard() {
+        let card = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        let top = CGRect(x: 0, y: 0, width: 400, height: 50)
+        let next = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 100, width: 400, height: 50))
+        XCTAssertEqual(
+            ControllerFocus.rowStart(from: top, to: next.frame, direction: .down, candidates: [card, next]),
+            next.id)
+    }
+
     func testRightEntersAButtonInsideARowAndLeftGoesBackToTheRow() {
         let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 400, height: 60))
         let button = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 10, width: 40, height: 40))
