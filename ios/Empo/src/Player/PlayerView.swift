@@ -281,7 +281,6 @@ struct PlayerView: View {
                 guard EngineState.shared.pauseRequest == nil, !layout.editSessionActive,
                     !ControllerFocus.shared.hasScopeOverRoot
                 else { return }
-                if input.controller.hasConnectedController { ControllerFocus.shared.activate() }
                 showMoreSheet = true
             }
             actions.toggleTouchControls = { toggleHideControls() }
@@ -290,6 +289,11 @@ struct PlayerView: View {
             }
             input.actionHandler = { id, pressed in
                 actions.handle(id, pressed: pressed)
+            }
+            input.controller.actionHandler = { id, pressed in
+                let isHandled = actions.handle(id, pressed: pressed)
+                if pressed, showMoreSheet { ControllerFocus.shared.activate() }
+                return isHandled
             }
             input.deviceLogHandler = { line in
                 layout.currentContainer?.appendLogLine(

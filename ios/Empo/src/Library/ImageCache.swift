@@ -219,6 +219,11 @@ final class ImageCache: @unchecked Sendable {
         }
     }
 
+    /// Goes up each time the image at `path` is replaced or deleted.
+    func generation(of path: String) -> Int {
+        generations.withLock { $0[path] ?? 0 }
+    }
+
     private static func sweepDisk(prefix: String, directory: URL) {
         let fm = FileManager.default
         if let items = try? fm.contentsOfDirectory(atPath: directory.path) {
@@ -235,7 +240,7 @@ final class ImageCache: @unchecked Sendable {
         if !force, let hit = cache.object(forKey: key) {
             return hit
         }
-        let generation = generations.withLock { $0[path] ?? 0 }
+        let generation = generation(of: path)
 
         let sourceBytes =
             (try? fm.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
@@ -258,7 +263,7 @@ final class ImageCache: @unchecked Sendable {
         // Return whatever the eviction's follow-up prewarm cached
         // (nil makes callers fall back to their placeholder until
         // the next load).
-        let current = generations.withLock { $0[path] ?? 0 }
+        let current = self.generation(of: path)
         guard current == generation else {
             return cache.object(forKey: key)
         }
@@ -278,7 +283,7 @@ final class ImageCache: @unchecked Sendable {
         // stale bytes cannot outlive the eviction. This can race a
         // newer load of the same key and drop ITS fresh entry too.
         // That only costs one extra decode on the next read.
-        let afterPublish = generations.withLock { $0[path] ?? 0 }
+        let afterPublish = self.generation(of: path)
         guard afterPublish == generation else {
             cache.removeObject(forKey: key)
             if let diskURL { try? fm.removeItem(at: diskURL) }

@@ -51,9 +51,14 @@ struct ControllerFocusScroll {
         return CGPoint(x: offset.x - origin.x, y: offset.y - origin.y)
     }
 
-    @MainActor var isDone: Bool {
-        guard let origin = scrollView?.contentView.bounds.origin else { return true }
-        return abs(origin.x - offset.x) < 0.5 && abs(origin.y - offset.y) < 0.5
+    @MainActor var isDone: Bool { scrollView == nil || animation.isDone }
+
+    fileprivate let animation = Animation()
+
+    /// Rows that go away can keep the scroll from its offset, so only the
+    /// animation knows its end.
+    fileprivate final class Animation: Sendable {
+        @MainActor var isDone = false
     }
 }
 
@@ -244,13 +249,16 @@ enum ControllerFocusPlatform {
     }
 
     private static func scroll(_ scrollView: NSScrollView, to offset: CGPoint) -> ControllerFocusScroll {
+        let scroll = ControllerFocusScroll(scrollView: scrollView, offset: offset)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.25
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             scrollView.contentView.animator().setBoundsOrigin(offset)
             scrollView.reflectScrolledClipView(scrollView.contentView)
+        } completionHandler: { [animation = scroll.animation] in
+            MainActor.assumeIsolated { animation.isDone = true }
         }
-        return ControllerFocusScroll(scrollView: scrollView, offset: offset)
+        return scroll
     }
 
     private static func canMove(_ scrollView: NSScrollView, _ direction: ControllerFocusDirection) -> Bool {

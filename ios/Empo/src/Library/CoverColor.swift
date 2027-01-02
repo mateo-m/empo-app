@@ -111,7 +111,11 @@ private struct CoverRingColorModifier: ViewModifier {
     /// start orange on each of them.
     @MainActor private static var known: [String: CoverColor?] = [:]
 
-    private var key: String { "\(revision)|\(path ?? "")" }
+    /// The generation is new when another game gets the same path.
+    private var key: String {
+        let generation = path.map(ImageCache.shared.generation) ?? 0
+        return "\(generation)|\(revision)|\(path ?? "")"
+    }
 
     private var color: Color {
         let cover = loaded?.key == key ? loaded?.color : Self.known[key].flatMap { $0 }
@@ -125,9 +129,11 @@ private struct CoverRingColorModifier: ViewModifier {
             .task(id: ControllerFocus.shared.isActive ? key : nil) {
                 guard ControllerFocus.shared.isActive, let path, Self.known[key] == nil else { return }
                 let key = key
-                let image = await ImageCache.shared.thumbnail(
-                    for: path, maxPixelSize: ImageCache.PixelBudget.cell)
-                let cover = await Task.detached { image?.cgImage.flatMap(CoverColor.init(of:)) }.value
+                guard
+                    let image = await ImageCache.shared.thumbnail(
+                        for: path, maxPixelSize: ImageCache.PixelBudget.cell)
+                else { return }
+                let cover = await Task.detached { image.cgImage.flatMap(CoverColor.init(of:)) }.value
                 Self.known[key] = .some(cover)
                 loaded = (key, cover)
             }

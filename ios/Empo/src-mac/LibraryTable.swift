@@ -35,8 +35,6 @@ struct LibraryTable: View {
                         ProgressView(value: game.importProgress)
                             .progressViewStyle(.linear)
                             .frame(maxWidth: 80)
-                            // The selected row is filled with the brand color.
-                            .tint(model.selection == game.id ? .white : .brand)
                     }
                 }
                 .opacity(game.isDeleting ? Alpha.disabled : 1)
@@ -44,8 +42,7 @@ struct LibraryTable: View {
                 .controllerFocusable(onFocus: { model.selection = game.id }, action: { model.play(game) })
                 .controllerFocusMoreMenu(game.title) { GameContextMenu(game: game, model: model) }
                 .controllerFocusPriority(model.selection == game.id ? .first : .normal)
-                // The focused row is selected, which fills it with the brand color.
-                .controllerFocusRingColor(.white)
+                .modifier(RowAccentModifier())
             }
             .width(min: 200, ideal: 320)
 
@@ -128,6 +125,17 @@ struct LibraryTable: View {
                     }
             }
         )
+    }
+}
+
+/// The selected row is filled with the brand color, but only while the table
+/// has the keyboard.
+private struct RowAccentModifier: ViewModifier {
+    @Environment(\.backgroundProminence) private var prominence
+
+    func body(content: Content) -> some View {
+        let accent: Color = prominence == .increased ? .white : .brand
+        content.tint(accent).controllerFocusRingColor(accent)
     }
 }
 

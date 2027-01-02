@@ -52,7 +52,9 @@ struct ControllerFocusScroll {
         }
         // Rows that come or go stop the scroll on its way.
         if #available(iOS 17.4, *) { return !scrollView.isScrollAnimating }
-        return false
+        let end = ControllerFocusPlatform.clamped(offset, in: scrollView)
+        return abs(scrollView.contentOffset.x - end.x) < 0.5
+            && abs(scrollView.contentOffset.y - end.y) < 0.5
     }
 }
 
@@ -415,7 +417,7 @@ enum ControllerFocusPlatform {
         return offset
     }
 
-    private static func clamped(_ offset: CGPoint, in scrollView: UIScrollView) -> CGPoint {
+    fileprivate static func clamped(_ offset: CGPoint, in scrollView: UIScrollView) -> CGPoint {
         let insets = scrollView.adjustedContentInset
         let size = scrollView.contentSize
         let bounds = scrollView.bounds.size

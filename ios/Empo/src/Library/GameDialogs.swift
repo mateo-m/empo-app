@@ -22,7 +22,11 @@ struct DeleteGameDialogs: ViewModifier {
                         )
                     ) {
                         Button("Keep importing", role: .cancel) {}
-                        Button("Stop import", role: .destructive) { onDelete(game) }
+                        // An import that ended meanwhile leaves a game that
+                        // nobody asked to delete.
+                        Button("Stop import", role: .destructive) {
+                            if game.isImporting { onDelete(game) }
+                        }
                     }
                 } else {
                     EmpoDialog("Delete this game?", emblem: "trash", message: message(for: game)) {
