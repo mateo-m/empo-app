@@ -37,6 +37,8 @@ enum ControllerCommand: Equatable {
     case back
     /// The Y button.
     case more
+    /// A button that only the controller keyboard uses.
+    case type(ControllerKeyboardShortcut)
 }
 
 /// One control a controller can focus. The view that registers it
@@ -116,15 +118,19 @@ final class ControllerFocus {
     /// A target of the top scope, or nil.
     private(set) var focusedID: ControllerFocusTargetID?
     private(set) var isActive = false
-    /// The SF Symbol of Y on the controller that pressed last. It is a
-    /// triangle on a PlayStation controller.
-    var moreSymbolName = "y.circle"
+    /// The SF Symbols of the buttons on the controller that pressed last.
+    /// Y is a triangle on a PlayStation controller.
+    var symbolNames: [PadButton: String] = [:]
     /// True while a game has the controller of a user who was navigating.
     @ObservationIgnored private var isYielded = false
 
     @ObservationIgnored weak var window: UIWindow?
     @ObservationIgnored private var targets: [ControllerFocusTargetID: Registration] = [:]
     @ObservationIgnored private var scopes: [ControllerFocusScopeID: ControllerFocusScope] = [:]
+    /// What the keyboard buttons do in each scope that shows the controller
+    /// keyboard. The content of a sheet appears before its scope opens.
+    @ObservationIgnored private var keyboards:
+        [ControllerFocusScopeID: (ControllerKeyboardShortcut) -> Void] = [:]
     @ObservationIgnored private var nextOrder = 0
     @ObservationIgnored private var pendingMove: PendingMove?
     /// The scrolls that bring the focused target into view.
@@ -156,6 +162,12 @@ final class ControllerFocus {
 
     private var topScope: ControllerFocusScope? { scopes.values.max { $0.order < $1.order } }
 
+    private var keyboard: ((ControllerKeyboardShortcut) -> Void)? {
+        topScope.flatMap { keyboards[$0.id] }
+    }
+
+    var showsKeyboard: Bool { keyboard != nil }
+
     // MARK: - Registration
 
     /// A new scope is the top one, so focus leaves the scope under it
@@ -173,6 +185,7 @@ final class ControllerFocus {
     }
 
     func closeScope(_ id: ControllerFocusScopeID) {
+        keyboards[id] = nil
         guard scopes.removeValue(forKey: id) != nil else { return }
         leavingStep = []
         pendingMove = nil
@@ -181,6 +194,16 @@ final class ControllerFocus {
             focusedID = nil
             resolveFocus()
         }
+    }
+
+    func setKeyboard(
+        _ keyboard: @escaping (ControllerKeyboardShortcut) -> Void, in scope: ControllerFocusScopeID
+    ) {
+        keyboards[scope] = keyboard
+    }
+
+    func symbolName(of button: PadButton) -> String {
+        symbolNames[button] ?? button.symbolName
     }
 
     /// Closes the sheet that covers the screen of `scope`.
@@ -234,6 +257,11 @@ final class ControllerFocus {
             back()
             return
         }
+        if let keyboard, let shortcut = command.shortcut {
+            isActive = true
+            if !ControllerFocusUIKit.isOpening(in: window) { keyboard(shortcut) }
+            return
+        }
         guard isActive, let current = focusedTarget else {
             isActive = true
             resolveFocus()
@@ -253,7 +281,7 @@ final class ControllerFocus {
         case .activate where current.isBack: pressBack(current)
         case .activate: current.activate()
         case .more: current.more?()
-        case .back: break
+        case .back, .type: break
         }
     }
 
@@ -392,6 +420,8 @@ final class ControllerFocus {
         let next =
             Self.nestedTarget(from: origin, direction: direction, candidates: frames)
             ?? Self.nextTarget(from: origin, direction: direction, candidates: frames)
+            ?? (keyboard == nil
+                ? nil : Self.wrappedTarget(from: origin, direction: direction, candidates: frames))
         guard let next, let target = targets[next]?.target else { return false }
         focus(target)
         return true
@@ -516,6 +546,18 @@ final class ControllerFocus {
         guard let row = ahead.first(where: { $0.frame.contains(origin) }) else { return nil }
         let siblings = candidates.filter { $0.id != row.id && row.frame.contains($0.frame) }
         return nextTarget(from: origin, direction: direction, candidates: siblings) ?? row.id
+    }
+
+    /// The far end of the origin's row, for a move past its end.
+    static func wrappedTarget(
+        from origin: CGRect,
+        direction: ControllerFocusDirection,
+        candidates: [(id: ControllerFocusTargetID, frame: CGRect)]
+    ) -> ControllerFocusTargetID? {
+        guard direction == .left || direction == .right else { return nil }
+        return candidates.filter { $0.frame.minY < origin.midY && $0.frame.maxY > origin.midY }
+            .min { AxisRect($0.frame, direction).alongMin < AxisRect($1.frame, direction).alongMin }?
+            .id
     }
 
     /// Reading order: rows top to bottom, each row leading to trailing.

@@ -291,6 +291,10 @@ struct TargetFormScreen: View {
                     .foregroundStyle(.secondary)
                 input(field)
                     .focused($focused, equals: field.name)
+                    .controllerKeyboard(
+                        LocalizedStringResource(String.LocalizationValue(field.label)),
+                        text: text(of: field), kind: keyboardKind(of: field)
+                    )
                     .submitLabel(field.name == typingFields.last ? .done : .next)
                     .onSubmit { next(after: field.name) }
                     .disabled(locked)
@@ -319,10 +323,23 @@ struct TargetFormScreen: View {
             set: { typed[field.name] = $0 ? "true" : "false" })
     }
 
-    @ViewBuilder private func input(_ field: TargetFormField) -> some View {
-        let text = Binding(
+    private func text(of field: TargetFormField) -> Binding<String> {
+        Binding(
             get: { typed[field.name] ?? "" },
             set: { typed[field.name] = $0 })
+    }
+
+    private func keyboardKind(of field: TargetFormField) -> ControllerKeyboardKind {
+        switch field.kind {
+        case .text where field.name == "label": .name
+        case .text, .toggle, .userName: .text
+        case .address: .address
+        case .password, .secret: .secret
+        }
+    }
+
+    @ViewBuilder private func input(_ field: TargetFormField) -> some View {
+        let text = text(of: field)
         let prompt = field.hint.isEmpty ? nil : Text(field.hint)
         switch field.kind {
         case .text where field.name == "label":

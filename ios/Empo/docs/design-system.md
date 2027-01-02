@@ -233,7 +233,8 @@ From top to bottom. Each part is optional, except the action.
 
 ### Tap targets
 
-- Everything that the user can tap is 44 pt tall or more.
+- Everything that the user can tap is 44 pt tall or more. The keys of the controller
+  keyboard are 36 pt in landscape, where five rows must fit without scrolling.
 - When a row has one action, the whole row is the button. The trailing chevron, link or
   checkmark is only decoration.
 
@@ -354,6 +355,12 @@ focus. The engine is in `ios/Empo/src/Design/ControllerFocus`.
 - A presses, B goes back, and Y opens the actions that a touch finds with a long press.
 - The ring has a small Y only when the control has more actions. The glyph follows the
   controller, so it is a triangle on a PlayStation controller.
+- iOS's keyboard takes no controller input. Give each text field `.controllerKeyboard`, so
+  A opens Empo's own. Use `SearchField` and not `.searchable`, because a controller cannot
+  focus a field that UIKit draws.
+- The keyboard changes the text with each key, and the text stays when it closes, as with
+  the iOS keyboard. The screen under it does not open the iOS keyboard on its own while a
+  controller is in use.
 - Give a long press menu to a control with `.empoContextMenu`, which adds Y.
 
 ## Voice

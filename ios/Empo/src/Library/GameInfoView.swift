@@ -18,6 +18,8 @@ struct GameInfoView: View {
     @State private var showArtworkPicker = false
     @State private var showBannerPicker = false
     @State private var isEditingTitle = false
+    /// The controller keyboard edits the title.
+    @State private var isTypingTitle = false
     @State private var titleScrollProgress: CGFloat = 0
     @State private var navBarBottomY: CGFloat = 0
     @State private var needsLibraryRefresh = false
@@ -388,7 +390,11 @@ struct GameInfoView: View {
                 } else {
                     Button {
                         editingTitle = metadata.customTitle ?? ""
-                        isEditingTitle = true
+                        if ControllerFocus.shared.isActive {
+                            isTypingTitle = true
+                        } else {
+                            isEditingTitle = true
+                        }
                     } label: {
                         VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text(displayTitle)
@@ -405,6 +411,9 @@ struct GameInfoView: View {
                     }
                     .buttonStyle(.empoPlain)
                     .accessibilityLabel("Edit game title")
+                    .controllerKeyboard(
+                        "Edit game title", isPresented: $isTypingTitle, text: $editingTitle, kind: .name,
+                        onDismiss: saveTitle)
                 }
 
                 Spacer(minLength: 0)
@@ -488,6 +497,10 @@ struct GameInfoView: View {
     private func finishEditingTitle() {
         guard isEditingTitle else { return }
         isEditingTitle = false
+        saveTitle()
+    }
+
+    private func saveTitle() {
         guard let container else { return }
         metadata = GameMetadata.saveCustomTitle(editingTitle, in: container)
         needsLibraryRefresh = true

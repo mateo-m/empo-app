@@ -107,8 +107,9 @@ enum ControllerFocusUIKit {
     static func scrollView(
         on root: UIView, without anchors: [UIView], thatMoves direction: ControllerFocusDirection
     ) -> UIScrollView? {
-        let controller = viewController(of: root).flatMap(navigationController(around:))?.topViewController
-        return descendants(of: controller?.view ?? root.superview ?? root)
+        let controller = viewController(of: root)
+        let page = controller.flatMap(navigationController(around:))?.topViewController ?? controller
+        return descendants(of: page?.view ?? root)
             .compactMap { $0 as? UIScrollView }
             .filter { scrollView in
                 scrollView.isScrollEnabled && canMove(scrollView, direction)

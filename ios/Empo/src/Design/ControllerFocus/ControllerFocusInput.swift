@@ -80,7 +80,7 @@ final class ControllerFocusInput: NSObject {
         pads[ObjectIdentifier(pad)] = nil
         sticks[ObjectIdentifier(pad)] = nil
         heldByPad[ObjectIdentifier(pad)] = nil
-        if let other = pads.values.first { nameMore(on: other) }
+        if let other = pads.values.first { nameButtons(on: other) }
         guard pads.isEmpty else { return }
         link?.invalidate()
         link = nil
@@ -94,14 +94,14 @@ final class ControllerFocusInput: NSObject {
         for (id, pad) in pads {
             let inputs = read(pad.physicalInputProfile, of: id)
             pressed.formUnion(inputs)
-            if !inputs.isSubset(of: heldByPad[id] ?? []) { nameMore(on: pad) }
+            if !inputs.isSubset(of: heldByPad[id] ?? []) { nameButtons(on: pad) }
             heldByPad[id] = inputs
         }
         let presses = PadInput.allCases.filter { pressed.contains($0) && !held.contains($0) }
         held = pressed
         if let repeating, !held.contains(repeating.input) {
             // The other arm of a diagonal push can still be down.
-            self.repeating = held.first(where: \.repeats).map { ($0, link.timestamp + Self.repeatDelay) }
+            self.repeating = held.first(where: repeats).map { ($0, link.timestamp + Self.repeatDelay) }
         }
         // A press during play stays the game's, even when a sheet opens
         // while the button is down.
@@ -111,10 +111,10 @@ final class ControllerFocusInput: NSObject {
             return
         }
         // Two arms of a D-pad pressed at once are one diagonal push.
-        let directions = presses.filter(\.repeats)
-        for input in presses where !input.repeats || input == directions.first {
+        let directions = presses.filter(\.isDirection)
+        for input in presses where !input.isDirection || input == directions.first {
             focus.handle(input.command)
-            if input.repeats { repeating = (input, link.timestamp + Self.repeatDelay) }
+            if repeats(input) { repeating = (input, link.timestamp + Self.repeatDelay) }
         }
         if let repeating, presses.isEmpty, link.timestamp >= repeating.at {
             focus.handle(repeating.input.command)
@@ -123,9 +123,24 @@ final class ControllerFocusInput: NSObject {
         focus.tick()
     }
 
-    private func nameMore(on pad: GCController) {
-        let name = pad.physicalInputProfile.buttons[GCInputButtonY]?.sfSymbolsName ?? "y.circle"
-        if focus.moreSymbolName != name { focus.moreSymbolName = name }
+    /// On the keyboard, X and the shoulder buttons delete and move through
+    /// text. Elsewhere they do nothing, and must not end the repeat of a
+    /// held direction.
+    private func repeats(_ input: PadInput) -> Bool {
+        switch input {
+        case .up, .down, .left, .right: true
+        case .button(let button):
+            focus.showsKeyboard && [.x, .leftShoulder, .rightShoulder].contains(button)
+        }
+    }
+
+    private func nameButtons(on pad: GCController) {
+        let buttons = pad.physicalInputProfile.buttons
+        let names = Dictionary(
+            uniqueKeysWithValues: PadButton.allCases.map { button in
+                (button, buttons[button.name]?.sfSymbolsName ?? button.symbolName)
+            })
+        if focus.symbolNames != names { focus.symbolNames = names }
     }
 
     private func read(_ profile: GCPhysicalInputProfile, of pad: ObjectIdentifier) -> Set<PadInput> {
@@ -140,8 +155,8 @@ final class ControllerFocusInput: NSObject {
             sticks[pad] = stickDirection(stick, engaged: sticks[pad])
             if let direction = sticks[pad] { pressed.insert(direction) }
         }
-        for input in PadInput.buttons {
-            if let name = input.buttonName, profile.buttons[name]?.isPressed == true { pressed.insert(input) }
+        for button in PadButton.allCases where profile.buttons[button.name]?.isPressed == true {
+            pressed.insert(.button(button))
         }
         return pressed
     }
@@ -156,10 +171,11 @@ final class ControllerFocusInput: NSObject {
     }
 }
 
-private enum PadInput: CaseIterable {
-    case up, down, left, right, a, b, y
+private enum PadInput: Hashable, CaseIterable {
+    case up, down, left, right
+    case button(PadButton)
 
-    static let buttons: [PadInput] = [.a, .b, .y]
+    static let allCases = [.up, .down, .left, .right] + PadButton.allCases.map(Self.button)
 
     var command: ControllerCommand {
         switch self {
@@ -167,23 +183,60 @@ private enum PadInput: CaseIterable {
         case .down: .move(.down)
         case .left: .move(.left)
         case .right: .move(.right)
-        case .a: .activate
-        case .b: .back
-        case .y: .more
+        case .button(let button): button.command
         }
     }
 
-    var repeats: Bool {
-        if case .move = command { return true }
-        return false
+    var isDirection: Bool {
+        if case .button = self { return false }
+        return true
     }
+}
 
-    var buttonName: String? {
+/// The buttons that do something in Empo's screens.
+enum PadButton: CaseIterable {
+    case a, b, x, y, leftShoulder, rightShoulder, leftTrigger, rightTrigger, menu
+
+    fileprivate var name: String {
         switch self {
         case .a: GCInputButtonA
         case .b: GCInputButtonB
+        case .x: GCInputButtonX
         case .y: GCInputButtonY
-        case .up, .down, .left, .right: nil
+        case .leftShoulder: GCInputLeftShoulder
+        case .rightShoulder: GCInputRightShoulder
+        case .leftTrigger: GCInputLeftTrigger
+        case .rightTrigger: GCInputRightTrigger
+        case .menu: GCInputButtonMenu
+        }
+    }
+
+    fileprivate var command: ControllerCommand {
+        switch self {
+        case .a: .activate
+        case .b: .back
+        case .x: .type(.delete)
+        case .y: .more
+        case .leftShoulder: .type(.caretLeft)
+        case .rightShoulder: .type(.caretRight)
+        case .leftTrigger: .type(.shift)
+        case .rightTrigger: .type(.symbols)
+        case .menu: .type(.done)
+        }
+    }
+
+    /// For a controller that names no symbol of its own.
+    var symbolName: String {
+        switch self {
+        case .a: "a.circle"
+        case .b: "b.circle"
+        case .x: "x.circle"
+        case .y: "y.circle"
+        case .leftShoulder: "lb.button.roundedbottom.horizontal"
+        case .rightShoulder: "rb.button.roundedbottom.horizontal"
+        case .leftTrigger: "lt.button.roundedtop.horizontal"
+        case .rightTrigger: "rt.button.roundedtop.horizontal"
+        case .menu: "line.3.horizontal.circle"
         }
     }
 }

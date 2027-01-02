@@ -44,6 +44,12 @@ struct LayoutProfilePickerSheet: View {
                 }
 
                 if !profiles.isEmpty {
+                    Section {
+                        SearchField("Search profiles", text: $searchText)
+                            .controllerFocusRingInside()
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                     Section("Profiles") {
                         ForEach(visibleProfiles, id: \.self) { name in
                             row(label: name, detail: nil, target: .profile(name))
@@ -51,7 +57,6 @@ struct LayoutProfilePickerSheet: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: "Search profiles")
             .navigationTitle("Layout profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -152,6 +157,15 @@ struct LayoutProfilesSettingsView: View {
                 }
             }
 
+            if !profiles.isEmpty {
+                Section {
+                    SearchField("Search profiles", text: $searchText)
+                        .controllerFocusRingInside()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
+
             if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                 Section {
                     EmpoNavigationLink {
@@ -184,7 +198,6 @@ struct LayoutProfilesSettingsView: View {
             }
         }
         .navigationTitle("Layout profiles")
-        .searchable(text: $searchText, prompt: "Search profiles")
         .animation(.default, value: visibleProfiles)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -222,6 +235,9 @@ struct LayoutProfilesSettingsView: View {
 
     private func reload() {
         profiles = LayoutProfilesManager.store.listProfiles()
+        // Without profiles the list hides the search field, and a search
+        // would still hide the built-in profile.
+        if profiles.isEmpty { searchText = "" }
         defaultName = LayoutProfilesManager.defaultProfileName
     }
 
@@ -736,6 +752,7 @@ private struct ProfileNameSheet: View {
                     .submitLabel(.done)
                     .onSubmit(submit)
                     .padding(Spacing.lg)
+                    .controllerKeyboard("Name", text: $name, kind: .name)
             }
             if let failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
@@ -746,7 +763,7 @@ private struct ProfileNameSheet: View {
         } footer: {
             SheetPrimaryButton(action, action: submit)
         }
-        .onAppear { isTyping = true }
+        .onAppear { isTyping = !ControllerFocus.shared.isActive }
         .onChange(of: name) { failure = nil }
     }
 

@@ -251,6 +251,7 @@ struct ButtonEditSheet: View {
                             Spacer()
                             TextField("e.g. Z", text: $labelText)
                                 .multilineTextAlignment(.trailing)
+                                .controllerKeyboard("Label", text: $labelText)
                                 .onChange(of: labelText) { _, newValue in
                                     if !labelEditSnapshotRecorded && newValue != button.label {
                                         layout.recordEditSnapshot()
