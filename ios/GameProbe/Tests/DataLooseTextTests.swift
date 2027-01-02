@@ -37,7 +37,8 @@ final class DataLooseTextTests: XCTestCase {
     }
 
     func testWindows1252FullINIDecodesCorrectly() throws {
-        let ini = "[Game]\r\nLibrary=RGSS104E.dll\r\nScripts=Data\\Scripts.rxdata\r\nTitle=Pokémon Empyrean\r\n"
+        let ini =
+            "[Game]\r\nLibrary=RGSS104E.dll\r\nScripts=Data\\Scripts.rxdata\r\nTitle=Pokémon Empyrean\r\n"
         guard let cp1252 = ini.data(using: .windowsCP1252) else {
             try skipOrFail("Windows-1252 encoding is unavailable on this platform")
         }
@@ -61,6 +62,26 @@ final class DataLooseTextTests: XCTestCase {
         }
         XCTAssertNil(String(data: sjis, encoding: .utf8))
         XCTAssertEqual(sjis.decodeAsLooseText(), title)
+    }
+
+    // Each GBK letter is two high bytes, and Windows-1252 reads each
+    // byte as a Latin character: 黑暗灵魂 became "ºÚ°µÁé»ê".
+    func testGBKTitleDecodesAsChinese() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        let gbk = Data([
+            0xBA, 0xDA, 0xB0, 0xB5, 0xC1, 0xE9, 0xBB, 0xEA, 0x32, 0xC0, 0xE4, 0xBA, 0xFC, 0xB0, 0xE6,
+        ])
+        XCTAssertEqual(gbk.decodeAsLooseText(), "黑暗灵魂2冷狐版")
+    }
+
+    func testWestern1252TitleWithAccentsInARowStaysWestern() throws {
+        let title = "Süße Träume"
+        guard let cp1252 = title.data(using: .windowsCP1252) else {
+            try skipOrFail("Windows-1252 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(cp1252.decodeAsLooseText(), title)
     }
 
     func testArbitraryHighBytesNeverDecodeToNil() {

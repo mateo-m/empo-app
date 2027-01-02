@@ -35,8 +35,8 @@ extension Data {
     }
 
     /// Decodes bytes as text: UTF-8 first, then Shift-JIS or
-    /// Windows-1252, then Latin-1. This applies to Game.ini, loose
-    /// `.rb` scripts, and similar files.
+    /// Windows-1252, then GB 18030, then Latin-1. This applies to
+    /// Game.ini, loose `.rb` scripts, and similar files.
     ///
     /// UTF-8 is strict, so valid UTF-8 (including pure ASCII) never
     /// reaches the fallbacks. The hard case is a file that is valid
@@ -64,8 +64,13 @@ extension Data {
     ///      letter, a combining mark, a space, or common
     ///      punctuation. Kanji-heavy input fails this test because
     ///      its lead bytes land on Windows-1252 symbols like "•"
-    ///      and "†".
-    ///   3. Otherwise, keep the Shift-JIS decode.
+    ///      and "†". Chinese input must fail it too. Both bytes
+    ///      of a common GBK letter are above 0xA0, where
+    ///      Windows-1252 has accented letters and signs like "°",
+    ///      so two Chinese letters read as four such characters
+    ///      in a row ("黑暗" as "ºÚ°µ"). Western text does not
+    ///      have four in a row.
+    ///   3. Otherwise, keep the Shift-JIS decode, then GB 18030.
     ///
     /// Latin-1 stays as the last resort: it maps every byte, so
     /// the function only returns nil for input no candidate can
@@ -86,8 +91,21 @@ extension Data {
             return cp1252
         }
 
-        return shiftJIS ?? String(data: self, encoding: .isoLatin1)
+        return shiftJIS
+            ?? Self.gb18030.flatMap { String(data: self, encoding: $0) }
+            ?? String(data: self, encoding: .isoLatin1)
     }
+
+    /// The Chinese Windows code page, GBK, is a subset of GB 18030.
+    static let gb18030: String.Encoding? = {
+        #if canImport(Darwin)
+        String.Encoding(
+            rawValue: CFStringConvertEncodingToNSStringEncoding(
+                CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
+        #else
+        nil
+        #endif
+    }()
 
     private static func looksJapanese(_ text: String) -> Bool {
         var halfWidthRun = 0
@@ -114,6 +132,15 @@ extension Data {
     )
 
     private static func looksWestern(_ text: String) -> Bool {
+        var nonASCIIRun = 0
+        for scalar in text.unicodeScalars {
+            nonASCIIRun = scalar.isASCII ? 0 : nonASCIIRun + 1
+            if nonASCIIRun >= 4 { return false }
+        }
+        return hasOnlyWesternCharacters(text)
+    }
+
+    static func hasOnlyWesternCharacters(_ text: String) -> Bool {
         text.unicodeScalars.allSatisfy { scalar in
             if scalar.isASCII { return true }
             switch scalar.properties.generalCategory {

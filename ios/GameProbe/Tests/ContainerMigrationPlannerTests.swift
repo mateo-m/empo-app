@@ -232,6 +232,16 @@ final class ContainerMigrationPlannerTests: XCTestCase {
             "Pokémon Empyrean")
     }
 
+    func testChineseMojibakeFolderRenamesToCorrectedTitle() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(
+            ContainerMigrationPlanner.mojibakeRenameTarget(
+                folderName: "ºÚ°µÁé»ê2Àäºü°æ", title: "黑暗灵魂2冷狐版"),
+            "黑暗灵魂2冷狐版")
+    }
+
     func testCorrectlyNamedFolderIsNotARenameCandidate() {
         XCTAssertNil(
             ContainerMigrationPlanner.mojibakeRenameTarget(

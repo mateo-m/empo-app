@@ -48,6 +48,20 @@ final class DirectoryNameMatchTests: XCTestCase {
             "Pok駑on Empyrean")
     }
 
+    func testWindows1252ReadingOfAChineseTitleIsReused() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(
+            DirectoryNameMatch.preferringExisting("黑暗灵魂2冷狐版", among: ["ºÚ°µÁé»ê2Àäºü°æ"]),
+            "ºÚ°µÁé»ê2Àäºü°æ")
+    }
+
+    func testJapaneseNamesHaveNoMojibakeRendering() {
+        XCTAssertNil(DirectoryNameMatch.legacyMojibakeRendering(of: "ポケットモンスター"))
+        XCTAssertNil(DirectoryNameMatch.legacyMojibakeRendering(of: "勇者"))
+    }
+
     func testCorrectDirectoryWinsOverMojibakeVariant() {
         XCTAssertEqual(
             DirectoryNameMatch.preferringExisting(

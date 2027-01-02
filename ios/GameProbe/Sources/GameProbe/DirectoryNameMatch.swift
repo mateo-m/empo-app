@@ -17,10 +17,10 @@ public enum DirectoryNameMatch {
     /// matches). Otherwise the first existing case-insensitive
     /// variant, picked in sorted order so the choice is stable
     /// across launches. Otherwise an existing mojibake variant
-    /// from the era when `decodeAsLooseText` decoded Windows-1252
-    /// INI titles as Shift-JIS ("Pokémon" -> "Pok駑on"). Installs
-    /// from that era hold saves under the mojibake name, and the
-    /// corrected title must keep pointing at them.
+    /// from an era when `decodeAsLooseText` misread INI titles
+    /// (`legacyMojibakeRendering`). Installs from that era hold
+    /// saves under the mojibake name, and the corrected title must
+    /// keep pointing at them.
     ///
     /// The last rule does the same job for invisible variation
     /// selectors. A title that carried one produced a directory
@@ -43,14 +43,31 @@ public enum DirectoryNameMatch {
         return name
     }
 
-    /// The name a Windows-1252 title got under the old decode
-    /// chain: its Windows-1252 bytes read back as Shift-JIS. Nil
-    /// when the round trip fails or changes nothing.
+    /// The name a title got under an old decode chain. A Windows-1252
+    /// title read back as Shift-JIS, and a Chinese title read as
+    /// Windows-1252 ("黑暗灵魂" -> "ºÚ°µÁé»ê"). Nil when the round trip
+    /// fails or changes nothing.
     public static func legacyMojibakeRendering(of name: String) -> String? {
+        shiftJISRendering(of: name) ?? windows1252Rendering(of: name)
+    }
+
+    private static func shiftJISRendering(of name: String) -> String? {
         guard let bytes = name.data(using: .windowsCP1252),
             String(data: bytes, encoding: .utf8) == nil,
             let mojibake = String(data: bytes, encoding: .shiftJIS),
             mojibake != name
+        else { return nil }
+        return mojibake
+    }
+
+    /// Only for a name the decoder reads as GB 18030 today, and whose
+    /// Windows-1252 reading the old decoder took.
+    private static func windows1252Rendering(of name: String) -> String? {
+        guard let bytes = Data.gb18030.flatMap({ name.data(using: $0) }),
+            bytes.decodeAsLooseText() == name,
+            let mojibake = String(data: bytes, encoding: .windowsCP1252),
+            mojibake != name,
+            Data.hasOnlyWesternCharacters(mojibake)
         else { return nil }
         return mojibake
     }
