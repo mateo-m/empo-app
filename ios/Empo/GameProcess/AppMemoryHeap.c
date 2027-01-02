@@ -126,6 +126,8 @@ bool EmpoUseHeap(void *start, size_t size) {
     mi_option_set(mi_option_arena_reserve, 0);
     // A realloc to this size or more would move the block to memory of this process.
     mi_option_set(mi_option_remap_threshold, 0);
+    // A realloc of memory of this process would grow it there instead of moving it to the block.
+    mi_option_set(mi_option_os_extend, 0);
     // Before mimalloc takes the block: on false, the caller frees it.
     malloc_zone_t **zones = NULL;
     unsigned count = 0;
