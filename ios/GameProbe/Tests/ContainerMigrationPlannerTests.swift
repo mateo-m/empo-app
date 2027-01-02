@@ -242,6 +242,17 @@ final class ContainerMigrationPlannerTests: XCTestCase {
             "黑暗灵魂2冷狐版")
     }
 
+    // Windows-1252 reads "¼" in this title, which is no letter, so the
+    // old decoder fell back to Latin-1.
+    func testLatin1EraChineseFolderRenamesToCorrectedTitle() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(
+            ContainerMigrationPlanner.mojibakeRenameTarget(folderName: "Å®ÉñÒìÎÅÂ¼", title: "女神异闻录"),
+            "女神异闻录")
+    }
+
     func testCorrectlyNamedFolderIsNotARenameCandidate() {
         XCTAssertNil(
             ContainerMigrationPlanner.mojibakeRenameTarget(

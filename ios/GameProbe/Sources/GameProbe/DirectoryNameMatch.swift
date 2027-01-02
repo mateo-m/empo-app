@@ -45,10 +45,10 @@ public enum DirectoryNameMatch {
 
     /// The name a title got under an old decode chain. A Windows-1252
     /// title read back as Shift-JIS, and a Chinese title read as
-    /// Windows-1252 ("黑暗灵魂" -> "ºÚ°µÁé»ê"). Nil when the round trip
-    /// fails or changes nothing.
+    /// Windows-1252 or Latin-1 ("黑暗灵魂" -> "ºÚ°µÁé»ê"). Nil when the
+    /// round trip fails or changes nothing.
     public static func legacyMojibakeRendering(of name: String) -> String? {
-        shiftJISRendering(of: name) ?? windows1252Rendering(of: name)
+        shiftJISRendering(of: name) ?? preGB18030Rendering(of: name)
     }
 
     private static func shiftJISRendering(of name: String) -> String? {
@@ -60,15 +60,14 @@ public enum DirectoryNameMatch {
         return mojibake
     }
 
-    /// Only for a name the decoder reads as GB 18030 today, and whose
-    /// Windows-1252 reading the old decoder took.
-    private static func windows1252Rendering(of name: String) -> String? {
+    /// The folder name that the decode chain of v0.15 and before gave
+    /// a title that the decoder reads as GB 18030 today.
+    private static func preGB18030Rendering(of name: String) -> String? {
         guard let bytes = Data.gb18030.flatMap({ name.data(using: $0) }),
             bytes.decodeAsLooseText() == name,
-            let mojibake = String(data: bytes, encoding: .windowsCP1252),
-            mojibake != name,
-            Data.hasOnlyWesternCharacters(mojibake)
+            let old = bytes.decodeAsLooseTextBeforeGB18030(),
+            case let folder = GameFolderName.sanitize(old), folder != name
         else { return nil }
-        return mojibake
+        return folder
     }
 }

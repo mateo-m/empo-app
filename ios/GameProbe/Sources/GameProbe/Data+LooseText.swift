@@ -34,8 +34,8 @@ extension Data {
             && !utf8.utf8.contains { 0x80...0xA0 ~= $0 }
     }
 
-    /// Decodes bytes as text: UTF-8 first, then Shift-JIS or
-    /// Windows-1252, then GB 18030, then Latin-1. This applies to
+    /// Decodes bytes as text: UTF-8 first, then Shift-JIS, GB 18030
+    /// or Windows-1252, then Latin-1. This applies to
     /// Game.ini, loose `.rb` scripts, and similar files.
     ///
     /// UTF-8 is strict, so valid UTF-8 (including pure ASCII) never
@@ -59,18 +59,19 @@ extension Data {
     ///      A run of half-width kana counts too, but only a run:
     ///      one half-width kana is what a stray accented capital
     ///      (0xA1-0xDF) decodes to.
-    ///   2. Otherwise, prefer Windows-1252 when every non-ASCII
+    ///   2. Otherwise, prefer GB 18030 when every high byte pairs
+    ///      into a GB 2312 letter and two such letters stand
+    ///      together, and Shift-JIS fails or gives half-width kana.
+    ///      Shift-JIS reads GB 2312 lead bytes below 0xE0 as
+    ///      half-width kana, and a Western title has no such pairs
+    ///      in a row ("…", "—" and the no-break space are below 0xA1).
+    ///   3. Otherwise, prefer Windows-1252 when every non-ASCII
     ///      character it yields is plausible in Western text: a
     ///      letter, a combining mark, a space, or common
     ///      punctuation. Kanji-heavy input fails this test because
     ///      its lead bytes land on Windows-1252 symbols like "•"
-    ///      and "†". Chinese input must fail it too. Both bytes
-    ///      of a common GBK letter are above 0xA0, where
-    ///      Windows-1252 has accented letters and signs like "°",
-    ///      so two Chinese letters read as four such characters
-    ///      in a row ("黑暗" as "ºÚ°µ"). Western text does not
-    ///      have four in a row.
-    ///   3. Otherwise, keep the Shift-JIS decode, then GB 18030.
+    ///      and "†".
+    ///   4. Otherwise, keep the Shift-JIS decode, then GB 18030.
     ///
     /// Latin-1 stays as the last resort: it maps every byte, so
     /// the function only returns nil for input no candidate can
@@ -85,8 +86,15 @@ extension Data {
             return shiftJIS
         }
 
+        if looksChinese,
+            shiftJIS?.unicodeScalars.contains(where: { (0xFF61...0xFF9F).contains($0.value) }) ?? true,
+            let gb = Self.gb18030.flatMap({ String(data: self, encoding: $0) })
+        {
+            return gb
+        }
+
         if let cp1252 = String(data: self, encoding: .windowsCP1252),
-            Self.looksWestern(cp1252)
+            Self.hasOnlyWesternCharacters(cp1252)
         {
             return cp1252
         }
@@ -94,6 +102,45 @@ extension Data {
         return shiftJIS
             ?? Self.gb18030.flatMap { String(data: self, encoding: $0) }
             ?? String(data: self, encoding: .isoLatin1)
+    }
+
+    /// The decode chain of v0.15 and before, kept so a folder named by
+    /// it can be found again.
+    func decodeAsLooseTextBeforeGB18030() -> String? {
+        if let utf8 = String(data: self, encoding: .utf8) { return utf8 }
+        let shiftJIS = String(data: self, encoding: .shiftJIS)
+        if let shiftJIS, Self.looksJapanese(shiftJIS) { return shiftJIS }
+        if let cp1252 = String(data: self, encoding: .windowsCP1252),
+            Self.hasOnlyWesternCharacters(cp1252)
+        {
+            return cp1252
+        }
+        return shiftJIS ?? String(data: self, encoding: .isoLatin1)
+    }
+
+    /// Every high byte pairs into a GB 2312 letter (both bytes 0xA1-0xFE),
+    /// and two such letters stand together at least once. 0x80-0xA0 never
+    /// appear, so "…", "—", "’", "™" and the no-break space keep a title
+    /// Western.
+    var looksChinese: Bool {
+        var index = startIndex
+        var pairRun = 0
+        var sawRun = false
+        while index < endIndex {
+            let byte = self[index]
+            if byte < 0x80 {
+                pairRun = 0
+                index += 1
+                continue
+            }
+            let next = index + 1
+            guard (0xA1...0xF7).contains(byte), next < endIndex, (0xA1...0xFE).contains(self[next])
+            else { return false }
+            pairRun += 1
+            if pairRun >= 2 { sawRun = true }
+            index += 2
+        }
+        return sawRun
     }
 
     /// The Chinese Windows code page, GBK, is a subset of GB 18030.
@@ -130,15 +177,6 @@ extension Data {
     private static let westernPunctuation = Set<Unicode.Scalar>(
         "’–—…€°©®™«»¡¿·±¢£¥§¶".unicodeScalars
     )
-
-    private static func looksWestern(_ text: String) -> Bool {
-        var nonASCIIRun = 0
-        for scalar in text.unicodeScalars {
-            nonASCIIRun = scalar.isASCII ? 0 : nonASCIIRun + 1
-            if nonASCIIRun >= 4 { return false }
-        }
-        return hasOnlyWesternCharacters(text)
-    }
 
     static func hasOnlyWesternCharacters(_ text: String) -> Bool {
         text.unicodeScalars.allSatisfy { scalar in

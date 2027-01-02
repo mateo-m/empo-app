@@ -84,6 +84,25 @@ final class DataLooseTextTests: XCTestCase {
         XCTAssertEqual(cp1252.decodeAsLooseText(), title)
     }
 
+    // "…" and the no-break space are 0x85 and 0xA0 in Windows-1252,
+    // below every GB 2312 byte, so a run of them stays Western.
+    func testWestern1252PunctuationRunsStayWestern() throws {
+        for title in ["Dreams…………", "Café\u{A0}«\u{A0}Noir\u{A0}»", "Jäääär"] {
+            guard let cp1252 = title.data(using: .windowsCP1252) else {
+                try skipOrFail("Windows-1252 encoding is unavailable on this platform")
+            }
+            XCTAssertEqual(cp1252.decodeAsLooseText(), title)
+        }
+    }
+
+    func testWindows1252INIWithADashCommentKeepsItsTitle() throws {
+        let ini = "; ————————————\r\n[Game]\r\nTitle=Pokémon Empyrean\r\n"
+        guard let cp1252 = ini.data(using: .windowsCP1252) else {
+            try skipOrFail("Windows-1252 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(cp1252.decodeAsLooseText(), ini)
+    }
+
     func testArbitraryHighBytesNeverDecodeToNil() {
         // 0xFF is invalid as UTF-8 here and invalid as a Shift-JIS
         // lead byte. The Latin-1 fallback maps every byte.
