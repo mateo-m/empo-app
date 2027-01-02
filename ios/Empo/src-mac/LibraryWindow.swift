@@ -249,7 +249,7 @@ private struct LibraryDialogs: ViewModifier {
         content
             .modifier(
                 DeleteGameDialogs(
-                    game: $model.gameToDelete,
+                    deletion: $model.gameToDelete,
                     saveRescueFailures: $model.saveRescueFailures,
                     onDelete: { model.delete($0) },
                     onDeleteDiscardingSaves: { model.delete($0, discardingSaves: true) }

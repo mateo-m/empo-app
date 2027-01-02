@@ -33,7 +33,7 @@ struct GameHeroCard: View {
     let heroNamespace: Namespace.ID
     let appState: AppState
     let onTap: () -> Void
-    @Binding var gameToDelete: GameEntry?
+    @Binding var gameToDelete: GameDeletion?
     @Binding var gameForSettings: GameEntry?
     @Binding var gameForInfo: GameEntry?
 

@@ -38,6 +38,37 @@ final class DialogTests: ControllerFocusTestCase {
         XCTAssertEqual(model.answers, [])
     }
 
+    func testStopImportDoesNotDeleteAGameWhoseImportEnded() async throws {
+        let game = GameEntry(
+            id: "game", container: nil, title: "Game", artworkPath: nil, status: .importing)
+        let model = DeletionModel()
+        try await show(DeletionHost(model: model))
+        model.deletion = GameDeletion(game)
+        try await waitUntil { isOpen }
+        game.status = .ready
+        window.layoutIfNeeded()
+
+        focus.tick()
+        focus.handle(.move(.right))
+        focus.handle(.activate)
+        try await waitUntil { model.deletion == nil }
+        XCTAssertEqual(model.deleted, [])
+    }
+
+    func testDeleteRemovesTheGame() async throws {
+        let game = GameEntry(id: "game", container: nil, title: "Game", artworkPath: nil)
+        let model = DeletionModel()
+        try await show(DeletionHost(model: model))
+        model.deletion = GameDeletion(game)
+        try await waitUntil { isOpen }
+
+        focus.tick()
+        focus.handle(.move(.right))
+        focus.handle(.activate)
+        try await waitUntil { model.deletion == nil }
+        XCTAssertEqual(model.deleted, ["game"])
+    }
+
     func testTheNextQuestionComesAfterTheFirstOne() async throws {
         let model = Model()
         model.next = ["Play again"]
@@ -296,6 +327,25 @@ extension View {
                 }
             }
         }
+    }
+}
+
+@MainActor
+@Observable
+private final class DeletionModel {
+    var deletion: GameDeletion?
+    @ObservationIgnored var deleted: [String] = []
+}
+
+private struct DeletionHost: View {
+    @Bindable var model: DeletionModel
+
+    var body: some View {
+        Button("Under the dialog") {}
+            .modifier(
+                DeleteGameDialogs(
+                    deletion: $model.deletion, saveRescueFailures: .constant([]),
+                    onDelete: { model.deleted.append($0.id) }, onDeleteDiscardingSaves: { _ in }))
     }
 }
 

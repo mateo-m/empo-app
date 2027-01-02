@@ -3,35 +3,48 @@
 
 import SwiftUI
 
+/// An import can end while its dialog is open. The dialog still asks what
+/// it asked first, so "Stop import" never turns into "Delete" under a press.
+struct GameDeletion: Identifiable {
+    let game: GameEntry
+    let stopsImport: Bool
+    var id: String { game.id }
+
+    init(_ game: GameEntry) {
+        self.game = game
+        stopsImport = game.isImporting
+    }
+}
+
 struct DeleteGameDialogs: ViewModifier {
-    @Binding var game: GameEntry?
+    @Binding var deletion: GameDeletion?
     @Binding var saveRescueFailures: [GameEntry]
     let onDelete: (GameEntry) -> Void
     let onDeleteDiscardingSaves: (GameEntry) -> Void
 
     func body(content: Content) -> some View {
         content
-            .empoDialog(item: $game) { game in
-                if game.isImporting {
+            .empoDialog(item: $deletion) { deletion in
+                if deletion.stopsImport {
                     // For an update, the installed game stays, so the text
                     // must not promise to remove files.
                     EmpoDialog(
                         "Stop import?", emblem: "stop.circle",
                         message: Text(
-                            "This stops importing \"\(game.title)\". If you were updating a game you already have, that copy stays as it is."
+                            "This stops importing \"\(deletion.game.title)\". If you were updating a game you already have, that copy stays as it is."
                         )
                     ) {
                         Button("Keep importing", role: .cancel) {}
                         // An import that ended meanwhile leaves a game that
                         // nobody asked to delete.
                         Button("Stop import", role: .destructive) {
-                            if game.isImporting { onDelete(game) }
+                            if deletion.game.isImporting { onDelete(deletion.game) }
                         }
                     }
                 } else {
-                    EmpoDialog("Delete this game?", emblem: "trash", message: message(for: game)) {
+                    EmpoDialog("Delete this game?", emblem: "trash", message: message(for: deletion.game)) {
                         Button("Cancel", role: .cancel) {}
-                        Button("Delete", role: .destructive) { onDelete(game) }
+                        Button("Delete", role: .destructive) { onDelete(deletion.game) }
                     }
                 }
             }
