@@ -93,6 +93,22 @@ final class ControllerFocusAppKitTests: XCTestCase {
         XCTAssertNotNil(place.view?.window)
     }
 
+    func testBClosesTheWindowThatPicksAFile() {
+        window.orderFront(nil)
+        defer { window.close() }
+        window.isReleasedWhenClosed = false
+        let panel = NSOpenPanel()
+        var answer: NSApplication.ModalResponse?
+        panel.beginSheetModal(for: window) { answer = $0 }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+        XCTAssertIdentical(window.attachedSheet, panel)
+
+        XCTAssertTrue(ControllerFocusPlatform.closeSystemScreen(in: panel))
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+        XCTAssertEqual(answer, .cancel)
+        XCTAssertNil(window.attachedSheet)
+    }
+
     private func show(_ content: some View) {
         let window = NSWindow(
             contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled],
