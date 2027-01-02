@@ -92,7 +92,7 @@ custom_rules:
   # wrappers.
   # scripts/controller-focus-codemod.sh moves old code.
   controller_focus_sheet:
-    included: ".*/ios/Empo/src(-mac)?/.*"
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
     excluded: ".*/src/Design/.*"
     name: "Sheet without controller focus"
     regex: '\.(sheet|fullScreenCover)\(\s*(isPresented|item)\s*:'
@@ -102,7 +102,7 @@ custom_rules:
   # A system button style draws no focus ring and a controller can't
   # press the button.
   controller_focus_plain_button:
-    included: ".*/ios/Empo/src(-mac)?/.*"
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
     excluded: ".*/src/Design/.*"
     name: "System button style without controller focus"
     regex: '\.buttonStyle\(\s*(\.(plain|bordered|borderedProminent|borderless|glass|glassProminent)\b|(Plain|Bordered|BorderedProminent|Borderless|Glass|GlassProminent)ButtonStyle\()'
@@ -112,7 +112,7 @@ custom_rules:
   # A controller can't use these system controls. The Empo versions look
   # the same and add a way in for the controller.
   controller_focus_control:
-    included: ".*/ios/Empo/src(-mac)?/.*"
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
     excluded: ".*/(src/Design/.*|src-mac/LibraryCommands\\.swift)"
     name: "System control without controller focus"
     regex: '\b(NavigationLink|Picker|Slider|Stepper|Menu|DisclosureGroup)\s*[({]|\b(TapGesture|UITapGestureRecognizer)\(|\.(contextMenu|swipeActions|onTapGesture)\b'
@@ -121,7 +121,7 @@ custom_rules:
     severity: error
   # A controller can't press a system alert, and it does not look like Empo.
   controller_focus_dialog:
-    included: ".*/ios/Empo/src(-mac)?/.*"
+    included: ".*/ios/Empo/src(-mac|-player)?/.*"
     excluded: ".*/src/Design/.*"
     name: "System alert"
     regex: '\.(alert|confirmationDialog)\(|\bNSAlert\b'

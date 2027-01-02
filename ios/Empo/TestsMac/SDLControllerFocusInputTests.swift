@@ -16,6 +16,28 @@ final class SDLControllerFocusInputTests: XCTestCase {
         try await assertCounts(.leftStick(x: -1, y: 0), then: .leftStick(x: 0, y: 0))
     }
 
+    func testAButtonHeldInAnotherAppDoesNotShowTheFocus() async throws {
+        SDLControllers.shared.isAppActive = { false }
+        defer { SDLControllers.shared.isAppActive = { NSApp.isActive } }
+        let pad = SDLVirtualPad(name: "Empo Focus Test", isRecognized: true)
+        defer { pad.detach() }
+        let focus = ControllerFocus()
+        let input = SDLControllerFocusInput(focus: focus)
+        input.start()
+        pad.apply(.buttonA(pressed: true))
+        try await settle()
+
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        try await settle()
+        XCTAssertFalse(focus.isActive)
+
+        pad.apply(.buttonA(pressed: false))
+        try await settle()
+        pad.apply(.buttonA(pressed: true))
+        try await waitUntil { focus.isActive }
+        withExtendedLifetime(input) {}
+    }
+
     private func assertCounts(
         _ start: UITestVirtualController.Command, then end: UITestVirtualController.Command
     ) async throws {

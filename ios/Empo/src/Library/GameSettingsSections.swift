@@ -252,11 +252,7 @@ struct ResetSettingsSection: View {
                         "This clears every change you made to \"\(gameTitle)\". You can't undo this.")
                 ) {
                     Button("Cancel", role: .cancel) {}
-                    #if os(macOS)
-                    Button("Reset") { model.resetToDefaults() }
-                    #else
                     Button("Reset", role: .destructive) { withAnimation { model.resetToDefaults() } }
-                    #endif
                 }
             }
     }

@@ -387,6 +387,11 @@ struct GameInfoView: View {
                             if !focused { finishEditingTitle() }
                         }
                         .onAppear { isTitleFocused = true }
+                        // A controller types on a keyboard of its own, which
+                        // the button below opens.
+                        .onChange(of: ControllerFocus.shared.isActive) { _, isActive in
+                            if isActive { finishEditingTitle() }
+                        }
                 } else {
                     Button {
                         editingTitle = metadata.customTitle ?? ""

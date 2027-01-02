@@ -51,6 +51,29 @@ final class SDLControllerReaderTests: XCTestCase {
         NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
     }
 
+    /// SDL's state of a pad is newer than its events for a moment. The
+    /// menu can read the state in that moment, so this tries many times.
+    func testAPressThatClosesAMenuDoesNotReachTheGame() async throws {
+        let focus = ControllerFocus()
+        let input = SDLControllerFocusInput(focus: focus)
+        input.start()
+        for _ in 0..<30 {
+            focus.deactivate()
+            manager.suppressInjection = true
+            withObservationTracking {
+                _ = focus.isActive
+            } onChange: { [manager] in
+                MainActor.assumeIsolated { manager?.suppressInjection = false }
+            }
+            pad?.apply(.buttonA(pressed: true))
+            try await waitUntil { focus.isActive }
+            pad?.apply(.buttonA(pressed: false))
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        XCTAssertEqual(actions, [])
+        withExtendedLifetime(input) {}
+    }
+
     func testPressAndReleaseInOnePumpGiveBothEdges() async throws {
         pad?.apply(.buttonA(pressed: true))
         pad?.apply(.buttonA(pressed: false))

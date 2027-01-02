@@ -8,7 +8,7 @@ import AppKit
 @MainActor
 final class SDLControllerFocusInput {
     private let focus: ControllerFocus
-    private lazy var presses = ControllerFocusPresses(focus: focus) { [unowned self] in isAppActive }
+    private let presses: ControllerFocusPresses
     private var gamepads: [SDL_JoystickID: OpaquePointer] = [:]
     /// A press that starts and ends while the main thread is busy is gone
     /// from the state of the pad. Its event is still there.
@@ -20,8 +20,9 @@ final class SDLControllerFocusInput {
     /// there is for the game or for another app.
     private var isAppActive = SDLControllers.shared.isAppActive()
 
-    init(focus: ControllerFocus) {
+    init(focus: ControllerFocus, acceptsInput: @escaping () -> Bool = { true }) {
         self.focus = focus
+        presses = ControllerFocusPresses(focus: focus, acceptsInput: acceptsInput)
     }
 
     func start() {
@@ -54,7 +55,6 @@ final class SDLControllerFocusInput {
     private func appBecameActive() {
         // A button that is down now was pressed in the other app. This tick
         // notes it while the app still takes no input.
-        SDLControllers.shared.pumpEvents()
         tick()
         isAppActive = true
         updateTimer()
@@ -107,6 +107,9 @@ final class SDLControllerFocusInput {
     }
 
     private func tick() {
+        // SDL's state of a pad is newer than its events. A press that closes
+        // a menu here must not reach the game as an event after that.
+        SDLControllers.shared.pumpEvents()
         let window = NSApp.keyWindow
         if focus.window !== window {
             focus.window = window
@@ -118,7 +121,8 @@ final class SDLControllerFocusInput {
         pressedSinceTick = [:]
         furthestSinceTick = [:]
         presses.update(
-            Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime)
+            Dictionary(uniqueKeysWithValues: held), at: ProcessInfo.processInfo.systemUptime,
+            isAppActive: isAppActive)
     }
 
     private func read(_ gamepad: OpaquePointer, id: SDL_JoystickID) -> ControllerFocusPresses.Pad {

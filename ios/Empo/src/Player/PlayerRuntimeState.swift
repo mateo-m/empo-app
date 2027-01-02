@@ -129,12 +129,10 @@ final class PlayerActionRegistry {
         runtime = PlayerRuntimeState(engine: engine)
     }
 
-    /// Empo Player on the Mac has no touch controls and no More menu.
+    /// Empo Player on the Mac has no touch controls.
     static let actionIDs: Set<String> = {
         #if os(macOS)
-        EmpoActionCatalog.allIDs.subtracting([
-            EmpoActionCatalog.toggleTouchControls, EmpoActionCatalog.moreMenu,
-        ])
+        EmpoActionCatalog.allIDs.subtracting([EmpoActionCatalog.toggleTouchControls])
         #else
         EmpoActionCatalog.allIDs
         #endif

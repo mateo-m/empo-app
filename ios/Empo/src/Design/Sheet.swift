@@ -580,9 +580,12 @@ enum SheetStep { case first, later }
 /// answer the question that the first one brought up.
 private struct SheetStepFade: ViewModifier, Animatable {
     let step: SheetStep
+    /// Changes before the first frame of the animation. Without it, a quick
+    /// B after A would still find the rows of the step on its way out.
+    let isLeaving: Bool
     var animatableData: Double
 
-    private var isSettled: Bool { animatableData > 0.95 }
+    private var isSettled: Bool { !isLeaving && animatableData > 0.95 }
 
     func body(content: Content) -> some View {
         let away = 1 - animatableData
@@ -601,7 +604,7 @@ extension AnyTransition {
     /// place, and shrinks away when the user goes back.
     static func sheetStep(_ step: SheetStep) -> AnyTransition {
         .modifier(
-            active: SheetStepFade(step: step, animatableData: 0),
-            identity: SheetStepFade(step: step, animatableData: 1))
+            active: SheetStepFade(step: step, isLeaving: true, animatableData: 0),
+            identity: SheetStepFade(step: step, isLeaving: false, animatableData: 1))
     }
 }

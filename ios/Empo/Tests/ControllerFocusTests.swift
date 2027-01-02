@@ -242,14 +242,14 @@ final class ControllerFocusTests: XCTestCase {
         addTarget("game", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
         focus.handle(.activate)
 
-        focus.yieldToGame()
+        focus.yieldToGame(afterPress: false)
         XCTAssertFalse(focus.isActive)
         // Each frame of the game yields again.
-        focus.yieldToGame()
+        focus.yieldToGame(afterPress: false)
         focus.tick()
         XCTAssertTrue(focus.isActive)
 
-        focus.yieldToGame()
+        focus.yieldToGame(afterPress: false)
         focus.deactivate()
         focus.tick()
         XCTAssertFalse(focus.isActive)
@@ -412,6 +412,28 @@ final class ControllerFocusTests: XCTestCase {
         focus.handle(.activate)
 
         XCTAssertEqual(activated, ["done"])
+    }
+
+    func testASecondBDuringAStepBackDoesNotCloseTheSheet() {
+        let sheet = ControllerFocusScopeID()
+        var isClosed = false
+        open(sheet) { isClosed = true }
+        let icon = addTarget("icon", CGRect(x: 0, y: 0, width: 44, height: 44), in: sheet)
+        icon.isBack = true
+        let old = addTarget("old", CGRect(x: 0, y: 60, width: 100, height: 50), in: sheet)
+        focus.handle(.activate)
+
+        focus.handle(.back)
+        icon.isBack = false
+        focus.handle(.back)
+        XCTAssertEqual(activated, ["icon"])
+        XCTAssertFalse(isClosed)
+
+        focus.unregister(old)
+        addTarget("new", CGRect(x: 0, y: 60, width: 100, height: 50), in: sheet)
+        focus.tick()
+        focus.handle(.back)
+        XCTAssertTrue(isClosed)
     }
 
     func testBPressesThePagesOwnBackButton() {
