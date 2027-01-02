@@ -209,7 +209,7 @@ struct MidiSoundSetPicker: View {
             imported = soundSet.current
         }
         #if os(iOS)
-        .sheet(isPresented: $isImporting) {
+        .empoSheet(isPresented: $isImporting) {
             DocumentPickerView(contentTypes: MidiSoundSet.contentTypes, allowsMultipleSelection: false) {
                 urls in
                 importSoundSet(urls[0])

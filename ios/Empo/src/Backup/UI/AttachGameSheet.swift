@@ -52,7 +52,7 @@ struct AttachGameSheet: View {
                         .padding(Spacing.lg)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.empoPlain)
                 }
             }
         }

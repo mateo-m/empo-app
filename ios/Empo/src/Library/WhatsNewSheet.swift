@@ -79,7 +79,7 @@ struct WhatsNewPresentation: ViewModifier {
                 items = WhatsNew.items(after: settings.whatsNewSeenVersion)
                 if settings.needsWhatsNew { prompts.wait(.whatsNew) }
             }
-            .sheet(
+            .empoSheet(
                 isPresented: isPresented,
                 onDismiss: {
                     prompts.done(.whatsNew)

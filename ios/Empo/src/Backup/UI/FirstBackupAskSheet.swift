@@ -64,7 +64,7 @@ struct FirstBackupAskSheet: View {
             SheetFootnote(BackupModePicker.skipLine(gameName: model.gameName))
         }
         .task { await model.load() }
-        .sheet(isPresented: $showsTheEditor) {
+        .empoSheet(isPresented: $showsTheEditor) {
             NavigationStack {
                 if let editor = model.editor {
                     SaveFileEditorView(

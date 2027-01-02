@@ -40,7 +40,7 @@ struct TargetDetailScreen: View {
         .signInFailureAlert($signInFailure)
         .navigationBarTitleDisplayMode(.inline)
         .task { gameNames = BackupGameNames().namesByGameKey() }
-        .sheet(item: $sheets.presented, onDismiss: sheetClosed) { sheet in
+        .empoSheet(item: $sheets.presented, onDismiss: sheetClosed) { sheet in
             switch sheet {
             case .plus:
                 PlusSheet()

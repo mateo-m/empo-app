@@ -46,7 +46,7 @@ struct BackupModePickerView: View {
                 .padding(inCard ? Spacing.lg : 0)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
         }
     }
 }

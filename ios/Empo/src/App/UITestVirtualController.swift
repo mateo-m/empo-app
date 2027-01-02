@@ -32,8 +32,11 @@ enum UITestVirtualController {
 
     enum Command {
         case buttonA(pressed: Bool)
+        case buttonB(pressed: Bool)
+        case buttonY(pressed: Bool)
         case paddle(pressed: Bool)
         case leftStick(x: Float, y: Float)
+        case dpad(x: Float, y: Float)
     }
 
     /// The commands of one entry run in one main thread turn, so a
@@ -41,12 +44,23 @@ enum UITestVirtualController {
     private static let commands: [String: [Command]] = [
         "a.down": [.buttonA(pressed: true)],
         "a.up": [.buttonA(pressed: false)],
+        "b.down": [.buttonB(pressed: true)],
+        "b.up": [.buttonB(pressed: false)],
+        "y.down": [.buttonY(pressed: true)],
+        "y.up": [.buttonY(pressed: false)],
         "paddle.down": [.paddle(pressed: true)],
         "paddle.up": [.paddle(pressed: false)],
         "stick.right": [.leftStick(x: 1, y: 0)],
         "stick.upright": [.leftStick(x: 0.7, y: 0.7)],
         "stick.center": [.leftStick(x: 0, y: 0)],
         "stick.tap": [.leftStick(x: 1, y: 0), .leftStick(x: 0, y: 0)],
+        // The interface reads the pad once a frame, so a D-pad press and
+        // its release come as two commands.
+        "dpad.up": [.dpad(x: 0, y: 1)],
+        "dpad.down": [.dpad(x: 0, y: -1)],
+        "dpad.left": [.dpad(x: -1, y: 0)],
+        "dpad.right": [.dpad(x: 1, y: 0)],
+        "dpad.center": [.dpad(x: 0, y: 0)],
     ]
 
     static func connectIfRequested() {
@@ -97,6 +111,12 @@ enum UITestVirtualController {
         switch command {
         case .buttonA(let pressed):
             pad.buttonA.setValue(pressed ? 1 : 0)
+        case .buttonB(let pressed):
+            pad.buttonB.setValue(pressed ? 1 : 0)
+        case .buttonY(let pressed):
+            pad.buttonY.setValue(pressed ? 1 : 0)
+        case .dpad(let x, let y):
+            pad.dpad.setValueForXAxis(x, yAxis: y)
         case .paddle:
             // GameController's extended gamepad has no paddles.
             break
@@ -182,6 +202,18 @@ final class SDLVirtualPad {
         switch command {
         case .buttonA(let pressed):
             SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_SOUTH.rawValue), pressed)
+        case .buttonB(let pressed):
+            SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_EAST.rawValue), pressed)
+        case .buttonY(let pressed):
+            SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_NORTH.rawValue), pressed)
+        case .dpad(let x, let y):
+            let arms: [(SDL_GamepadButton, Bool)] = [
+                (SDL_GAMEPAD_BUTTON_DPAD_UP, y > 0), (SDL_GAMEPAD_BUTTON_DPAD_DOWN, y < 0),
+                (SDL_GAMEPAD_BUTTON_DPAD_LEFT, x < 0), (SDL_GAMEPAD_BUTTON_DPAD_RIGHT, x > 0),
+            ]
+            for (button, pressed) in arms {
+                SDL_SetJoystickVirtualButton(joystick, Int32(button.rawValue), pressed)
+            }
         case .paddle(let pressed):
             SDL_SetJoystickVirtualButton(joystick, Int32(SDL_GAMEPAD_BUTTON_LEFT_PADDLE1.rawValue), pressed)
         case .leftStick(let x, let y):

@@ -358,10 +358,10 @@ struct SettingsView: View {
                     self.scrollTarget = nil
                 }
             }
-            .sheet(isPresented: $showBuildInfo) {
+            .empoSheet(isPresented: $showBuildInfo) {
                 BuildInfoSheet()
             }
-            .sheet(isPresented: $showWhatsNew) {
+            .empoSheet(isPresented: $showWhatsNew) {
                 WhatsNewSheet(
                     items: WhatsNew.items(after: WhatsNew.version - 1),
                     onOpenSettings: { section in
@@ -390,7 +390,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .accessibilityLabel("Version \(AppInfo.version)")
         .accessibilityHint("Shows build details")
     }
@@ -655,7 +655,7 @@ struct UpdateStatusIndicator: View {
             } label: {
                 badge
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
         } else {
             badge
         }
@@ -674,7 +674,7 @@ struct UpdateStatusIndicator: View {
             } label: {
                 RefreshSpinIcon(spinning: chipPhase == .checking, size: size)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.empoPlain)
             .disabled(chipPhase == .checking)
             .accessibilityLabel(
                 chipPhase == .checking ? "Checking for updates" : "Check for updates"
@@ -776,7 +776,7 @@ struct UpdateStatusBadge: View {
                 Link(destination: actionURL) {
                     label
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.empoPlain)
             } else {
                 label
             }
@@ -848,7 +848,7 @@ struct UpdateStatusBadge: View {
                 .contentShape(Rectangle())
         }
         .padding(.leading, dismissLeadingPadding)
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .accessibilityLabel("Dismiss update banner")
     }
 

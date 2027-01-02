@@ -85,6 +85,7 @@ private class AppRootViewController: UIViewController {
 class AppWindow: UIWindow {
 
     private static var instance: AppWindow?
+    private static var controllerFocusInput: ControllerFocusInput?
 
     /// The reasons that the overlay stays key while a game in the app
     /// plays.
@@ -185,13 +186,13 @@ class AppWindow: UIWindow {
     }
 
     /// This includes the taps outside the game surface that the hosting
-    /// view drops.
+    /// view drops. A touch also hides the controller focus ring.
     override func sendEvent(_ event: UIEvent) {
-        if AppState.shared.phase == .playing,
-            event.type == .touches,
-            event.allTouches?.contains(where: { $0.phase == .began }) == true
-        {
-            NotificationCenter.default.post(name: .gameAreaTouchBegan, object: nil)
+        if event.type == .touches, event.allTouches?.contains(where: { $0.phase == .began }) == true {
+            ControllerFocus.shared.deactivate()
+            if AppState.shared.phase == .playing {
+                NotificationCenter.default.post(name: .gameAreaTouchBegan, object: nil)
+            }
         }
         super.sendEvent(event)
     }
@@ -346,6 +347,23 @@ class AppWindow: UIWindow {
         observePhase(window: window)
         observeTheme(window: window)
         applyOverlayPresentationMode(window: window)
+        startControllerFocus(in: window)
+    }
+
+    private static func startControllerFocus(in window: AppWindow) {
+        let focus = ControllerFocus.shared
+        focus.window = window
+        #if DEBUG
+        // A unit test drives snapshot pads in this host app, and their
+        // presses must not act on its screen.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        #endif
+        // A game in front owns the controller until a sheet opens over it.
+        let input = ControllerFocusInput(focus: focus) {
+            AppState.shared.phase != .playing || focus.hasScopeOverRoot
+        }
+        input.start()
+        controllerFocusInput = input
     }
 
     private static func observePhase(window: AppWindow) {

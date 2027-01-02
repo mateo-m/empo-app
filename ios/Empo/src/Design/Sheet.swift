@@ -162,6 +162,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
                 }
                 .hidden()
                 .accessibilityHidden(true)
+                .controllerFocusExcluded()
                 .transaction { $0.animation = nil }
                 .intrinsicSheetContent(size: $sheetSize)
             }
@@ -254,7 +255,7 @@ struct StandardSheet<Content: View, Footer: View>: View {
                 .frame(width: 44, height: 44, alignment: .top)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(EmpoPlainButtonStyle(ring: .circle))
         .accessibilityLabel(Text(action.label))
     }
 }
@@ -523,7 +524,7 @@ struct SheetQuietButton: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
     }
 }
 

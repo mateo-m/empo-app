@@ -269,11 +269,11 @@ struct GameLibraryView: View {
 
     private var libraryPresentedContent: some View {
         libraryScene
-            .sheet(isPresented: $showsBackups) {
+            .empoSheet(isPresented: $showsBackups) {
                 NavigationStack { BackupsScreen() }
                     .tint(.brand)
             }
-            .sheet(
+            .empoSheet(
                 item: resumeAskBinding,
                 onDismiss: { launchPrompts.done(.resumeQuestion) },
                 content: { ask in ResumeQuestionSheet(ask: ask) }
@@ -850,6 +850,20 @@ struct GameLibraryView: View {
             GameListRow(game: game)
                 .transition(.cardAppear)
                 .staggered(index: index, trigger: staggerTrigger, initialDelay: entranceDelay)
+        } else if game.isImporting {
+            // Not a button, so its stop button is the only control.
+            GameListRow(game: game, onStopImport: { gameToDelete = game })
+                .gameContextMenu(
+                    game: game,
+                    appState: appState,
+                    onPlay: {},
+                    onCancelImport: { gameToDelete = game },
+                    gameToDelete: $gameToDelete,
+                    gameForSettings: $gameForSettings,
+                    gameForInfo: $gameForInfo
+                )
+                .transition(.cardAppear)
+                .staggered(index: index, trigger: staggerTrigger, initialDelay: entranceDelay)
         } else {
             interactiveListRow(for: game, index: index)
         }
@@ -863,11 +877,7 @@ struct GameLibraryView: View {
             GameListRow(
                 game: game,
                 isPaused: isPaused,
-                heroNamespace: game.status == .ready ? heroNamespace : nil,
-                onStopImport: game.status == .importing
-                    ? {
-                        gameToDelete = game
-                    } : nil
+                heroNamespace: game.status == .ready ? heroNamespace : nil
             )
             // Anchor on .topLeading so the badge floats over
             // the artwork's top-left corner instead of fighting
@@ -888,10 +898,6 @@ struct GameLibraryView: View {
             game: game,
             appState: appState,
             onPlay: { handleGameTap(game, from: .item) },
-            onCancelImport: game.isImporting
-                ? {
-                    gameToDelete = game
-                } : nil,
             onSelect: selectionMode ? nil : { enterSelectionMode(seedingWith: game.id) },
             gameToDelete: $gameToDelete,
             gameForSettings: $gameForSettings,
@@ -1448,30 +1454,30 @@ private struct LibrarySheetPresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(
+            .empoSheet(
                 isPresented: $showSettings,
                 onDismiss: { settingsScrollTarget = nil },
                 content: { SettingsView(scrollTarget: settingsScrollTarget) }
             )
-            .sheet(isPresented: $showImporter) {
+            .empoSheet(isPresented: $showImporter) {
                 DocumentPickerView { urls in
                     onImportPicked(urls)
                 }
             }
-            .sheet(item: $gameForSettings) { game in
+            .empoSheet(item: $gameForSettings) { game in
                 if let container = game.container {
                     GameSettingsView(game: game, container: container)
                 }
             }
-            .sheet(item: $gameForInfo) { game in
+            .empoSheet(item: $gameForInfo) { game in
                 if let container = game.container {
                     GameInfoView(game: game, container: container)
                 }
             }
-            .sheet(isPresented: $showSortSheet) {
+            .empoSheet(isPresented: $showSortSheet) {
                 LibrarySortSheet(isPresented: $showSortSheet)
             }
-            .sheet(item: $importRootPrompt) { prompt in
+            .empoSheet(item: $importRootPrompt) { prompt in
                 ImportRootPickerSheet(
                     prompt: prompt,
                     onCancel: onCancelImportChoice,
@@ -1513,7 +1519,7 @@ private struct LibraryAlertPresentation: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
+            .empoSheet(isPresented: $showsRTPFiles) { RTPFilesSheet() }
             .alert(item: $importPipelineAlert) { alert in
                 Alert(
                     title: Text(alert.title),

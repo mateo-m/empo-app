@@ -106,7 +106,7 @@ private struct RTPAddFilesButton: View {
         }
         .disabled(library.isImporting)
         #if os(iOS)
-        .sheet(isPresented: $isPicking) {
+        .empoSheet(isPresented: $isPicking) {
             DocumentPickerView(contentTypes: RTPLibrary.contentTypes) { urls in
                 Task { failure = await library.importFiles(from: urls) }
             }

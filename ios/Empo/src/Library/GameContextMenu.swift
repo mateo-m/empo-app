@@ -70,6 +70,9 @@ struct GameContextMenuModifier: ViewModifier {
             }
         }
         .tint(nil)
+        // A controller can't open a context menu, so Y opens the game's
+        // settings until the menu actions get a controller list of their own.
+        .controllerFocusMore(game.status == .ready ? { gameForSettings = game } : nil)
     }
 }
 

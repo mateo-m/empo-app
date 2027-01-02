@@ -154,7 +154,7 @@ struct LayoutSettingsSection: View {
             SettingsValueButton(title: "Layout profile", value: currentPinLabel) {
                 showLayoutProfilePicker = true
             }
-            .sheet(
+            .empoSheet(
                 isPresented: $showLayoutProfilePicker,
                 onDismiss: { model.reloadResolvedScreen() },
                 content: {

@@ -287,6 +287,19 @@ final class ControllerInputManagerTests: XCTestCase {
         try await waitUntil { self.actions.count == 2 }
     }
 
+    func testSheetOverGameKeepsPadPressesFromTheGameAfterRemapEnds() async throws {
+        let session = SessionInput()
+        session.interfaceOwnsController = true
+        session.remapListener = SessionInput.RemapListener(
+            elementPressed: { _ in }, controllersChanged: {}, keyPressed: { _ in })
+        session.remapListener = nil
+        XCTAssertTrue(session.controller.suppressInjection)
+        XCTAssertFalse(session.keyboard.suppressInjection)
+
+        session.interfaceOwnsController = false
+        XCTAssertFalse(session.controller.suppressInjection)
+    }
+
     func testStickReleaseWhileSuppressedLeavesNothingHeld() async throws {
         let pad = GCController.withExtendedGamepad()
         let profile = try XCTUnwrap(pad.extendedGamepad)

@@ -81,6 +81,20 @@ final class SDLControllerReaderTests: XCTestCase {
         XCTAssertEqual(actions, ["right down", "up down", "right up", "up up"])
     }
 
+    func testAButtonHeldSinceBeforeTheSessionReachesTheGameOnlyOnItsNextPress() async throws {
+        pad?.apply(.buttonA(pressed: true))
+        try await waitUntil { self.actions.count == 1 }
+        manager.stop()
+        actions = []
+
+        manager.start()
+        pad?.apply(.buttonA(pressed: false))
+        pad?.apply(.leftStick(x: 1, y: 0))
+        pad?.apply(.buttonA(pressed: true))
+        try await waitUntil { self.actions.contains("right down") && self.actions.last == "confirm down" }
+        XCTAssertEqual(actions, ["right down", "confirm down"])
+    }
+
     func testDisconnectReleasesTheHeldStick() async throws {
         pad?.apply(.leftStick(x: 1, y: 0))
         try await waitUntil { self.actions.count == 1 }

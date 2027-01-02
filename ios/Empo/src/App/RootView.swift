@@ -76,6 +76,7 @@ struct RootView: View {
                 splashDismissed: splashDismissed,
                 dormant: libraryDormant
             )
+            .controllerFocusExcluded(showSplash)
             // Flatten first. Without this, the fade applies to
             // each layer on its own, so the loading banner turns
             // see-through over the grid and the library shows for a
@@ -198,7 +199,7 @@ struct RootView: View {
                 Text(appState.shownError?.message ?? "")
             }
         }
-        .sheet(item: $sharedReport) { report in
+        .empoSheet(item: $sharedReport) { report in
             ReportShareSheet(report: report)
         }
         .alert(
@@ -258,6 +259,7 @@ struct RootView: View {
                 AppWindow.releaseKey(.info)
             }
         }
+        .controllerFocusScope()
     }
 
     private var errorAlertTitle: Text {

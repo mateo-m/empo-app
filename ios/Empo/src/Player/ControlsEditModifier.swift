@@ -475,7 +475,7 @@ struct ControlsEditDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(
+            .empoSheet(
                 item: Binding(
                     get: { if case .sheet(let sheet) = dialog { sheet } else { nil } },
                     set: { dialog = $0.map(ControlsEditDialog.sheet) })

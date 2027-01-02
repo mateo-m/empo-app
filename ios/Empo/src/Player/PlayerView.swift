@@ -322,6 +322,9 @@ struct PlayerView: View {
             input.stop()
             EngineSessionCoordinator.shared.clearTextInputModeHandler()
         }
+        .onChange(of: ControllerFocus.shared.hasScopeOverRoot, initial: true) { _, sheetOpen in
+            input.interfaceOwnsController = sheetOpen
+        }
         .onChange(of: layout.currentContainer) { _, container in
             applyBindings()
             actions.runtime.bind(container: container)
@@ -337,7 +340,7 @@ struct PlayerView: View {
                 startSnapshotFade()
             }
         }
-        .sheet(isPresented: $showMoreSheet, onDismiss: runSheetAction) {
+        .empoSheet(isPresented: $showMoreSheet, onDismiss: runSheetAction) {
             PlayerMoreSheet(
                 gameTitle: appState.selectedGame?.title,
                 showDebugOverlay: $showDebugOverlay,
@@ -356,12 +359,12 @@ struct PlayerView: View {
             )
         }
         .layoutSaveFailureAlert(isPresented: $showLayoutSaveFailure)
-        .sheet(isPresented: $showLayoutProfilePicker) {
+        .empoSheet(isPresented: $showLayoutProfilePicker) {
             if let container = layout.currentContainer {
                 LayoutProfilePickerSheet(container: container)
             }
         }
-        .sheet(isPresented: $showControllerRemap) {
+        .empoSheet(isPresented: $showControllerRemap) {
             BindingsView(
                 container: layout.currentContainer,
                 gameTitle: appState.selectedGame?.title,

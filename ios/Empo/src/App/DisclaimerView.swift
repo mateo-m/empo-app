@@ -86,8 +86,16 @@ struct DisclaimerView: View {
 
 /// White capsule button for the orange splash background.
 /// Contrasts the brand-colored backdrop with a white surface and
-/// brand-colored text.
-private struct DisclaimerButtonStyle: ButtonStyle {
+/// brand-colored text. Its focus ring is white, because a brand ring
+/// does not show on the brand backdrop.
+private struct DisclaimerButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ControllerFocusButton(configuration: configuration, look: DisclaimerLook(), ring: .capsule)
+            .controllerFocusRingColor(.white)
+    }
+}
+
+private struct DisclaimerLook: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))

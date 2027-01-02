@@ -29,6 +29,11 @@ struct BindingsView: View {
         }
     }
 
+    /// What moves the controller focus through this list.
+    private static let focusElements: Set<String> = [
+        "a", "b", "y", "dpup", "dpdown", "dpleft", "dpright", "-leftx", "+leftx", "-lefty", "+lefty",
+    ]
+
     @State private var scope: BindingsCatalog.Scope
     @State private var step: Step?
     @State private var highlight = PressedRowHighlight()
@@ -118,7 +123,7 @@ struct BindingsView: View {
                 isPresented: $showResetConfirm, scope: scope, gameTitle: gameTitle, refusal: $saveRefusal
             )
             .bindingsSaveRefusalAlert($saveRefusal)
-            .sheet(item: $step) {
+            .empoSheet(item: $step) {
                 saveRefusal = pickerRefusal
                 pickerRefusal = nil
             } content: { step in
@@ -142,7 +147,7 @@ struct BindingsView: View {
             }
             .onAppear {
                 input.remapListener = SessionInput.RemapListener(
-                    elementPressed: { highlight.flash($0) },
+                    elementPressed: { highlight.flash($0, scrolls: !Self.focusElements.contains($0)) },
                     controllersChanged: { refreshToken = UUID() },
                     keyPressed: { code in
                         if case .capturingKey = step {
@@ -216,7 +221,7 @@ struct BindingsView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.empoPlain)
         .listRowBackground(highlight.background(for: row.id))
         .contextMenu {
             RemoveOverrideButton(row: row, provenance: provenance, scope: scope, refusal: $saveRefusal)

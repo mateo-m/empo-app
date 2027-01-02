@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Mateo M. Additional terms apply: see ADDITIONAL-TERMS.md.
+
+import GameController
+import UIKit
+import XCTest
+
+@testable import Empo
+
+/// Drives `ControllerFocus` the way the controller input does, with
+/// targets whose anchors are views at known frames in a window.
+@MainActor
+final class ControllerFocusTests: XCTestCase {
+    private var focus: ControllerFocus!
+    private var window: UIWindow!
+    /// Fills the window. A scope finds its text under it.
+    private var content: UIView!
+    private var root: ControllerFocusScopeID!
+    private var roots: [ControllerFocusScopeRoot] = []
+    private var activated: [String] = []
+
+    override func setUp() async throws {
+        focus = ControllerFocus()
+        window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        content = UIView(frame: window.bounds)
+        window.addSubview(content)
+        root = ControllerFocusScopeID()
+        roots = []
+        activated = []
+        open(root)
+    }
+
+    override func tearDown() async throws {
+        focus = nil
+        window = nil
+    }
+
+    // MARK: - Moves
+
+    func testDownGoesToTheCardBelowAndNotToTheOneBesideIt() {
+        let grid = gridFrames(columns: 3, rows: 2)
+        let candidates = grid.dropFirst().map { (id: ControllerFocusTargetID(), frame: $0) }
+        let below = candidates[2]
+
+        let next = ControllerFocus.nextTarget(from: grid[0], direction: .down, candidates: candidates)
+
+        XCTAssertEqual(next, below.id)
+    }
+
+    func testRightFromTheLastColumnGoesNowhere() {
+        let grid = gridFrames(columns: 3, rows: 2)
+        let candidates = grid.enumerated().filter { $0.offset != 2 }.map {
+            (id: ControllerFocusTargetID(), frame: $0.element)
+        }
+
+        XCTAssertNil(ControllerFocus.nextTarget(from: grid[2], direction: .right, candidates: candidates))
+    }
+
+    func testUpAndLeftMirrorDownAndRight() {
+        let grid = gridFrames(columns: 3, rows: 2)
+        let ids = grid.map { _ in ControllerFocusTargetID() }
+        let candidates = Array(zip(ids, grid)).map { (id: $0.0, frame: $0.1) }
+
+        XCTAssertEqual(
+            ControllerFocus.nextTarget(from: grid[4], direction: .up, candidates: candidates), ids[1])
+        XCTAssertEqual(
+            ControllerFocus.nextTarget(from: grid[4], direction: .left, candidates: candidates), ids[3])
+    }
+
+    func testATargetInLineBeatsANearerOneOffToTheSide() {
+        let button = CGRect(x: 10, y: 100, width: 40, height: 40)
+        let row = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 400, width: 400, height: 50))
+        let aside = (id: ControllerFocusTargetID(), frame: CGRect(x: 340, y: 150, width: 40, height: 40))
+
+        let next = ControllerFocus.nextTarget(from: button, direction: .down, candidates: [aside, row])
+
+        XCTAssertEqual(next, row.id)
+    }
+
+    func testAMoveNeverLandsOnACardAroundTheOrigin() {
+        let card = (id: ControllerFocusTargetID(), frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let stopButton = CGRect(x: 20, y: 20, width: 40, height: 40)
+
+        XCTAssertNil(ControllerFocus.nextTarget(from: stopButton, direction: .down, candidates: [card]))
+        XCTAssertNil(ControllerFocus.nextTarget(from: stopButton, direction: .right, candidates: [card]))
+    }
+
+    func testAMoveSkipsANeighborThatSitsALittleLowerInTheSameRow() {
+        let gear = CGRect(x: 16, y: 60, width: 38, height: 38)
+        let importButton = (
+            id: ControllerFocusTargetID(), frame: CGRect(x: 300, y: 63, width: 80, height: 38)
+        )
+
+        XCTAssertNil(ControllerFocus.nextTarget(from: gear, direction: .down, candidates: [importButton]))
+    }
+
+    // MARK: - Focus and scopes
+
+    func testTheFirstInputOnlyShowsTheFocus() {
+        let first = addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        addTarget("second", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+
+        focus.handle(.activate)
+        XCTAssertTrue(focus.isActive)
+        XCTAssertEqual(focus.focusedID, first.id)
+        XCTAssertEqual(activated, [])
+
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["first"])
+    }
+
+    func testOnlyTheTopScopeIsReachable() {
+        addTarget("root top", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        addTarget("root bottom", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        let sheet = ControllerFocusScopeID()
+        open(sheet)
+        let top = addTarget("sheet top", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
+        let bottom = addTarget("sheet bottom", CGRect(x: 0, y: 500, width: 100, height: 50), in: sheet)
+
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, top.id)
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, bottom.id)
+        focus.handle(.move(.up))
+        focus.handle(.move(.up))
+        XCTAssertEqual(focus.focusedID, top.id)
+        XCTAssertTrue(focus.hasScopeOverRoot)
+    }
+
+    func testClosingASheetGivesTheFocusBackToTheTargetUnderIt() {
+        addTarget("root top", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let opener = addTarget("opener", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, opener.id)
+
+        let sheet = ControllerFocusScopeID()
+        open(sheet)
+        let inSheet = addTarget("in sheet", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, inSheet.id)
+
+        focus.unregister(inSheet)
+        focus.closeScope(sheet)
+        XCTAssertEqual(focus.focusedID, opener.id)
+        XCTAssertFalse(focus.hasScopeOverRoot)
+    }
+
+    func testBClosesTheTopScopeAndNothingUnderTheRoot() {
+        addTarget("root", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        focus.handle(.back)
+        XCTAssertEqual(activated, [])
+
+        var dismissals = 0
+        let sheet = ControllerFocusScopeID()
+        open(sheet) { dismissals += 1 }
+        addTarget("in sheet", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
+
+        focus.handle(.back)
+        XCTAssertEqual(dismissals, 1)
+    }
+
+    func testATouchHidesTheFocusAndTheNextInputShowsItWhereItWas() {
+        addTarget("top", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let bottom = addTarget("bottom", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+
+        focus.deactivate()
+        XCTAssertFalse(focus.isActive)
+
+        focus.handle(.move(.up))
+        XCTAssertTrue(focus.isActive)
+        XCTAssertEqual(focus.focusedID, bottom.id)
+    }
+
+    func testFocusGoesToTheNearestTargetWhenTheFocusedOneGoesAway() {
+        let near = addTarget("near", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let gone = addTarget("gone", CGRect(x: 0, y: 100, width: 100, height: 50), in: root)
+        addTarget("far", CGRect(x: 0, y: 600, width: 100, height: 50), in: root)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, gone.id)
+
+        focus.unregister(gone)
+        focus.tick()
+
+        XCTAssertEqual(focus.focusedID, near.id)
+    }
+
+    func testYRunsTheMoreActionOfTheFocusedTarget() {
+        let card = addTarget("card", CGRect(x: 0, y: 0, width: 100, height: 100), in: root)
+        card.more = { [unowned self] in activated.append("card settings") }
+
+        focus.handle(.more)
+        focus.handle(.more)
+
+        XCTAssertEqual(activated, ["card settings"])
+    }
+
+    // MARK: - Pages
+
+    func testGoingBackFindsTheRowThatOpenedThePage() {
+        let first = page()
+        let navigation = UINavigationController(rootViewController: first)
+        window.rootViewController = navigation
+        window.isHidden = false
+        window.layoutIfNeeded()
+        addTarget("top row", CGRect(x: 0, y: 200, width: 100, height: 50), in: root, on: first.view)
+        let opener = addTarget(
+            "opener", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: first.view)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+        XCTAssertEqual(focus.focusedID, opener.id)
+
+        let second = page()
+        navigation.pushViewController(second, animated: false)
+        window.layoutIfNeeded()
+        let top = addTarget(
+            "pushed top", CGRect(x: 0, y: 200, width: 100, height: 50), in: root, on: second.view)
+        addTarget("pushed row", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: second.view)
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, top.id)
+
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, opener.id)
+    }
+
+    func testAScreenOverTheTopScopeKeepsPressesFromIt() {
+        let controller = page()
+        window.rootViewController = controller
+        window.isHidden = false
+        let scope = ControllerFocusScopeID()
+        open(scope, view: controller.view)
+        addTarget("row", CGRect(x: 0, y: 200, width: 100, height: 50), in: scope, on: controller.view)
+        focus.window = window
+        focus.handle(.activate)
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["row"])
+
+        controller.present(
+            UIAlertController(title: "", message: nil, preferredStyle: .alert), animated: false)
+        focus.handle(.activate)
+        XCTAssertEqual(activated, ["row"])
+    }
+
+    // MARK: - Scrolling
+
+    func testAMoveScrollsTheListToItsEndBeforeItLeavesForAPinnedButton() {
+        let scrollView = scrollView(height: 600, content: 700)
+        addTarget("row", CGRect(x: 0, y: 500, width: 100, height: 50), in: root, on: scrollView)
+        let pinned = addTarget("pinned", CGRect(x: 0, y: 650, width: 100, height: 50), in: root)
+        focus.handle(.move(.up))
+        focus.handle(.move(.down))
+        XCTAssertNotEqual(focus.focusedID, pinned.id)
+
+        scrollView.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
+        focus.tick()
+        XCTAssertEqual(focus.focusedID, pinned.id)
+    }
+
+    func testAMoveWithNowhereToGoScrollsTheTextOverPinnedButtons() {
+        let scrollView = scrollView(height: 600, content: 2000)
+        addTarget("pinned", CGRect(x: 0, y: 650, width: 100, height: 50), in: root)
+        focus.handle(.move(.down))
+        XCTAssertEqual(scrollView.contentOffset.y, 0)
+
+        focus.handle(.move(.down))
+        let scrolled = expectation(
+            for: NSPredicate { _, _ in scrollView.contentOffset.y > 300 }, evaluatedWith: nil)
+        wait(for: [scrolled], timeout: 5)
+    }
+
+    func testAMoveThatWaitsForAScrollDoesNotCarryOverIntoASheet() {
+        let scrollView = scrollView(height: 600, content: 2000)
+        addTarget("row", CGRect(x: 0, y: 100, width: 100, height: 50), in: root, on: scrollView)
+        focus.handle(.move(.down))
+        focus.handle(.move(.down))
+
+        let sheet = ControllerFocusScopeID()
+        open(sheet)
+        let top = addTarget("sheet top", CGRect(x: 0, y: 400, width: 100, height: 50), in: sheet)
+        addTarget("sheet bottom", CGRect(x: 0, y: 500, width: 100, height: 50), in: sheet)
+        focus.tick()
+        focus.tick()
+
+        XCTAssertEqual(focus.focusedID, top.id)
+    }
+
+    // MARK: - Input
+
+    func testAHeldDirectionTakesOverWhenTheOtherArmOfADiagonalLetsGo() throws {
+        let slider = addTarget("slider", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let beside = addTarget("beside", CGRect(x: 200, y: 0, width: 100, height: 50), in: root)
+        let pad = GCController.withExtendedGamepad()
+        let dpad = try XCTUnwrap(pad.extendedGamepad?.dpad)
+        let input = ControllerFocusInput(focus: focus) { true }
+        input.start()
+        defer { input.stop() }
+        NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
+        focus.handle(.activate)
+        XCTAssertEqual(focus.focusedID, slider.id)
+
+        dpad.setValueForXAxis(1, yAxis: 1)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        XCTAssertEqual(focus.focusedID, slider.id, "up is first, and nothing is above")
+        dpad.setValueForXAxis(1, yAxis: 0)
+
+        let moved = expectation(
+            for: NSPredicate { [unowned self] _, _ in focus.focusedID == beside.id }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 5)
+    }
+
+    func testAStickThatRestsOffCenterDoesNotKeepADPadMoveGoing() throws {
+        addTarget("first", CGRect(x: 0, y: 0, width: 100, height: 50), in: root)
+        let second = addTarget("second", CGRect(x: 120, y: 0, width: 100, height: 50), in: root)
+        addTarget("third", CGRect(x: 240, y: 0, width: 100, height: 50), in: root)
+        let pad = GCController.withExtendedGamepad()
+        let gamepad = try XCTUnwrap(pad.extendedGamepad)
+        let input = ControllerFocusInput(focus: focus) { true }
+        input.start()
+        defer { input.stop() }
+        NotificationCenter.default.post(name: .GCControllerDidConnect, object: pad)
+        focus.handle(.activate)
+        gamepad.leftThumbstick.setValueForXAxis(0.4, yAxis: 0)
+
+        gamepad.dpad.setValueForXAxis(1, yAxis: 0)
+        // A predicate expectation looks once a second, and by then the held
+        // direction has moved again.
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while focus.focusedID != second.id, deadline.timeIntervalSinceNow > 0 {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
+        gamepad.dpad.setValueForXAxis(0, yAxis: 0)
+
+        // Longer than a held direction takes to move again.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.8))
+        XCTAssertEqual(focus.focusedID, second.id)
+    }
+
+    // MARK: - Helpers
+
+    private func open(
+        _ scope: ControllerFocusScopeID, view: UIView? = nil, dismiss: (() -> Void)? = nil
+    ) {
+        let root = ControllerFocusScopeRoot()
+        root.view = view ?? content
+        roots.append(root)
+        focus.openScope(scope, root: root, dismiss: dismiss)
+    }
+
+    private func page() -> UIViewController {
+        let controller = UIViewController()
+        controller.view.frame = window.bounds
+        return controller
+    }
+
+    private func scrollView(height: CGFloat, content contentHeight: CGFloat) -> UIScrollView {
+        let scrollView = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: height))
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentSize = CGSize(width: 400, height: contentHeight)
+        window.isHidden = false
+        content.addSubview(scrollView)
+        return scrollView
+    }
+
+    @discardableResult
+    private func addTarget(
+        _ name: String, _ frame: CGRect, in scope: ControllerFocusScopeID, on view: UIView? = nil
+    ) -> ControllerFocusTarget {
+        let anchor = UIView(frame: frame)
+        (view ?? content).addSubview(anchor)
+        let target = ControllerFocusTarget()
+        target.anchor = anchor
+        target.activate = { [unowned self] in activated.append(name) }
+        focus.register(target, in: scope)
+        return target
+    }
+
+    /// 100 pt cards with 12 pt gaps, row by row.
+    private func gridFrames(columns: Int, rows: Int) -> [CGRect] {
+        (0..<rows).flatMap { row in
+            (0..<columns).map { column in
+                CGRect(x: CGFloat(column) * 112, y: CGFloat(row) * 112, width: 100, height: 100)
+            }
+        }
+    }
+}
