@@ -12,3 +12,6 @@ Emscripten folders of `src/prim/` and the `readme.md` files are left out.
 
 To upgrade, copy the same folders from the new tag and update the
 version above.
+
+Also look for new `mi_option_*` values that send memory to the OS.
+`EmpoUseHeap` turns them off, so the game's memory stays in the block.

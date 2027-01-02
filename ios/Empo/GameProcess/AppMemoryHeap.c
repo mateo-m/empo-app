@@ -124,6 +124,8 @@ bool EmpoUseHeap(void *start, size_t size) {
     mi_option_set(mi_option_purge_delay, -1);
     // When the block is full, mimalloc takes memory of this process.
     mi_option_set(mi_option_arena_reserve, 0);
+    // A realloc to this size or more would move the block to memory of this process.
+    mi_option_set(mi_option_remap_threshold, 0);
     // Before mimalloc takes the block: on false, the caller frees it.
     malloc_zone_t **zones = NULL;
     unsigned count = 0;
