@@ -134,8 +134,8 @@ private struct RowAccentModifier: ViewModifier {
     @Environment(\.backgroundProminence) private var prominence
 
     func body(content: Content) -> some View {
-        let accent: Color = prominence == .increased ? .white : .brand
-        content.tint(accent).controllerFocusRingColor(accent)
+        let isFilled = prominence == .increased
+        content.tint(isFilled ? .white : .brand).controllerFocusRingColor(isFilled ? .white : .focusRing)
     }
 }
 
