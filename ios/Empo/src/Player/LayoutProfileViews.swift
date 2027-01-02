@@ -56,6 +56,7 @@ struct LayoutProfilePickerSheet: View {
                     }
                 }
             }
+            .scrollsToSelection(pin, rowCount: profiles.count)
             .overlay { NoProfileFound(search: searchText, found: visibleProfiles) }
             .navigationTitle("Layout profile")
             .navigationBarTitleDisplayMode(.inline)
@@ -128,6 +129,7 @@ struct LayoutProfilePickerSheet: View {
         }
         .buttonStyle(.empoPlain)
         .controllerFocusPriority(pin == target ? .first : .normal)
+        .id(target)
     }
 }
 

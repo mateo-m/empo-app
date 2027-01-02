@@ -339,6 +339,10 @@ struct ButtonEditSheet: View {
                 .controllerFocusPriority(keyScancode == scancode ? .first : .normal)
             }
         }
+        .scrollsToSelection(
+            EditorKeys.all.first { KeyCodeTable.scancode(for: $0.code) == scancode }?.id,
+            rowCount: EditorKeys.all.count
+        )
         .navigationTitle("Key")
         .navigationBarTitleDisplayMode(.inline)
     }

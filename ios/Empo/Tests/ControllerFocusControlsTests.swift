@@ -107,6 +107,20 @@ final class ControllerFocusControlsTests: ControllerFocusTestCase {
         try await waitUntil { model.option == "opened" }
     }
 
+    func testALongListStartsAtItsSelectedRow() async throws {
+        let model = Model()
+        try await show(LongList(model: model, rowCount: 60))
+        focus.handle(.activate)
+        XCTAssertEqual(model.option, "50")
+    }
+
+    func testALongListWhoseRowsComeLaterStartsAtItsSelectedRow() async throws {
+        let model = Model()
+        try await show(LongList(model: model))
+        focus.handle(.activate)
+        XCTAssertEqual(model.option, "50")
+    }
+
     func testAMenuRunsTheChosenItemOnceItsSheetIsGoneAndBRunsNone() async throws {
         let model = Model()
         try await show(MenuHost(model: model))
@@ -242,5 +256,23 @@ private struct SegmentedHost: View {
         EmpoSegmentedPicker(
             "Option", selection: model.binding(\.option), options: ["a", "b", "c"]
         ) { Text(verbatim: $0) }
+    }
+}
+
+private struct LongList: View {
+    let model: Model
+    @State var rowCount = 0
+
+    var body: some View {
+        List {
+            Button(String("First")) { model.option = "first" }
+            ForEach(0..<rowCount, id: \.self) { row in
+                Button(String(row)) { model.option = String(row) }
+                    .buttonStyle(.empoPlain)
+                    .controllerFocusPriority(row == 50 ? .first : .normal)
+            }
+        }
+        .scrollsToSelection(50, rowCount: rowCount)
+        .onAppear { rowCount = 60 }
     }
 }

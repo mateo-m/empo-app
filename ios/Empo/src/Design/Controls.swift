@@ -232,3 +232,14 @@ extension View {
             .controllerFocusMoreMenu(title, isEnabled: isEnabled, items: items)
     }
 }
+
+extension View {
+    /// Opens a list at its selected row, and again when its rows load. Only
+    /// a row near the screen exists, so a controller could not start on one
+    /// that is further down.
+    func scrollsToSelection(_ row: some Hashable, rowCount: Int) -> some View {
+        ScrollViewReader { proxy in
+            onChange(of: rowCount, initial: true) { proxy.scrollTo(row, anchor: .center) }
+        }
+    }
+}
