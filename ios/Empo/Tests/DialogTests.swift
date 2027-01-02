@@ -52,6 +52,7 @@ final class DialogTests: ControllerFocusTestCase {
         focus.handle(.move(.right))
         focus.handle(.activate)
         try await waitUntil { model.deletion == nil }
+        XCTAssertEqual(model.stopped, ["game"])
         XCTAssertEqual(model.deleted, [])
     }
 
@@ -334,6 +335,7 @@ extension View {
 @Observable
 private final class DeletionModel {
     var deletion: GameDeletion?
+    @ObservationIgnored var stopped: [String] = []
     @ObservationIgnored var deleted: [String] = []
 }
 
@@ -345,6 +347,7 @@ private struct DeletionHost: View {
             .modifier(
                 DeleteGameDialogs(
                     deletion: $model.deletion, saveRescueFailures: .constant([]),
+                    onStopImport: { model.stopped.append($0.id) },
                     onDelete: { model.deleted.append($0.id) }, onDeleteDiscardingSaves: { _ in }))
     }
 }

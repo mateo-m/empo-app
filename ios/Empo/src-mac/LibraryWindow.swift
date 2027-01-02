@@ -251,6 +251,7 @@ private struct LibraryDialogs: ViewModifier {
                 DeleteGameDialogs(
                     deletion: $model.gameToDelete,
                     saveRescueFailures: $model.saveRescueFailures,
+                    onStopImport: model.library.stopImport,
                     onDelete: { model.delete($0) },
                     onDeleteDiscardingSaves: { model.delete($0, discardingSaves: true) }
                 )

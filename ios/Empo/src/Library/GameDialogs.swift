@@ -19,6 +19,7 @@ struct GameDeletion: Identifiable {
 struct DeleteGameDialogs: ViewModifier {
     @Binding var deletion: GameDeletion?
     @Binding var saveRescueFailures: [GameEntry]
+    let onStopImport: (GameEntry) -> Void
     let onDelete: (GameEntry) -> Void
     let onDeleteDiscardingSaves: (GameEntry) -> Void
 
@@ -35,11 +36,7 @@ struct DeleteGameDialogs: ViewModifier {
                         )
                     ) {
                         Button("Keep importing", role: .cancel) {}
-                        // An import that ended meanwhile leaves a game that
-                        // nobody asked to delete.
-                        Button("Stop import", role: .destructive) {
-                            if deletion.game.isImporting { onDelete(deletion.game) }
-                        }
+                        Button("Stop import", role: .destructive) { onStopImport(deletion.game) }
                     }
                 } else {
                     EmpoDialog("Delete this game?", emblem: "trash", message: message(for: deletion.game)) {

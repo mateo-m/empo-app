@@ -12,6 +12,7 @@ final class ImportCancelTests: XCTestCase {
 
     override func tearDown() {
         library.endInFlightImport(id)
+        library.games.removeAll { $0.id == id }
         super.tearDown()
     }
 
@@ -31,5 +32,29 @@ final class ImportCancelTests: XCTestCase {
 
         library.endInFlightImport(id)
         XCTAssertFalse(library.isImportCancelled(id))
+    }
+
+    func testStopOfAnUpdateThatFailedKeepsTheInstalledGame() {
+        let updating = entry(.importing)
+        library.games.append(entry(.ready))
+
+        library.stopImport(of: updating)
+
+        XCTAssertEqual(library.games.first { $0.id == id }?.status, .ready)
+    }
+
+    func testStopOfAnImportInTheLibraryCancelsItAndTakesItOut() {
+        library.inFlightImports.withLock { _ = $0.insert(id) }
+        let importing = entry(.importing)
+        library.games.append(importing)
+
+        library.stopImport(of: importing)
+
+        XCTAssertTrue(library.isImportCancelled(id))
+        XCTAssertFalse(library.games.contains { $0.id == id })
+    }
+
+    private func entry(_ status: GameStatus) -> GameEntry {
+        GameEntry(id: id, container: nil, title: "Game", artworkPath: nil, status: status)
     }
 }

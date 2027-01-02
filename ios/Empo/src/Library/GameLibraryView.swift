@@ -1501,6 +1501,7 @@ private struct LibraryDialogPresentation: ViewModifier {
                 DeleteGameDialogs(
                     deletion: $gameToDelete,
                     saveRescueFailures: $saveRescueFailures,
+                    onStopImport: GameLibrary.shared.stopImport,
                     onDelete: onDeleteGame,
                     onDeleteDiscardingSaves: onDeleteGameDiscardingSaves
                 )

@@ -1593,6 +1593,15 @@ extension GameLibrary {
         }
     }
 
+    /// Reads the library's own entry: a failed update puts the installed
+    /// game back under the same id, and the caller's copy still says it
+    /// imports.
+    func stopImport(of entry: GameEntry) {
+        guard let live = games.first(where: { $0.id == entry.id }), live.isImporting else { return }
+        cancelImport(live.id)
+        abandonImport(importID: live.id, container: live.container)
+    }
+
     /// `skipSaveRescue` is the user's explicit "Delete anyway"
     /// choice after a failed save rescue - the confirmed
     /// destructive path. Never pass true on a first attempt.
@@ -1609,8 +1618,7 @@ extension GameLibrary {
         // would tear the container the import owns.
         let live = games.first(where: { $0.id == entry.id }) ?? entry
         if live.isImporting {
-            cancelImport(live.id)
-            abandonImport(importID: live.id, container: live.container)
+            stopImport(of: live)
             return
         }
         if live.isDeleting {
