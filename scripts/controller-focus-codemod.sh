@@ -38,6 +38,6 @@ printf '%s\n' "$FILES" | xargs perl -0pi -e '
     s/\.fullScreenCover\((\s*)isPresented(\s*):/.empoFullScreenCover($1isPresented$2:/g,
     s/\.buttonStyle\(\s*\.plain\s*\)/.buttonStyle(.empoPlain)/g,
     s/\bNavigationLink(?=\s*\{|\(\s*"(?:[^"\\]|\\.)*"\s*\)\s*\{)/EmpoNavigationLink/g,
-    s/\bSlider(?=\(\s*value\s*:)(?=(\((?:"(?:[^"\\]|\\.)*"|\/\/[^\n]*|(?!\blabel\s*:|\/\/)[^()"]|(?1))*+\))(?!\s*\{))/EmpoSlider/g,
+    s/\bSlider(?=\(\s*value\s*:)(?=(\((?:"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|(?!\blabel\s*:|\/[\/*])[^()"]|(?1))*+\))(?!(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*\{))/EmpoSlider/g,
     s/\bDisclosureGroup(?=\(\s*(?:\w+|"(?:[^"\\]|\\.)*")\s*\)\s*\{)/EmpoDisclosureGroup/g
 '
