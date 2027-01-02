@@ -50,10 +50,12 @@ public struct SaveFileEditorModel: Equatable, Sendable {
         // Every mark has a row, also one whose files are gone, because only
         // the row can take the mark out.
         var bytesByMark = Dictionary(manualMarks.map { ($0, Int64(0)) }, uniquingKeysWith: max)
-        let index = BackupMarkIndex(Array(bytesByMark.keys))
+        // Two spellings of one name share a row, but only one of them may
+        // cover a file, so the index takes both.
+        let index = BackupMarkIndex(manualMarks)
         for member in set.members(under: .container) {
             guard let source = member.detectionSource else { continue }
-            let marks = index.marks(covering: member.path)
+            let marks = Set(index.marks(covering: member.path))
             // A mark comes out whole, so the files of a marked
             // directory share one row.
             if source == .manualMark, !marks.isEmpty {
@@ -96,8 +98,8 @@ public struct SaveFileEditorModel: Equatable, Sendable {
     /// away the user's statement, not the file.
     @discardableResult
     public mutating func remove(path: String) -> Bool {
-        guard let index = manualMarks.firstIndex(of: path) else { return false }
-        manualMarks.remove(at: index)
+        guard manualMarks.contains(path) else { return false }
+        manualMarks.removeAll { $0 == path }
         entries.removeAll { $0.path == path }
         return true
     }
