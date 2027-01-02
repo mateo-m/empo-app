@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.1 - 2027-01-02
+
+### Features
+
+- Announce controller navigation, RPG Maker 2000 and 2003, and Ren'Py in what's new (#438) ([`017d0e1`](https://github.com/mateo-m/empo-app/commit/017d0e17a772f0cdab53a45067ac43a45e9f67a2))
+
 ## 0.15.0 - 2027-01-02
 
 ### Bug Fixes
