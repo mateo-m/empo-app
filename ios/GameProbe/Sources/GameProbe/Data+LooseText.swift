@@ -61,7 +61,8 @@ extension Data {
     ///      (0xA1-0xDF) decodes to.
     ///   2. Otherwise, prefer GB 18030 when every high byte pairs
     ///      into a GB 2312 letter and two such letters stand
-    ///      together, and Shift-JIS fails or gives half-width kana.
+    ///      together, and Shift-JIS fails or gives half-width kana
+    ///      with no three kana or marks in a row.
     ///      Shift-JIS reads GB 2312 lead bytes below 0xE0 as
     ///      half-width kana, and a Western title rarely has such pairs
     ///      in a row ("…", "—" and the no-break space are below 0xA1;
@@ -87,8 +88,7 @@ extension Data {
             return shiftJIS
         }
 
-        if looksChinese,
-            shiftJIS?.unicodeScalars.contains(where: { (0xFF61...0xFF9F).contains($0.value) }) ?? true,
+        if looksChinese, shiftJIS.map(Self.mayBeMisreadGB2312) ?? true,
             let gb = Self.gb18030.flatMap({ String(data: self, encoding: $0) })
         {
             return gb
@@ -154,17 +154,23 @@ extension Data {
     }()
 
     private static func looksJapanese(_ text: String) -> Bool {
-        var halfWidthRun = 0
+        text.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) }
+            || hasHalfWidthRun(text, in: 0xFF66...0xFF9F)
+    }
+
+    /// Shift-JIS reads GB 2312 lead bytes below 0xE0 as half-width kana.
+    /// Three half-width letters or marks in a row (｢ｱｲ｣, ｱｲ･ｳ) are
+    /// Japanese text instead.
+    private static func mayBeMisreadGB2312(_ shiftJIS: String) -> Bool {
+        shiftJIS.unicodeScalars.contains { (0xFF61...0xFF9F).contains($0.value) }
+            && !hasHalfWidthRun(shiftJIS, in: 0xFF61...0xFF9F)
+    }
+
+    private static func hasHalfWidthRun(_ text: String, in range: ClosedRange<UInt32>) -> Bool {
+        var run = 0
         for scalar in text.unicodeScalars {
-            if (0x3040...0x30FF).contains(scalar.value) {
-                return true
-            }
-            if (0xFF66...0xFF9F).contains(scalar.value) {
-                halfWidthRun += 1
-                if halfWidthRun >= 3 { return true }
-            } else {
-                halfWidthRun = 0
-            }
+            run = range.contains(scalar.value) ? run + 1 : 0
+            if run >= 3 { return true }
         }
         return false
     }

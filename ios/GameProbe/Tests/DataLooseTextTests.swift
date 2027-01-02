@@ -86,6 +86,17 @@ final class DataLooseTextTests: XCTestCase {
         XCTAssertEqual(sjis.decodeAsLooseText(), title)
     }
 
+    // Half-width marks between short kana runs pair as GB 2312 too:
+    // ｢ｱｲ｣ is ⒈玻 in GBK.
+    func testHalfWidthKanaTitleWithMarksStaysJapanese() throws {
+        for title in ["｢ｱｲ｣", "ｱｲ･ｳｴ･"] {
+            guard let sjis = title.data(using: .shiftJIS) else {
+                try skipOrFail("Shift-JIS encoding is unavailable on this platform")
+            }
+            XCTAssertEqual(sjis.decodeAsLooseText(), title)
+        }
+    }
+
     func testWestern1252TitleWithAccentsInARowStaysWestern() throws {
         let title = "Süße Träume"
         guard let cp1252 = title.data(using: .windowsCP1252) else {
