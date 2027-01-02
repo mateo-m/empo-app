@@ -34,7 +34,7 @@ extension Data {
             && !utf8.utf8.contains { 0x80...0xA0 ~= $0 }
     }
 
-    /// Decodes bytes as text: UTF-8 first, then Shift-JIS, GB 18030
+    /// Decodes bytes as text: UTF-8 first, then GB 18030, Shift-JIS
     /// or Windows-1252, then Latin-1. This applies to
     /// Game.ini, loose `.rb` scripts, and similar files.
     ///
@@ -52,19 +52,20 @@ extension Data {
     ///
     /// The tiebreak uses structure instead of byte validity alone:
     ///
-    ///   1. Full-width kana in the Shift-JIS decode means Japanese
+    ///   1. GB 18030 when every high byte pairs into a GB 2312
+    ///      letter and two such letters stand together, and
+    ///      Shift-JIS fails or gives half-width kana. Shift-JIS
+    ///      reads GB 2312 lead bytes below 0xE0 as half-width kana
+    ///      (中文 as "ﾖﾐﾎﾄ"). Kana needs a 0x82/0x83 lead byte in
+    ///      Shift-JIS, and a Western title has no such pairs in a
+    ///      row ("…", "—" and the no-break space are below 0xA1).
+    ///   2. Full-width kana in the Shift-JIS decode means Japanese
     ///      text. Windows-1252 titles almost never produce
     ///      full-width kana, because kana needs a 0x82/0x83 lead
     ///      byte ("‚"/"ƒ"), and those are rare in Western text.
     ///      A run of half-width kana counts too, but only a run:
     ///      one half-width kana is what a stray accented capital
     ///      (0xA1-0xDF) decodes to.
-    ///   2. Otherwise, prefer GB 18030 when every high byte pairs
-    ///      into a GB 2312 letter and two such letters stand
-    ///      together, and Shift-JIS fails or gives half-width kana.
-    ///      Shift-JIS reads GB 2312 lead bytes below 0xE0 as
-    ///      half-width kana, and a Western title has no such pairs
-    ///      in a row ("…", "—" and the no-break space are below 0xA1).
     ///   3. Otherwise, prefer Windows-1252 when every non-ASCII
     ///      character it yields is plausible in Western text: a
     ///      letter, a combining mark, a space, or common
@@ -82,15 +83,15 @@ extension Data {
         }
 
         let shiftJIS = String(data: self, encoding: .shiftJIS)
-        if let shiftJIS, Self.looksJapanese(shiftJIS) {
-            return shiftJIS
-        }
-
         if looksChinese,
             shiftJIS?.unicodeScalars.contains(where: { (0xFF61...0xFF9F).contains($0.value) }) ?? true,
             let gb = Self.gb18030.flatMap({ String(data: self, encoding: $0) })
         {
             return gb
+        }
+
+        if let shiftJIS, Self.looksJapanese(shiftJIS) {
+            return shiftJIS
         }
 
         if let cp1252 = String(data: self, encoding: .windowsCP1252),

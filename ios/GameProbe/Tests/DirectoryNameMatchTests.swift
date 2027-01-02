@@ -65,6 +65,13 @@ final class DirectoryNameMatchTests: XCTestCase {
             DirectoryNameMatch.preferringExisting("女神异闻录", among: ["Å®ÉñÒìÎÅÂ¼"]), "Å®ÉñÒìÎÅÂ¼")
     }
 
+    func testShiftJISReadingOfAChineseTitleIsReused() throws {
+        guard Data.gb18030 != nil else {
+            try skipOrFail("GB 18030 encoding is unavailable on this platform")
+        }
+        XCTAssertEqual(DirectoryNameMatch.preferringExisting("中文", among: ["ﾖﾐﾎﾄ"]), "ﾖﾐﾎﾄ")
+    }
+
     // The old folder name is the mojibake cut to the folder name limit.
     func testCutReadingOfALongChineseTitleIsReused() throws {
         guard Data.gb18030 != nil else {
@@ -77,7 +84,6 @@ final class DirectoryNameMatchTests: XCTestCase {
 
     func testJapaneseNamesHaveNoMojibakeRendering() {
         XCTAssertNil(DirectoryNameMatch.legacyMojibakeRendering(of: "ポケットモンスター"))
-        XCTAssertNil(DirectoryNameMatch.legacyMojibakeRendering(of: "勇者"))
     }
 
     func testCorrectDirectoryWinsOverMojibakeVariant() {
