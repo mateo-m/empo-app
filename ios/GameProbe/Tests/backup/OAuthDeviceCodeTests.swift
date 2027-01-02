@@ -55,8 +55,8 @@ final class OAuthDeviceCodeTests: XCTestCase {
         XCTAssertEqual(refusal("invalid_grant", status: 400), .codeExpired)
     }
 
-    func testAnOutageWaitsAndAWrongClientFails() {
-        XCTAssertEqual(refusal("internal_failure", status: 503), .slowDown)
+    func testAnyOtherAnswerFailsWithItsReason() {
+        XCTAssertEqual(refusal("internal_failure", status: 503), .failed(.serverError(status: 503)))
         XCTAssertEqual(
             refusal("invalid_client", status: 401), .failed(.refusal(by: "Google Drive", said: "No")))
     }

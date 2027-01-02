@@ -108,13 +108,17 @@ final class OAuthDeviceSignIn {
     /// Asks for the tokens until the user answers. The service sends no
     /// event, and RFC 8628 states the time between two questions.
     func waitForAnswer() async throws -> Answer {
+        // The requests in a row that got no answer.
+        var failures = 0
+        var wait = interval
         while let code {
-            try await Task.sleep(for: .seconds(interval))
+            try await Task.sleep(for: .seconds(wait))
             do {
                 // The code can expire during the wait, which also runs
                 // while iOS suspends the app.
                 guard ContinuousClock.now < expiry else {
                     try await getCode()
+                    (failures, wait) = (0, interval)
                     continue
                 }
                 let answer = try await askForTokens(code)
@@ -134,11 +138,19 @@ final class OAuthDeviceSignIn {
                 case .codeExpired: expiry = .now
                 case .failed(let error): throw error
                 }
-            } catch BackupProviderError.offline, BackupProviderError.serverError,
-                BackupProviderError.throttled
-            {
-                // The service can come back while the sheet is open.
+                (failures, wait) = (0, interval)
+            } catch let error as BackupProviderError {
                 try Task.checkCancellation()
+                // The service can come back while the sheet is open. RFC 8628
+                // asks for twice the wait each time. The limit keeps the wait
+                // short for a user who is online again.
+                failures = min(failures + 1, 3)
+                wait = interval * Double(1 << failures)
+                switch error {
+                case .offline, .serverError: break
+                case .throttled(let retryAfter): wait = max(wait, retryAfter)
+                default: throw error
+                }
             }
         }
         return .cancelled

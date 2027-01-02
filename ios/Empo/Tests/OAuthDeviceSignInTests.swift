@@ -55,6 +55,58 @@ final class OAuthDeviceSignInTests: XCTestCase {
         }
     }
 
+    func testEachRequestWithNoAnswerDoublesTheWait() async throws {
+        let server = FakeServer(answers: [
+            (200, code("first", interval: 0.1)), nil, (503, "{}"),
+            (428, #"{"error": "authorization_pending"}"#),
+            (200, #"{"access_token": "access"}"#),
+        ])
+        let waits = try await waits(at: server)
+        XCTAssertGreaterThanOrEqual(waits[1], .milliseconds(200))
+        XCTAssertGreaterThanOrEqual(waits[2], .milliseconds(400))
+        XCTAssertLessThan(waits[3], waits[2], "an answer did not end the longer wait")
+    }
+
+    func testAThrottledRequestWaitsAsLongAsTheServiceSays() async throws {
+        let server = FakeServer(
+            answers: [(200, code("first")), (429, "{}"), (200, #"{"access_token": "access"}"#)],
+            retryAfter: "0.5")
+        let waits = try await waits(at: server)
+        XCTAssertGreaterThanOrEqual(waits[1], .milliseconds(500))
+    }
+
+    func testAThrottledNewCodeWaitsAsLongAsTheServiceSays() async throws {
+        let server = FakeServer(
+            answers: [
+                (200, code("first")), (400, #"{"error": "expired_token"}"#), (429, "{}"),
+                (200, code("second")), (200, #"{"access_token": "access"}"#),
+            ], retryAfter: "0.5")
+        let waits = try await waits(at: server)
+        XCTAssertGreaterThanOrEqual(waits[2], .milliseconds(500))
+    }
+
+    func testARefusalEndsTheSignInWithItsReason() async throws {
+        let server = FakeServer(answers: [(200, code("first")), (401, #"{"error": "invalid_client"}"#)])
+        let signIn = signIn(at: server)
+        try await signIn.getCode()
+        do {
+            _ = try await signIn.waitForAnswer()
+            XCTFail("the sign-in went on")
+        } catch BackupProviderError.rejected {}
+    }
+
+    /// The time between each request and the next, up to the tokens.
+    private func waits(at server: FakeServer) async throws -> [Duration] {
+        let signIn = signIn(at: server)
+        try await signIn.getCode()
+        guard case .signedIn = try await signIn.waitForAnswer() else {
+            XCTFail("the sign-in gave no tokens")
+            return []
+        }
+        let times = await server.times
+        return zip(times.dropFirst(), times).map { $0 - $1 }
+    }
+
     func testACodeThatRunsOutDuringTheWaitIsNotSent() async throws {
         let server = FakeServer(answers: [
             (200, code("first", lifetime: 0.001)), nil, (200, code("second")),
@@ -154,9 +206,9 @@ final class OAuthDeviceSignInTests: XCTestCase {
         return window
     }
 
-    private func code(_ deviceCode: String, lifetime: Double = 60) -> String {
+    private func code(_ deviceCode: String, lifetime: Double = 60, interval: Double = 0) -> String {
         """
-        {"device_code": "\(deviceCode)", "user_code": "GQVQ-JKEC", "interval": 0, "expires_in": \(lifetime),
+        {"device_code": "\(deviceCode)", "user_code": "GQVQ-JKEC", "interval": \(interval), "expires_in": \(lifetime),
          "verification_url": "https://www.google.com/device"}
         """
     }
@@ -176,12 +228,17 @@ final class OAuthDeviceSignInTests: XCTestCase {
 private actor FakeServer {
     private var answers: [(status: Int, body: String)?]
     private let hangsAfterwards: Bool
+    private let retryAfter: String?
     private var waiter: (count: Int, continuation: CheckedContinuation<Void, Never>)?
     private(set) var bodies: [String] = []
+    private(set) var times: [ContinuousClock.Instant] = []
 
-    init(answers: [(status: Int, body: String)?], hangsAfterwards: Bool = false) {
+    init(
+        answers: [(status: Int, body: String)?], hangsAfterwards: Bool = false, retryAfter: String? = nil
+    ) {
         self.answers = answers
         self.hangsAfterwards = hangsAfterwards
+        self.retryAfter = retryAfter
     }
 
     func add(_ answer: (status: Int, body: String)) {
@@ -194,6 +251,7 @@ private actor FakeServer {
     }
 
     func answer(_ request: URLRequest) async throws(BackupProviderError) -> HTTPAnswer {
+        times.append(.now)
         bodies.append(String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? "")
         if let waiter, bodies.count >= waiter.count {
             waiter.continuation.resume()
@@ -201,6 +259,8 @@ private actor FakeServer {
         }
         if answers.isEmpty, hangsAfterwards { try? await Task.sleep(for: .seconds(60)) }
         guard !answers.isEmpty, let answer = answers.removeFirst() else { throw .offline }
-        return HTTPAnswer(status: answer.status, body: Data(answer.body.utf8))
+        return HTTPAnswer(
+            status: answer.status, body: Data(answer.body.utf8),
+            headers: retryAfter.map { ["Retry-After": $0] } ?? [:])
     }
 }

@@ -53,13 +53,9 @@ public enum OAuthDeviceRefusal: Equatable, Sendable {
         // RFC 6749 uses `invalid_grant` for any grant that expired.
         case "expired_token", "invalid_grant": self = .codeExpired
         default:
-            let error = OAuthRefresh.error(
-                kind: kind, status: status, body: body, retryAfterHeader: retryAfterHeader)
-            switch error {
-            // An outage ends before the code does.
-            case .throttled, .serverError: self = .slowDown
-            default: self = .failed(error)
-            }
+            self = .failed(
+                OAuthRefresh.error(
+                    kind: kind, status: status, body: body, retryAfterHeader: retryAfterHeader))
         }
     }
 }
