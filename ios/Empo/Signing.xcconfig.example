@@ -31,6 +31,14 @@
 //
 // DROPBOX_APP_KEY = your_app_key
 
+// Optional: the Google client that signs in people who use a controller,
+// on their phone. Create one of the type "TVs and Limited Input devices"
+// in the Google Cloud project. With an empty id or secret, Google Drive
+// signs in through the browser.
+//
+// GOOGLE_DRIVE_DEVICE_CLIENT_ID = your_client_id
+// GOOGLE_DRIVE_DEVICE_CLIENT_SECRET = your_client_secret
+
 // Optional: the DSN for error reports. The release job gets it from the
 // SENTRY_DSN secret of the repo. An xcconfig reads "//" as the start of a
 // comment, so write "/$()/" after "https:".

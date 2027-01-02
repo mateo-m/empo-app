@@ -70,7 +70,7 @@ struct AddTargetSheet: View {
             }
             // The sheet's brand tint would color the whole label.
             .tint(.primary)
-            .disabled(isGreyed(service) || isWorking)
+            .disabled(isGreyed(service))
         }
     }
 
@@ -100,7 +100,11 @@ struct AddTargetSheet: View {
             return String(localized: "Turn on iCloud Drive for Empo in Settings.")
         case (.iCloudDrive, .notInThisBuild):
             return String(localized: "Not available in this version of Empo.")
-        case (.iCloudDrive, .open), (.dropbox, _), (.googleDrive, _): return nil
+        case (.dropbox, _), (.googleDrive, _):
+            let hasPhoneSignIn = service == .googleDrive && GoogleDriveSignIn.service?.deviceClient != nil
+            guard ControllerFocus.shared.isActive, !hasPhoneSignIn else { return nil }
+            return String(localized: "You need the touchscreen to sign in.")
+        case (.iCloudDrive, .open): return nil
         }
     }
 
@@ -108,19 +112,21 @@ struct AddTargetSheet: View {
         service == .iCloudDrive && (iCloudReach != .open || hasICloudDrive)
     }
 
+    /// The rows stay enabled during a sign-in, because a disabled row loses
+    /// the controller focus and does not get it back.
     private func start(_ service: BackupProviderKind) {
+        guard !isWorking else { return }
         failure = nil
         switch service {
         case .s3, .webdav:
             typing = service
         case .iCloudDrive, .dropbox, .googleDrive:
+            isWorking = true
             Task { await signIn(service) }
         }
     }
 
     private func signIn(_ service: BackupProviderKind) async {
-        guard !isWorking else { return }
-        isWorking = true
         defer { isWorking = false }
         let outcome: BackupTargetAdd.Outcome
         switch service {

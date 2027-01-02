@@ -19,6 +19,8 @@ struct AccountHintText: View {
                     ? String(localized: "Hides the account") : String(localized: "Shows the account")
             ) { isShown.toggle() }
             .controllerFocusable { isShown.toggle() }
+            .controllerFocusRingTight()
+            .controllerFocusPriority(.last)
             // A list row merges this line into its own element, which
             // hides the label's activation from VoiceOver.
             .accessibilityAction(named: isShown ? "Hide account" : "Show account") {

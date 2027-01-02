@@ -123,6 +123,9 @@ final class ControllerFocus {
     var symbolNames: [PadButton: String] = [:]
     /// True while a game has the controller of a user who was navigating.
     @ObservationIgnored private var isYielded = false
+    /// How many web sign-ins are open. The prompt and the page take only
+    /// touches, and iOS still reports the app as active under them.
+    @ObservationIgnored var webSignIns = 0
 
     @ObservationIgnored weak var window: UIWindow?
     @ObservationIgnored private var targets: [ControllerFocusTargetID: Registration] = [:]
@@ -333,6 +336,7 @@ final class ControllerFocus {
     /// system alert, a share sheet, or a sheet on its way in or out. The
     /// controller must not act on what is under it.
     private var isCovered: Bool {
+        guard webSignIns == 0 else { return true }
         guard let window, let topScope else { return false }
         return !ControllerFocusUIKit.isInFront(topScope.root.view, in: window)
     }

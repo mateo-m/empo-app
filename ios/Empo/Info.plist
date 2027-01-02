@@ -97,6 +97,10 @@
 	     Google Drive from the add flow at runtime. -->
 	<key>EmpoGoogleDriveClientId</key>
 	<string>$(GOOGLE_DRIVE_CLIENT_ID)</string>
+	<key>EmpoGoogleDriveDeviceClientId</key>
+	<string>$(GOOGLE_DRIVE_DEVICE_CLIENT_ID)</string>
+	<key>EmpoGoogleDriveDeviceClientSecret</key>
+	<string>$(GOOGLE_DRIVE_DEVICE_CLIENT_SECRET)</string>
 	<key>EmpoAppGroup</key>
 	<string>$(EMPO_APP_GROUP)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

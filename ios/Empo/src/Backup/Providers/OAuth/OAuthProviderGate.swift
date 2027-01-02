@@ -72,7 +72,8 @@ extension OAuthProviderGate {
         let store = OAuthTokenStore(
             targetId: targetId,
             service: OAuthTokenStore.Service(
-                kind: Self.kind, tokenEndpoint: service.tokenEndpoint, clientId: service.clientId),
+                kind: Self.kind, tokenEndpoint: service.tokenEndpoint, clientId: service.clientId,
+                deviceClient: service.deviceClient),
             tokens: tokens)
         stores[targetId] = store
         return store
@@ -97,14 +98,28 @@ extension OAuthProviderGate {
         guard let service = Self.service else {
             throw BackupProviderError.rejected(message: Self.noKeyLine)
         }
-        guard
-            let tokens = try await OAuthSignIn.shared.signIn(
-                service: service, presenting: viewController)
-        else {
+        guard let tokens = try await tokens(from: service, presenting: viewController) else {
             return false
         }
         try await save(tokens, targetId: targetId, accountId: try accountId(), service: service)
         return true
+    }
+
+    /// A controller cannot press anything on the page of a service, so
+    /// people who use one sign in on another device where they can.
+    private func tokens(
+        from service: OAuthService, presenting viewController: UIViewController
+    ) async throws -> OAuthTokens? {
+        if ControllerFocus.shared.isActive, let client = service.deviceClient {
+            let answer = try await OAuthDeviceSignIn(kind: Self.kind, service: service, client: client)
+                .run(presenting: viewController)
+            switch answer {
+            case .signedIn(let tokens): return tokens
+            case .cancelled: return nil
+            case .useThisDevice: break
+            }
+        }
+        return try await OAuthSignIn.shared.signIn(service: service, presenting: viewController)
     }
 
     /// Writes the tokens of a sign-in, once they open the account the
@@ -138,7 +153,8 @@ extension OAuthProviderGate {
         let store = OAuthTokenStore(
             targetId: targetId,
             service: OAuthTokenStore.Service(
-                kind: Self.kind, tokenEndpoint: service.tokenEndpoint, clientId: service.clientId),
+                kind: Self.kind, tokenEndpoint: service.tokenEndpoint, clientId: service.clientId,
+                deviceClient: service.deviceClient),
             tokens: tokens)
         return await Self.makeTarget(tokens: store).account(onAnyNetwork: true)
     }
